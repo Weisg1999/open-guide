@@ -912,7 +912,8 @@ def audit_repository(paths: list[Path], themes: dict, fragments: dict):
 
 def discover() -> list[Path]:
     return sorted(p for p in ROOT.glob("*/*.md")
-                  if p.name.lower() not in ("readme.md", "readme_en.md"))
+                  if p.name.lower() not in ("readme.md", "readme_en.md")
+                  and not p.parent.name.startswith("."))
 
 
 def main() -> int:

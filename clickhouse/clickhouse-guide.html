@@ -95,23 +95,35 @@
   <div class="logo">ClickHouse<span class="ver">26.x</span></div>
   <div class="sub">列式 OLAP · MergeTree 与向量化执行</div>
   <a href="#1-项目简介">1. 项目简介</a>
-  <a class="sub-link" href="#安装与本地起服务">安装与本地起服务</a>
-  <a class="sub-link" href="#最小可运行示例">最小可运行示例</a>
+  <a class="sub-link" href="#11-它到底解决什么问题">1.1 它到底解决什么问题</a>
+  <a class="sub-link" href="#12-它不适合什么">1.2 它不适合什么</a>
+  <a class="sub-link" href="#13-安装与本地起服务">1.3 安装与本地起服务</a>
+  <a class="sub-link" href="#14-最小可运行示例">1.4 最小可运行示例</a>
   <a href="#2-功能特性总览">2. 功能特性总览</a>
   <a href="#3-核心概念与原理">3. 核心概念与原理</a>
   <a class="sub-link" href="#31-列存为什么适合分析">3.1 列存为什么适合分析</a>
-  <a class="sub-link" href="#32-mergetreepartgranule-与合并">3.2 MergeTree：part、granule 与合并</a>
-  <a class="sub-link" href="#33-数据跳过索引">3.3 数据跳过索引</a>
-  <a class="sub-link" href="#34-replacingmergetree-的最终一致去重">3.4 ReplacingMergeTree 的「最终一致去重」</a>
-  <a class="sub-link" href="#35-分布式查询模型">3.5 分布式查询模型</a>
-  <a class="sub-link" href="#36-与-influxdb-3-prometheus-的边界">3.6 与 InfluxDB 3 / Prometheus 的边界</a>
+  <a class="sub-link" href="#32-mergetree-的物理结构part-granule-mark">3.2 MergeTree 的物理结构：part / granule / mark</a>
+  <a class="sub-link" href="#33-primary-key-与-order-by稀疏索引不是唯一约束">3.3 PRIMARY KEY 与 ORDER BY：稀疏索引不是唯一约束</a>
+  <a class="sub-link" href="#34-表引擎家族合并时的不同行为">3.4 表引擎家族：合并时的不同行为</a>
+  <a class="sub-link" href="#35-数据跳过索引与-projection">3.5 数据跳过索引与 Projection</a>
+  <a class="sub-link" href="#36-压缩与编码为什么同类型列能压-20-倍">3.6 压缩与编码：为什么同类型列能压 20 倍</a>
+  <a class="sub-link" href="#37-写入路径part-生成mergemutation-与轻量删除">3.7 写入路径：part 生成、merge、mutation 与轻量删除</a>
+  <a class="sub-link" href="#38-ttl-与冷热分层">3.8 TTL 与冷热分层</a>
+  <a class="sub-link" href="#39-分布式模型分片副本keeper-与一致性">3.9 分布式模型：分片、副本、Keeper 与一致性</a>
+  <a class="sub-link" href="#310-查询执行pipeline多线程与内存">3.10 查询执行：pipeline、多线程与内存</a>
+  <a class="sub-link" href="#311-与-influxdb-3-prometheus-的边界">3.11 与 InfluxDB 3 / Prometheus 的边界</a>
   <a href="#4-使用实战">4. 使用实战</a>
-  <a class="sub-link" href="#41-客户端初始化生产配置">4.1 客户端初始化（生产配置）</a>
-  <a class="sub-link" href="#42-批量写入唯一正确的写入姿势">4.2 批量写入（唯一正确的写入姿势）</a>
-  <a class="sub-link" href="#43-参数化查询与聚合">4.3 参数化查询与聚合</a>
-  <a class="sub-link" href="#44-物化视图把聚合前移到写入时">4.4 物化视图：把聚合前移到写入时</a>
-  <a class="sub-link" href="#45-排查慢查询">4.5 排查慢查询</a>
-  <a class="sub-link" href="#46-从-kafka-摄取接-kafka-篇kafkakafka-guidemd">4.6 从 Kafka 摄取（接 [Kafka 篇](../kafka/kafka-guide.md)）</a>
+  <a class="sub-link" href="#41-建表把排序键-分区-编码一次定对">4.1 建表：把「排序键 + 分区 + 编码」一次定对</a>
+  <a class="sub-link" href="#42-go-客户端连接池超时与重试">4.2 Go 客户端：连接池、超时与重试</a>
+  <a class="sub-link" href="#43-批量写入器缓冲定时背压">4.3 批量写入器：缓冲、定时、背压</a>
+  <a class="sub-link" href="#44-参数化查询与结果扫描">4.4 参数化查询与结果扫描</a>
+  <a class="sub-link" href="#45-物化视图从-summing-到-aggregatingmergetree">4.5 物化视图：从 Summing 到 AggregatingMergeTree</a>
+  <a class="sub-link" href="#46-可刷新物化视图与-projection">4.6 可刷新物化视图与 Projection</a>
+  <a class="sub-link" href="#47-join-策略与字典">4.7 JOIN 策略与字典</a>
+  <a class="sub-link" href="#48-kafka-摄取与幂等写入">4.8 Kafka 摄取与幂等写入</a>
+  <a class="sub-link" href="#49-查询优化explainprewhere-与-final-的替代">4.9 查询优化：EXPLAIN、PREWHERE 与 FINAL 的替代</a>
+  <a class="sub-link" href="#410-运维ddl扩容备份与监控">4.10 运维：DDL、扩容、备份与监控</a>
+  <a class="sub-link" href="#411-把-clickhouse-当-prometheus-长期存储">4.11 把 ClickHouse 当 Prometheus 长期存储</a>
   <a href="#5-版本演进速览">5. 版本演进速览</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -128,22 +140,47 @@
 <h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
 <p><a href="../mysql/mysql-guide.html">MySQL 篇</a> 面向「一行一行地改」，<a href="../elasticsearch/elasticsearch-guide.html">Elasticsearch 篇</a> 面向「一段文本怎么找到」，ClickHouse 面向的是第三种问题：<strong>几亿行明细，按若干维度聚合出一张报表，还要够快</strong>。它是 OLAP（分析型）数据库，不是 OLTP。</p>
 <p>它快的三个根本原因：<strong>列式存储</strong>（只读取查询涉及的列，同类型数据压缩比极高）、<strong>MergeTree 追加写 + 后台合并</strong>（不做随机更新）、<strong>向量化执行</strong>（按列批量喂给 SIMD，而不是逐行解释）。</p>
-<ul><li><strong>适用场景</strong>：用户行为/埋点分析、日志与监控明细、BI 报表与即席查询、实时数仓、Trace 明细离线分析、大宽表聚合</li><li><strong>不适合</strong>：按主键频繁点查与更新（无事务、无行锁、UPDATE 是异步重写）、高并发小事务（用 <a href="../mysql/mysql-guide.html">MySQL</a>）、全文相关性检索（用 <a href="../elasticsearch/elasticsearch-guide.html">ES</a>）、纯指标监控告警（用 <a href="../prometheus/prometheus-guide.html">Prometheus</a>）、高频 KV（用 <a href="../redis/redis-guide.html">go-redis</a>）</li></ul>
-<blockquote><p>与 <a href="../influxdb-v3/influxdb-v3-guide.html">InfluxDB 3 篇</a> 对照读很有意思：两者都走「列存 + 对象存储 + 向量化」，只是 InfluxDB 3 选了 FDAP（Parquet + DataFusion + Arrow），ClickHouse 自研 MergeTree 原生格式。</p></blockquote>
-<h3 id="安装与本地起服务">安装与本地起服务</h3>
-<pre><code class="lang-bash">go get github.com/ClickHouse/clickhouse-go/v2
-docker run --rm -d --name ch-dev \
+<h3 id="11-它到底解决什么问题">1.1 它到底解决什么问题</h3>
+<p>一个具体场景比十句定义有用。假设有一条埋点链路，每天 3 亿条事件，业务要回答这些问题：</p>
+<div class="table-wrap"><table><thead><tr><th>问题</th><th>典型查询</th><th>ClickHouse 上的耗时量级</th></tr></thead><tbody><tr><td>昨天各端 DAU、PV</td><td><code>GROUP BY platform</code> + <code>uniq(user_id)</code></td><td>亚秒 ~ 2 秒</td></tr><tr><td>某活动的漏斗转化</td><td>多步 <code>countIf</code> + 时间窗</td><td>1~3 秒</td></tr><tr><td>近 30 天某事件的分时曲线</td><td><code>GROUP BY toStartOfHour(ts)</code></td><td>秒级</td></tr><tr><td>某用户最近 100 条行为</td><td><code>WHERE user_id = ? ORDER BY ts DESC LIMIT 100</code></td><td>几十毫秒（走排序键）</td></tr><tr><td>全量明细导出 Parquet 给算法</td><td><code>SELECT * ... FORMAT Parquet</code></td><td>分钟级（吞吐为主）</td></tr></tbody></table></div>
+<p>同样的问题在 MySQL 上，3 亿行的 <code>GROUP BY</code> 基本是「加机器 + 建宽表 + 预聚合」三件套，而且预聚合一旦建错维度就要重做。</p>
+<h3 id="12-它不适合什么">1.2 它不适合什么</h3>
+<p>这一节比上一节更重要。ClickHouse 有明确的能力边界，越界使用会非常痛苦：</p>
+<ul><li><strong>按主键高频点查与更新</strong>：没有行锁、没有事务，<code>UPDATE</code> 是异步重写 part；单行点查的性能远不如 MySQL</li><li><strong>高并发小事务</strong>：官方建议单查询吞吐优先，几千 QPS 的点查场景不合适（并发点查是 Doris/StarRocks 的强项）</li><li><strong>全文相关性检索</strong>：有倒排/全文索引的尝试，但 BM25 排序、短语匹配仍是 Elasticsearch 的地盘</li><li><strong>唯一约束与强一致</strong>：<code>ReplacingMergeTree</code> 只是「最终去重」，不是约束</li><li><strong>高频 KV / 缓存</strong>：用 <a href="../redis/redis-guide.html">Redis</a></li><li><strong>纯指标监控与告警</strong>：用 <a href="../prometheus/prometheus-guide.html">Prometheus</a>，ClickHouse 更适合做它的长期存储（见 4.11）</li></ul>
+<h3 id="13-安装与本地起服务">1.3 安装与本地起服务</h3>
+<p>单机开发环境，一条 docker 命令足够：</p>
+<pre><code class="lang-bash">docker run --rm -d --name ch-dev \
   -p 9000:9000 -p 8123:8123 \
   --ulimit nofile=262144:262144 \
-  clickhouse/clickhouse-server:25
+  clickhouse/clickhouse-server:26.10
 curl 'http://localhost:8123/?query=SELECT%20version()'</code></pre>
-<blockquote><p>9000 是原生 TCP 协议（Go 客户端用），8123 是 HTTP 接口。镜像标签 <code>25</code> 为大版本通配，生产请钉死具体版本。</p></blockquote>
-<h3 id="最小可运行示例">最小可运行示例</h3>
+<p>需要副本与分片做实验时，用 compose 起一套两分片两副本（最小可用集群）：</p>
+<pre><code class="lang-yaml">services:
+  keeper:
+    image: clickhouse/clickhouse-keeper:26.10
+    volumes: ["./keeper.xml:/etc/clickhouse-keeper/keeper_config.xml"]
+  ch01:
+    image: clickhouse/clickhouse-server:26.10
+    ports: ["9000:9000", "8123:8123"]
+    environment:
+      CLICKHOUSE_CONFIG: /etc/clickhouse-server/config.d/cluster.xml
+    volumes: ["./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml"]
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+  ch02:
+    image: clickhouse/clickhouse-server:26.10
+    environment:
+      CLICKHOUSE_CONFIG: /etc/clickhouse-server/config.d/cluster.xml
+    volumes: ["./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml"]
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }</code></pre>
+<blockquote><p>9000 是原生 TCP 协议（Go 客户端用），8123 是 HTTP 接口（<code>clickhouse-client --host</code> 或 curl 都能打）。镜像标签 <code>26.10</code> 钉死小版本；<code>26</code> 这种大版本通配只适合临时试验。</p></blockquote>
+<p>生产环境不建议用容器跑存储节点（IO 与内存配置难调），但<strong>本地验证 schema、跑 <code>EXPLAIN</code>、模拟分布式 DDL</strong> 用 compose 最省事。</p>
+<h3 id="14-最小可运行示例">1.4 最小可运行示例</h3>
 <pre><code class="lang-go">package main
 
 import (
     "context"
     "fmt"
+    "time"
 
     "github.com/ClickHouse/clickhouse-go/v2"
 )
@@ -153,9 +190,13 @@ func main() {
         Addr: []string{"localhost:9000"},
         Auth: clickhouse.Auth{Database: "default", Username: "default"},
     })
-    if err != nil { panic(err) }
+    if err != nil {
+        panic(err)
+    }
     ctx := context.Background()
-    if err := conn.Ping(ctx); err != nil { panic(err) }
+    if err := conn.Ping(ctx); err != nil {
+        panic(err)
+    }
 
     if err := conn.Exec(ctx, `
         CREATE TABLE IF NOT EXISTS events (
@@ -166,14 +207,22 @@ func main() {
         ) ENGINE = MergeTree
         PARTITION BY toYYYYMM(ts)
         ORDER BY (event, user_id, ts)
-    `); err != nil { panic(err) }
+    `); err != nil {
+        panic(err)
+    }
 
     batch, err := conn.PrepareBatch(ctx, "INSERT INTO events")
-    if err != nil { panic(err) }
-    for i := 0; i &lt; 1000; i++ {
-        if err := batch.Append(time.Now(), uint64(i%100), "view", 1.0); err != nil { panic(err) }
+    if err != nil {
+        panic(err)
     }
-    if err := batch.Send(); err != nil { panic(err) }
+    for i := 0; i &lt; 1000; i++ {
+        if err := batch.Append(time.Now(), uint64(i%100), "view", 1.0); err != nil {
+            panic(err)
+        }
+    }
+    if err := batch.Send(); err != nil {
+        panic(err)
+    }
 
     var cnt uint64
     if err := conn.QueryRow(ctx, "SELECT count() FROM events").Scan(&amp;cnt); err != nil {
@@ -181,12 +230,13 @@ func main() {
     }
     fmt.Println("rows:", cnt)
 }</code></pre>
+<p>这段代码已经包含了三个必须做对的事：<strong>显式建表</strong>（而不是让它自动推断）、<strong><code>PrepareBatch</code> 批量写</strong>（而不是循环 INSERT）、<strong><code>ORDER BY</code> 按「过滤条件 → 高基数时间」排序</strong>。三者做错一个，后面的性能问题都很难补救。</p>
 <hr>
 
 </section>
 <section data-anchor="2-功能特性总览">
 <h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
-<div class="table-wrap"><table><thead><tr><th>能力</th><th>说明</th></tr></thead><tbody><tr><td>存储引擎</td><td><code>MergeTree</code> 家族：<code>ReplacingMergeTree</code>（去重）/ <code>SummingMergeTree</code>（预聚合）/ <code>AggregatingMergeTree</code> / <code>CollapsingMergeTree</code> / <code>Replicated*</code> 副本</td></tr><tr><td>列式存储</td><td>每列独立文件 + 压缩（LZ4 / ZSTD）、只读涉及列、向量化执行与 SIMD</td></tr><tr><td>索引</td><td><strong>稀疏主键索引</strong>（granule + mark）、数据跳过索引（minmax / set / bloom_filter / tokenbf_v1）、Projection</td></tr><tr><td>分区与生命周期</td><td><code>PARTITION BY</code>（通常按月）、TTL 自动过期、分区级 DROP / MOVE 到冷热存储</td></tr><tr><td>预计算</td><td>物化视图（写入时增量聚合）、Projection、<code>AggregatingMergeTree</code></td></tr><tr><td>分布式</td><td><code>Distributed</code> 表引擎 + 本地表、分片键、副本与 ClickHouse Keeper（替代 ZooKeeper）</td></tr><tr><td>数据摄入</td><td>原生批量 INSERT、<code>async_insert</code>、Kafka / S3 / HDFS 表引擎、Parquet/CSV/JSON 文件导入</td></tr><tr><td>查询</td><td>类 SQL 方言、<code>PREWHERE</code>、<code>SAMPLE</code> 近似查询、数组/Map/JSON 类型、窗口函数、CTE</td></tr><tr><td>Go SDK</td><td><code>clickhouse-go/v2</code>：<code>PrepareBatch</code> 批量写、<code>database/sql</code> 兼容接口、结构体反射扫描、异步插入</td></tr><tr><td>可运维</td><td><code>system.parts</code> / <code>system.query_log</code> / <code>system.merges</code>、<code>EXPLAIN</code>、查询配额与资源组</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>能力</th><th>说明</th><th>详见</th></tr></thead><tbody><tr><td>存储引擎</td><td><code>MergeTree</code> 家族：<code>ReplacingMergeTree</code> / <code>SummingMergeTree</code> / <code>AggregatingMergeTree</code> / <code>CollapsingMergeTree</code> / <code>Replicated*</code></td><td>3.4</td></tr><tr><td>列式存储</td><td>每列独立文件 + 压缩（LZ4 / ZSTD / Delta / Gorilla）、只读涉及列</td><td>3.1、3.6</td></tr><tr><td>索引</td><td><strong>稀疏主键索引</strong>（granule + mark）、数据跳过索引（minmax / set / bloom_filter / tokenbf_v1）、Projection</td><td>3.3、3.5</td></tr><tr><td>分区与生命周期</td><td><code>PARTITION BY</code>（通常按月）、TTL 自动过期与冷热分层、分区级 DROP / MOVE</td><td>3.8</td></tr><tr><td>预计算</td><td>物化视图（写入时增量聚合）、<code>AggregatingMergeTree</code> 组合器、Projection、可刷新物化视图</td><td>4.5、4.6</td></tr><tr><td>分布式</td><td><code>Distributed</code> 表引擎 + 本地表、分片键、副本与 ClickHouse Keeper</td><td>3.9</td></tr><tr><td>一致性</td><td><code>insert_quorum</code> 写入多数派、<code>select_sequential_consistency</code> 读已提交</td><td>3.9</td></tr><tr><td>数据摄入</td><td>原生批量 INSERT、<code>async_insert</code>、幂等 token、Kafka / S3 / HDFS 表引擎、文件导入导出</td><td>4.3、4.8</td></tr><tr><td>查询</td><td>类 SQL 方言、<code>PREWHERE</code>、<code>SAMPLE</code> 近似查询、数组/Map/JSON 类型、窗口函数、CTE</td><td>4.9</td></tr><tr><td>JOIN</td><td><code>hash</code> / <code>partial_merge</code> / <code>grace_hash</code> / <code>direct</code> 四种算法、<code>GLOBAL JOIN</code>、字典</td><td>4.7</td></tr><tr><td>Go SDK</td><td><code>clickhouse-go/v2</code>：<code>PrepareBatch</code>、<code>database/sql</code> 兼容、结构体扫描、Native/RowBinary 格式</td><td>4.2、4.3</td></tr><tr><td>运维</td><td><code>system.parts</code> / <code>system.query_log</code> / <code>system.merges</code> / <code>system.replicas</code>、<code>EXPLAIN</code>、<code>BACKUP</code>、配额</td><td>4.10</td></tr></tbody></table></div>
 <hr>
 
 <div class="features">
@@ -205,7 +255,8 @@ func main() {
                → 只读 age 这一段连续数据；同类型值压缩比可达 10~20 倍
                → 连续数组可直接喂 SIMD，一次处理数百个值</code></pre>
 <p>代价也很直接：<strong>按主键取一整行很慢</strong>（要拼多个列文件），<strong>更新一行几乎不可能</strong>（要重写整个 part）。所以 ClickHouse 的设计前提就是「追加写、批量读」。</p>
-<h3 id="32-mergetreepartgranule-与合并">3.2 MergeTree：part、granule 与合并</h3><div class="figure">
+<p>列存带来的第二个收益常被忽略：<strong>同类数据放在一起，编码效率极高</strong>。一列全是 <code>UInt64</code> 的用户 ID，相邻值差异很小，用 Delta 编码后几乎全是零字节；一列时间戳间隔均匀，用 DoubleDelta 编完只剩常数。这就是为什么 ClickHouse 的原始数据动辄 20:1 压缩，而 MySQL 的 InnoDB 页压缩通常只有 2~3:1。</p>
+<h3 id="32-mergetree-的物理结构part-granule-mark">3.2 MergeTree 的物理结构：part / granule / mark</h3><div class="figure">
   <svg viewBox="0 0 880 376" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
     <defs><marker id="m-clickhouse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker></defs>
     <text x="440" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#78350f">MergeTree 写入与合并</text>
@@ -229,80 +280,421 @@ func main() {
   </svg>
   <figcaption>MergeTree 写入与合并</figcaption>
 </div>
-<pre><code class="lang-text">INSERT 批次
-   │ 按 PARTITION BY 分区，按 ORDER BY 排序
+<p>理解这一层，后面所有调优都有依据。</p>
+<pre><code class="lang-text">INSERT 一批数据（比如 10 万行）
+   │ ① 按 PARTITION BY 算出分区（如 202611）
+   │ ② 按 ORDER BY 排序
    ▼
-生成一个不可变的 part（每个 part 内每列一个 .bin + .mrk 标记文件）
+生成一个不可变 part，磁盘目录名 202611_1_1_0
+   │   （分区_最小块号_最大块号_合并层级）
    │
-   ├─► 稀疏主键索引：每 8192 行（granule）记一个排序键的值 + mark
-   │      → 索引极小，可常驻内存；定位到 granule 后再顺序扫描 8192 行
+   ├── ts.bin / ts.mrk2          每列一对：压缩数据 + mark 索引
+   ├── user_id.bin / .mrk2
+   ├── primary.idx               稀疏主键索引：每 8192 行存一个排序键值
+   └── count.txt / checksums.txt
    ▼
-后台 merge：把多个小 part 合并成大 part（同时执行 Replacing 去重、TTL 清理）</code></pre>
-<p>关键推论：</p>
-<ul><li><strong>ORDER BY 是最重要的设计决策</strong>：它决定数据物理排序、稀疏索引能否生效、以及 <code>ReplacingMergeTree</code> 按什么键去重</li><li>排序键应把<strong>高频过滤条件放前面、低基数字段优先</strong>（<code>ORDER BY (event, user_id, ts)</code> 而不是反过来），<code>ts</code> 这类高基数时间字段通常放最后</li><li><strong>part 是不可变的</strong>，所以 <code>UPDATE</code> / <code>DELETE</code>（mutation）是异步重写整个 part，代价高、不保证立即可见</li></ul>
-<h3 id="33-数据跳过索引">3.3 数据跳过索引</h3>
-<p>稀疏主键索引只对排序键前缀有效。对其他列可用跳过索引在读取前跳过整个 granule：</p>
-<div class="table-wrap"><table><thead><tr><th>类型</th><th>适用</th></tr></thead><tbody><tr><td><code>minmax</code></td><td>数值/时间范围（最常用）</td></tr><tr><td><code>set(n)</code></td><td>低基数枚举</td></tr><tr><td><code>bloom_filter</code></td><td>高基数等值判断、字符串包含</td></tr><tr><td><code>tokenbf_v1</code></td><td>文本 token 检索</td></tr></tbody></table></div>
+后台 merge：把小 part 合成大 part，同时执行去重、TTL、折叠</code></pre>
+<p>三个关键数字与结构：</p>
+<div class="table-wrap"><table><thead><tr><th>概念</th><th>默认值</th><th>含义</th></tr></thead><tbody><tr><td>granule（颗粒）</td><td>8192 行</td><td>索引与读取的最小单位，<code>index_granularity</code> 可调</td></tr><tr><td>mark（标记）</td><td>每个 granule 一个</td><td>记录该 granule 在 <code>.bin</code> 压缩文件中的偏移</td></tr><tr><td>primary.idx</td><td>每个 granule 一项</td><td>存该 granule 第一行的排序键值</td></tr></tbody></table></div>
+<p>读一条查询的执行路径：</p>
+<pre><code class="lang-text">WHERE event = 'click'
+  ① 二分 primary.idx，找到 event 落在哪些 granule（每项对应 8192 行）
+  ② 通过对应 mark 定位 .bin 的压缩块偏移
+  ③ 解压这些块，在 8192 行内顺序扫描过滤</code></pre>
+<p>所以<strong>索引极小</strong>：1 亿行的表，<code>primary.idx</code> 只有约 1.2 万项（1e8 / 8192），几十 KB 到几 MB，完全常驻内存。这也解释了 ClickHouse 的一个反直觉特性：<strong>它不靠索引精确到行，而靠「跳过大量不相干的 granule」</strong>。索引的收益取决于数据的物理排序是否与查询条件对齐——这就是 <code>ORDER BY</code> 如此重要的原因。</p>
+<p>part 是不可变的，这带来两个后果：</p>
+<ul><li><strong>删除/更新必须重写整个 part</strong>（mutation），代价与 part 大小成正比</li><li><strong>同一条主键可以存在多份</strong>（不同 part 里），去重只能靠表引擎在 merge 时做</li></ul>
+<h3 id="33-primary-key-与-order-by稀疏索引不是唯一约束">3.3 PRIMARY KEY 与 ORDER BY：稀疏索引不是唯一约束</h3>
+<p>这是最容易误解的一点。建表时 <code>ORDER BY (a, b, c)</code> 同时定义了：</p>
+<ol><li>part 内数据的<strong>物理排序</strong></li><li>稀疏索引的<strong>键</strong></li><li><code>ReplacingMergeTree</code> 等引擎的<strong>去重键</strong></li></ol>
+<pre><code class="lang-sql">-- 默认：PRIMARY KEY 等价于 ORDER BY
+CREATE TABLE t1 (...) ENGINE = MergeTree ORDER BY (event, user_id, ts);
+
+-- 也可以显式指定更短的索引键：PRIMARY KEY 必须是 ORDER BY 的前缀
+CREATE TABLE t2 (...) ENGINE = MergeTree
+ORDER BY (event, user_id, ts)
+PRIMARY KEY (event);          -- 索引只按 event，粒度更粗但索引更小</code></pre>
+<p>什么时候该让 <code>PRIMARY KEY</code> 短于 <code>ORDER BY</code>？当排序键很长、但查询的前缀过滤很单一（永远先按 <code>event</code> 过滤）时，缩短索引可以进一步缩小内存占用。<strong>大多数场景直接用默认（两者相同）就够了</strong>，不要过早优化。</p>
+<p>需要反复强调的三条：</p>
+<ul><li><strong>它不是唯一约束</strong>。往 <code>ORDER BY user_id</code> 的表里插两次 <code>user_id = 1</code>，两行都会在，<code>SELECT count()</code> 得到 2</li><li><strong>它不保证查询顺序</strong>。<code>ORDER BY</code> 只保证物理排序，不带 <code>ORDER BY</code> 的查询返回顺序不承诺；但 <code>optimize_read_in_order</code> 会让带 <code>ORDER BY</code> 的查询直接流式读，省掉排序</li><li><strong>它只对前缀有效</strong>。<code>ORDER BY (a, b, c)</code> 上，<code>WHERE b = 1</code> 无法用索引跳 granule（可以，但只能靠跳数索引），<code>WHERE a = 1 AND c = 2</code> 只能用到 <code>a</code></li></ul>
+<h3 id="34-表引擎家族合并时的不同行为">3.4 表引擎家族：合并时的不同行为</h3>
+<p>所有 <code>MergeTree</code> 变体的差异只有一件事：<strong>后台 merge 时怎么处理排序键相同的多行</strong>。</p>
+<div class="table-wrap"><table><thead><tr><th>引擎</th><th>合并时行为</th><th>典型用途</th><th>查询侧注意</th></tr></thead><tbody><tr><td><code>MergeTree</code></td><td>纯合并，不处理重复</td><td>日志、明细、埋点</td><td>无</td></tr><tr><td><code>ReplacingMergeTree(ver)</code></td><td>同排序键保留 <code>ver</code> 最大的一行</td><td>需要「更新」语义的维表、去重</td><td>用 <code>argMax</code> 或 <code>FINAL</code></td></tr><tr><td><code>SummingMergeTree</code></td><td>同排序键的数值列相加</td><td>预聚合计数、求和</td><td>必须再 <code>sum()</code> 一次</td></tr><tr><td><code>AggregatingMergeTree</code></td><td>按 <code>AggregateFunction</code> 状态合并</td><td>精确 UV、分位数、直方图</td><td>必须用 <code>-Merge</code> 函数读</td></tr><tr><td><code>CollapsingMergeTree(sign)</code></td><td><code>sign=1/-1</code> 成对抵消</td><td>实时更新的旧方案</td><td>必须 <code>sum(sign)</code> 过滤，写入顺序敏感</td></tr><tr><td><code>VersionedCollapsingMergeTree</code></td><td>带版本号折叠，容忍乱序</td><td>乱序写入的更新场景</td><td>同上，但支持乱序</td></tr><tr><td><code>GraphiteMergeTree</code></td><td>按 rollup 规则降采样</td><td>Graphite 指标</td><td>老方案，新场景用 MV</td></tr><tr><td><code>Replicated*</code></td><td>上述任一种 + 副本同步</td><td>生产必备</td><td>需 Keeper</td></tr><tr><td><code>Distributed</code></td><td>不存数据，只做路由</td><td>分片集群入口</td><td>见 3.9</td></tr><tr><td><code>SharedMergeTree</code></td><td>共享存储，计算与存储分离</td><td>ClickHouse Cloud</td><td>自建一般用不到</td></tr></tbody></table></div>
+<p>选择建议：</p>
+<ul><li><strong>明细表</strong> → <code>MergeTree</code>（绝大多数情况）</li><li><strong>需要按主键「更新」的维表</strong> → <code>ReplacingMergeTree(ver)</code>，查询用 <code>argMax</code></li><li><strong>固定维度的看板</strong> → <code>AggregatingMergeTree</code>（精确去重/分位数）或 <code>SummingMergeTree</code>（纯求和）</li><li><strong>还在用 <code>CollapsingMergeTree</code></strong> → 优先考虑 <code>ReplacingMergeTree</code> 或轻量 <code>DELETE FROM</code>，前者对乱序更宽容</li></ul>
+<h3 id="35-数据跳过索引与-projection">3.5 数据跳过索引与 Projection</h3>
+<p>稀疏主键只对排序键前缀有效。对其他列，可用<strong>跳数索引</strong>在读取前整块跳过 granule：</p>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>适用</th><th>参数含义</th></tr></thead><tbody><tr><td><code>minmax</code></td><td>数值/时间范围，且数据局部有序</td><td>无</td></tr><tr><td><code>set(n)</code></td><td>低基数枚举（n 是每 granule 保留的 distinct 上限）</td><td>n 太大会退化为不索引</td></tr><tr><td><code>bloom_filter(0.01)</code></td><td>高基数等值判断（<code>user_id = ?</code>）</td><td>误判率</td></tr><tr><td><code>tokenbf_v1</code></td><td>文本按 token 包含（<code>message LIKE '%timeout%'</code>）</td><td>支持 <code>hasToken</code></td></tr><tr><td><code>ngrambf_v1</code></td><td>中文等无空格文本的子串搜索</td><td>n 元组长度</td></tr><tr><td><code>minmax</code> + <code>GRANULARITY n</code></td><td>索引本身也按 n 个 granule 聚合，进一步缩小索引体积</td><td>默认 1</td></tr></tbody></table></div>
 <pre><code class="lang-sql">ALTER TABLE events ADD INDEX idx_uid user_id TYPE bloom_filter(0.01) GRANULARITY 4;
-ALTER TABLE events MATERIALIZE INDEX idx_uid;  -- 只对新 part 生效，历史需 MATERIALIZE</code></pre>
-<h3 id="34-replacingmergetree-的最终一致去重">3.4 ReplacingMergeTree 的「最终一致去重」</h3>
-<pre><code class="lang-sql">CREATE TABLE users (...) ENGINE = ReplacingMergeTree(ver) ORDER BY user_id;</code></pre>
-<p>去重<strong>只在后台 merge 时发生</strong>，且只保证同一 part 内、同一分片内。因此刚写入后 <code>SELECT count()</code> 可能看到重复行。三种解法：查询时加 <code>FINAL</code>（简单但会读放大）、用 <code>argMax(col, ver) GROUP BY key</code>（推荐）、或接受近似去重。</p>
-<blockquote><p>这是把 ClickHouse 当「有主键的表」用时最常踩的坑：它<strong>没有唯一约束</strong>。</p></blockquote>
-<h3 id="35-分布式查询模型">3.5 分布式查询模型</h3>
-<pre><code class="lang-text">Distributed 表（逻辑表，不存数据）
-   │ 查询发到各分片的本地表 → 各分片并行聚合中间态 → 发起节点汇总
-   ▼
-本地表 (*_local, ReplicatedMergeTree)</code></pre>
-<ul><li><code>Distributed</code> 表负责分发与二次聚合；<strong>写入 Distributed 表会先落本地缓冲再异步转发</strong>，批量写入建议直写本地表并自己控制分片键</li><li><code>GLOBAL JOIN / GLOBAL IN</code> 用于右表需要广播的场景，否则每个分片各自执行子查询</li><li>副本一致性由 <code>Replicated*MergeTree</code> + Keeper 保证，DDL 用 <code>ON CLUSTER</code> 广播</li></ul>
-<h3 id="36-与-influxdb-3-prometheus-的边界">3.6 与 InfluxDB 3 / Prometheus 的边界</h3>
-<div class="table-wrap"><table><thead><tr><th></th><th>ClickHouse</th><th>InfluxDB 3</th><th>Prometheus</th></tr></thead><tbody><tr><td>存什么</td><td>任意明细事件</td><td>时序指标 + 事件</td><td>近期监控指标</td></tr><tr><td>查询</td><td>完整 SQL</td><td>SQL + InfluxQL</td><td>PromQL</td></tr><tr><td>保留</td><td>月/年级，TTL</td><td>对象存储长期</td><td>默认短期，remote write 归档</td></tr><tr><td>典型</td><td>行为分析、BI、日志明细</td><td>设备时序</td><td>SLO 与告警</td></tr></tbody></table></div>
+ALTER TABLE events MATERIALIZE INDEX idx_uid;   -- 历史 part 需要显式物化，否则只对新 part 生效</code></pre>
+<p><strong>跳过索引的收益完全取决于数据局部性</strong>。如果 <code>user_id</code> 在物理上完全随机分布（因为 <code>ORDER BY</code> 是 <code>ts</code>），每个 granule 里都有各种 <code>user_id</code>，bloom filter 一个都跳不掉，白占空间和写入 CPU。判断方法只有一个：</p>
+<pre><code class="lang-sql">EXPLAIN indexes = 1
+SELECT count() FROM events WHERE user_id = 12345;
+-- 关注输出里的 Granules: 选中的 / 总数，跳过率低于 50% 说明索引没起作用</code></pre>
+<p><code>Projection</code> 是另一种「换排序」的思路：同一份数据按第二种顺序再存一遍，查询优化器自动挑选最合适的投影。</p>
+<pre><code class="lang-sql">ALTER TABLE events ADD PROJECTION p_by_user (
+    SELECT * ORDER BY user_id, ts
+);
+ALTER TABLE events MATERIALIZE PROJECTION p_by_user;</code></pre>
+<p>代价是<strong>额外存储与写入放大</strong>。它适合「同一张表有两条势均力敌的查询路径」；如果只是某个维度偶尔查一次，物化视图或跳数索引更划算。</p>
+<h3 id="36-压缩与编码为什么同类型列能压-20-倍">3.6 压缩与编码：为什么同类型列能压 20 倍</h3>
+<p>ClickHouse 的列文件默认用 LZ4 压缩，但真正省空间的是<strong>列级编码</strong>——它在压缩之前把数据变成更容易压的形式。</p>
+<div class="table-wrap"><table><thead><tr><th>编码</th><th>适合的数据</th><th>效果</th></tr></thead><tbody><tr><td><code>Delta</code></td><td>单调递增（自增 ID、时间戳）</td><td>相邻值相减，大量 0 与小整数</td></tr><tr><td><code>DoubleDelta</code></td><td>等间隔时间序列（每秒一个点）</td><td>二阶差分，几乎全 0</td></tr><tr><td><code>Gorilla</code></td><td>浮点缓慢变化（传感器、延迟）</td><td>异或编码，重复高位被压掉</td></tr><tr><td><code>T64</code></td><td>有限范围的整数（<code>Enum</code>、状态码）</td><td>定长位打包</td></tr><tr><td><code>LowCardinality</code></td><td>低基数 <code>String</code>（城市、事件名）</td><td>字典编码，存 ID 而非字符串</td></tr></tbody></table></div>
+<p>组合使用：</p>
+<pre><code class="lang-sql">CREATE TABLE metrics (
+    ts     DateTime CODEC(DoubleDelta, ZSTD(1)),
+    host   LowCardinality(String),
+    value  Float64 CODEC(Gorilla, ZSTD(1))
+) ENGINE = MergeTree ORDER BY (host, ts);</code></pre>
+<p>经验值（真实数据集差异很大，仅作量级参考）：</p>
+<div class="table-wrap"><table><thead><tr><th>列类型</th><th>默认 LZ4</th><th><code>CODEC(Delta, ZSTD(1))</code></th></tr></thead><tbody><tr><td>单调时间戳</td><td>4~6×</td><td>15~30×</td></tr><tr><td>自增 ID</td><td>3~5×</td><td>10~20×</td></tr><tr><td>低基数枚举（用 <code>LowCardinality</code>）</td><td>5~10×</td><td>8~15×</td></tr><tr><td>随机 UUID 字符串</td><td>1.5~2×</td><td>2~3×</td></tr><tr><td>高熵文本</td><td>1.2~1.5×</td><td>1.5~2×</td></tr></tbody></table></div>
+<p>选型原则：<strong>热数据用 LZ4（解压快，查询优先）；冷数据或 TTL 归档用 ZSTD（压缩比优先）</strong>。TTL 里可以按时间自动切换编码：</p>
+<pre><code class="lang-sql">ALTER TABLE events MODIFY COLUMN payload
+    CODEC(LZ4), -- 近期
+    ...</code></pre>
+<p>更实用的方式是让 TTL 自动重压缩（见 3.8）。</p>
+<h3 id="37-写入路径part-生成mergemutation-与轻量删除">3.7 写入路径：part 生成、merge、mutation 与轻量删除</h3><div class="figure">
+  <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <text x="440" y="30" text-anchor="middle" font-size="16" font-weight="700" fill="#78350f">一次 INSERT 的旅程</text>
+    <defs><marker id="ch1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker></defs>
+    <rect x="40" y="72" width="170" height="64" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="125" y="99" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e293b">批量 INSERT</text>
+    <text x="125" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">攒批 ≥ 1 万行</text>
+    <rect x="250" y="72" width="170" height="64" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="335" y="99" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e293b">分区 + 排序</text>
+    <text x="335" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">PARTITION / ORDER BY</text>
+    <rect x="460" y="72" width="170" height="64" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+    <text x="545" y="99" text-anchor="middle" font-size="13.5" font-weight="700" fill="#78350f">不可变 part</text>
+    <text x="545" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">列文件 · mark · 稀疏索引</text>
+    <rect x="670" y="72" width="170" height="64" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="755" y="99" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e293b">查询可见</text>
+    <text x="755" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">立即可查，无需提交</text>
+    <line x1="210" y1="104" x2="244" y2="104" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch1)"/>
+    <line x1="420" y1="104" x2="454" y2="104" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch1)"/>
+    <line x1="630" y1="104" x2="664" y2="104" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch1)"/>
+    <line x1="545" y1="136" x2="545" y2="206" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch1)"/>
+    <rect x="460" y="210" width="380" height="76" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="480" y="238" font-size="13" font-weight="700" fill="#1e293b">后台 merge：小 part → 大 part</text>
+    <text x="480" y="259" font-size="11" fill="#64748b">同时完成去重、折叠、TTL 清理、重压缩，旧 part 原子替换</text>
+    <text x="480" y="277" font-size="11" fill="#64748b">合并前同一主键可有多行 —— 所以 Replacing 不是唯一约束</text>
+    <text x="40" y="330" font-size="11.5" fill="#64748b">part 数 &gt; 150 写入开始被限速，&gt; 300 直接拒绝（parts_to_throw_insert）</text>
+    <text x="40" y="352" font-size="11.5" fill="#64748b">判断写入健康看 system.parts 的 part 数与 system.merges 的积压，不看 CPU</text>
+  </svg>
+  <figcaption>part 一旦生成就不可变；所有更新都是「新写一份 + 后台合并」</figcaption>
+</div>
+<p>一次 INSERT 的完整旅程：</p>
+<pre><code class="lang-text">① 客户端攒批发送（PrepareBatch / Native 格式）
+② 服务端按分区键切分、按排序键排序
+③ 写临时目录，逐列编码 + 压缩
+④ 原子 rename 提交为正式 part
+⑤ 后台 merge 线程池按大小与层级挑 part 合并</code></pre>
+<p>第 ⑤ 步是理解写入瓶颈的关键。merge 的调度由 <code>background_pool_size</code>（默认与 CPU 相关）、<code>max_bytes_to_merge_at_max_space_in_pool</code> 等参数控制，<strong>当写入速度超过合并速度时，part 数量会持续累积</strong>，最终触发：</p>
+<pre><code class="lang-text">DB::Exception: Too many parts (300). Merges are processing significantly slower than inserts</code></pre>
+<p>默认阈值 <code>parts_to_throw_insert = 300</code>（每分区），<code>parts_to_delay_insert = 150</code>。这不是靠调大阈值能解决的问题——调大只是把爆炸推迟，正确做法是<strong>减少 part 生成速度</strong>：客户端攒批（1 万行以上）、开 <code>async_insert</code>、避免多客户端各自小批量写。</p>
+<p><strong>Mutation（<code>ALTER ... UPDATE/DELETE</code>）</strong> 是另一条路径：</p>
+<pre><code class="lang-sql">ALTER TABLE events UPDATE value = 0 WHERE event = 'test';
+ALTER TABLE events DELETE WHERE ts &lt; '2026-01-01';</code></pre>
+<p>它的执行模型是「给每个受影响 part 生成一条 mutation 任务，排队后台重写」。三个必须知道的点：</p>
+<ul><li><strong>异步</strong>：语句返回只代表任务入队。要看进度查 <code>system.mutations</code>，要同步等待设 <code>mutations_sync = 1</code>（等待当前副本）或 <code>2</code>（等待所有副本）</li><li><strong>代价按 part 全量算</strong>：即使只删 10 行，也要重写整个 part 的所有列</li><li><strong>不可回滚，且不能中断</strong>：<code>KILL MUTATION</code> 只能取消排队中的任务，正在重写的无法停止</li></ul>
+<p><strong>轻量删除 <code>DELETE FROM</code></strong>（23.3+ 稳定）解决了「删少量行」的痛点：</p>
+<pre><code class="lang-sql">DELETE FROM events WHERE user_id = 42;</code></pre>
+<p>它不重写数据，而是写一个 <code>_row_exists</code> 掩码列，查询时自动过滤；后台的 <code>cleanup</code> 线程再按阈值把掩码合并掉。适合 GDPR 删除、误数据订正这类小比例删除。<strong>大批量删除仍然应该用 <code>ALTER TABLE ... DROP PARTITION</code></strong>，那是元数据操作，毫秒级完成。</p>
+<h3 id="38-ttl-与冷热分层">3.8 TTL 与冷热分层</h3>
+<p>TTL 是 ClickHouse 少有的「声明式运维」能力，值得认真配：</p>
+<pre><code class="lang-sql">CREATE TABLE events (
+    ts    DateTime,
+    body  String
+) ENGINE = MergeTree
+PARTITION BY toYYYYMM(ts)
+ORDER BY ts
+TTL ts + INTERVAL 7 DAY  RECOMPRESS CODEC(ZSTD(10)),
+    ts + INTERVAL 90 DAY TO VOLUME 'cold',
+    ts + INTERVAL 365 DAY DELETE
+SETTINGS storage_policy = 'tiered';</code></pre>
+<p>三条规则从近到远依次生效：<strong>7 天后重压缩</strong>（省空间）、<strong>90 天后挪到冷盘/对象存储</strong>、<strong>一年后删除</strong>。</p>
+<p>几个关键细节：</p>
+<ul><li>TTL 的触发粒度是 <strong>part</strong>，不是行。一个 part 内只要还有未过期的行，整个 part 就不会被删</li><li><code>ttl_only_drop_parts = 1</code>（建议开）让 TTL 只在整 part 过期时才删除，避免为了删几行而重写 part</li><li>TTL 的搬运依赖 <code>storage_policy</code> 里定义的 volume/disk，需要先配好多磁盘</li><li>修改已有表的 TTL：<code>ALTER TABLE events MODIFY TTL ...</code>，历史 part 会在下次 merge 时应用</li></ul>
+<h3 id="39-分布式模型分片副本keeper-与一致性">3.9 分布式模型：分片、副本、Keeper 与一致性</h3><div class="figure">
+  <svg viewBox="0 0 880 452" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <text x="440" y="30" text-anchor="middle" font-size="16" font-weight="700" fill="#78350f">分片与副本：谁在路由，谁在存数据</text>
+    <defs><marker id="ch2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker></defs>
+    <rect x="330" y="56" width="220" height="52" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="440" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">应用（clickhouse-go）</text>
+    <text x="440" y="96" text-anchor="middle" font-size="10.5" fill="#64748b">连任一节点即可，路由靠表不靠客户端</text>
+    <line x1="440" y1="108" x2="440" y2="144" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch2)"/>
+    <rect x="300" y="148" width="280" height="54" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+    <text x="440" y="171" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">Distributed 表</text>
+    <text x="440" y="190" text-anchor="middle" font-size="10.5" fill="#64748b">逻辑表，不存数据，只做分发与二次聚合</text>
+    <path d="M440 202 L440 220 L250 220 L250 248" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch2)"/>
+    <path d="M440 202 L440 220 L630 220 L630 248" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#ch2)"/>
+    <rect x="110" y="252" width="280" height="104" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="250" y="277" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">shard 1</text>
+    <text x="250" y="299" text-anchor="middle" font-size="10.5" fill="#64748b">events_local（ReplicatedMergeTree）</text>
+    <rect x="152" y="312" width="92" height="28" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+    <text x="198" y="331" text-anchor="middle" font-size="10.5" fill="#78350f">副本 r1</text>
+    <rect x="256" y="312" width="92" height="28" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+    <text x="302" y="331" text-anchor="middle" font-size="10.5" fill="#78350f">副本 r2</text>
+    <rect x="490" y="252" width="280" height="104" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="630" y="277" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b">shard 2</text>
+    <text x="630" y="299" text-anchor="middle" font-size="10.5" fill="#64748b">events_local（ReplicatedMergeTree）</text>
+    <rect x="532" y="312" width="92" height="28" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+    <text x="578" y="331" text-anchor="middle" font-size="10.5" fill="#78350f">副本 r1</text>
+    <rect x="636" y="312" width="92" height="28" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+    <text x="682" y="331" text-anchor="middle" font-size="10.5" fill="#78350f">副本 r2</text>
+    <path d="M250 356 L250 384 L392 384" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ch2)"/>
+    <path d="M630 356 L630 384 L488 384" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ch2)"/>
+    <rect x="290" y="388" width="300" height="50" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+    <text x="440" y="409" text-anchor="middle" font-size="12.5" font-weight="700" fill="#78350f">ClickHouse Keeper</text>
+    <text x="440" y="427" text-anchor="middle" font-size="10.5" fill="#64748b">复制日志 · DDL 队列 · 分布式任务</text>
+  </svg>
+  <figcaption>Keeper 失联时副本进入只读，写入全部失败 —— 这是集群最常见的故障模式</figcaption>
+</div>
+<pre><code class="lang-text">                    ┌──────────────────────────┐
+   查询入口 ───────► │  Distributed 表（逻辑表）  │  不存数据，只做路由与二次聚合
+                    └───────────┬──────────────┘
+              ┌─────────────────┴─────────────────┐
+              ▼                                   ▼
+   ┌────────────────────┐              ┌────────────────────┐
+   │ shard 1            │              │ shard 2            │
+   │  events_local      │              │  events_local      │
+   │  (Replicated)      │              │  (Replicated)      │
+   │  replica1 / r2     │              │  replica1 / r2     │
+   └────────────────────┘              └────────────────────┘
+                    ▲
+                    │ 副本协调、DDL 队列、分布式 DDL
+              ClickHouse Keeper</code></pre>
+<p>四个角色分清楚：</p>
+<div class="table-wrap"><table><thead><tr><th>概念</th><th>职责</th><th>关键配置</th></tr></thead><tbody><tr><td>分片（shard）</td><td>数据水平切分，每片存一部分</td><td><code>Distributed(cluster, db, table, sharding_key)</code></td></tr><tr><td>副本（replica）</td><td>同一分片的多份拷贝，提供高可用与读扩展</td><td><code>ReplicatedMergeTree(path, replica_name)</code></td></tr><tr><td>Keeper</td><td>存放复制日志、DDL 队列、分布式任务</td><td>3 节点集群，<code>raft_configuration</code></td></tr><tr><td>集群定义</td><td>声明「有哪些分片、每片有哪些副本」</td><td><code>remote_servers</code> 配置或 <code>ON CLUSTER</code></td></tr></tbody></table></div>
+<p><strong>写入 Distributed 表的语义</strong>：先在接收节点写本地临时 part，再异步转发到目标分片。如果目标分片不可用，数据会留在本地队列里（<code>system.distribution_queue</code>），可能悄悄堆积。所以<strong>大批量导入建议直写本地表并自己算分片键</strong>，把转发的不确定性移除。</p>
+<p><strong>一致性在两个维度上调</strong>：</p>
+<pre><code class="lang-sql">-- 写入：至少写入 2 个副本才算成功（默认 0 = 写入一个即可）
+SET insert_quorum = 2;
+-- 读取：只读已提交到 quorum 的数据（默认 0 = 不保证）
+SET select_sequential_consistency = 1;</code></pre>
+<p>两者都有代价：<code>insert_quorum</code> 让写入延迟取决于最慢副本；<code>select_sequential_consistency</code> 会向 Keeper 查询进度，增加读延迟。<strong>只有「写入后必须立刻读到」的场景才需要开</strong>，绝大多数分析场景不需要。</p>
+<p><strong>分布式 DDL</strong> 必须用 <code>ON CLUSTER</code>：</p>
+<pre><code class="lang-sql">CREATE TABLE events_local ON CLUSTER '{cluster}' (...) ENGINE = ReplicatedMergeTree(...);
+CREATE TABLE events ON CLUSTER '{cluster}' AS events_local
+ENGINE = Distributed('{cluster}', default, events_local, rand());</code></pre>
+<p>漏掉 <code>ON CLUSTER</code> 只在当前节点建表，是集群环境最常见的低级错误。</p>
+<h3 id="310-查询执行pipeline多线程与内存">3.10 查询执行：pipeline、多线程与内存</h3>
+<p>一条查询在 ClickHouse 里被编译成 <strong>pipeline</strong>：数据源（读取 part）→ 若干 Transform（过滤、聚合、连接）→ 输出。每个环节都可以并行，并行度由 <code>max_threads</code>（默认等于 CPU 核数）控制。</p>
+<pre><code class="lang-text">读 part 1 ─┐
+读 part 2 ─┼─► 并行过滤（PREWHERE）─► 并行聚合（局部 hash 表）─► 合并 ─► 输出
+读 part 3 ─┘</code></pre>
+<p>三个影响性能的参数：</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>默认</th><th>作用</th></tr></thead><tbody><tr><td><code>max_threads</code></td><td>CPU 核数</td><td>单查询并行度。小查询上开大会浪费，可对小查询限流</td></tr><tr><td><code>max_block_size</code></td><td>65536</td><td>每次处理的行数，影响向量化效率与内存占用</td></tr><tr><td><code>max_memory_usage</code></td><td>0（不限）</td><td>单查询内存上限，超了直接报错退出</td></tr><tr><td><code>max_server_memory_usage</code></td><td>系统的 90%</td><td>全局上限，超过会拒绝新查询</td></tr></tbody></table></div>
+<p>聚合是内存大户。开启溢写后，超限的聚合会临时落盘：</p>
+<pre><code class="lang-sql">SET max_bytes_before_external_group_by = 2000000000;  -- 2GB
+SET max_bytes_before_external_sort = 2000000000;</code></pre>
+<p>代价是<strong>性能显著下降</strong>（通常 2~5 倍）。所以更好的策略是：<strong>用物化视图把聚合前移</strong>，而不是让即席查询硬扛。溢写是兜底，不是方案。</p>
+<h3 id="311-与-influxdb-3-prometheus-的边界">3.11 与 InfluxDB 3 / Prometheus 的边界</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>ClickHouse</th><th>InfluxDB 3</th><th>Prometheus</th></tr></thead><tbody><tr><td>存什么</td><td>任意明细事件</td><td>时序指标 + 事件</td><td>近期监控指标</td></tr><tr><td>查询</td><td>完整 SQL</td><td>SQL + InfluxQL</td><td>PromQL</td></tr><tr><td>保留</td><td>年/年级，TTL 分层</td><td>对象存储长期</td><td>默认短期，remote write 归档</td></tr><tr><td>写入</td><td>批量极高吞吐</td><td>高</td><td>单机受限，靠分片</td></tr><tr><td>典型</td><td>行为分析、BI、日志明细</td><td>设备时序</td><td>SLO 与告警</td></tr></tbody></table></div>
+<p>三者经常组合使用：<strong>Prometheus 负责近期指标与告警，ClickHouse 承接它的长期存储</strong>（见 4.11），InfluxDB 3 适合 IoT 场景下的高基数设备数据。它们不是替代关系。</p>
 <hr>
 
 </section>
 <section data-anchor="4-使用实战">
 <h2 id="4-使用实战">4. 使用实战<span class="lvl m">实战</span></h2>
-<h3 id="41-客户端初始化生产配置">4.1 客户端初始化（生产配置）</h3>
-<pre><code class="lang-go">func Open() (driver.Conn, error) {
+<h3 id="41-建表把排序键-分区-编码一次定对">4.1 建表：把「排序键 + 分区 + 编码」一次定对</h3>
+<p>建表是唯一无法事后补救的环节。排序键和分区键一旦写进数据目录，改起来就是全量重写。下面是一张生产级埋点表的完整写法：</p>
+<pre><code class="lang-sql">CREATE TABLE app.events
+(
+    ts          DateTime64(3, 'UTC')  CODEC(Delta, ZSTD(1)),
+    event_date  Date MATERIALIZED toDate(ts),
+    user_id     UInt64               CODEC(Delta, ZSTD(1)),
+    event       LowCardinality(String),
+    platform    Enum8('ios' = 1, 'android' = 2, 'web' = 3),
+    amount      Decimal(18, 2),
+    props       Map(String, String)  CODEC(ZSTD(3)),
+    INDEX idx_user user_id TYPE bloom_filter(0.01) GRANULARITY 4
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(event_date)
+ORDER BY (event, platform, user_id, ts)
+TTL event_date + INTERVAL 180 DAY
+SETTINGS index_granularity = 8192;</code></pre>
+<p>每一行都有理由：</p>
+<div class="table-wrap"><table><thead><tr><th>选择</th><th>理由</th></tr></thead><tbody><tr><td><code>DateTime64(3, 'UTC')</code></td><td>毫秒精度 + 显式 UTC，避免服务端时区导致分区错位</td></tr><tr><td><code>MATERIALIZED event_date</code></td><td>分区键不能直接用 <code>ts</code>（DateTime64 作为分区键会产生大量分区），物化出日期列</td></tr><tr><td><code>CODEC(Delta, ZSTD(1))</code></td><td>时间戳与自增 ID 的 Delta 编码收益最大</td></tr><tr><td><code>LowCardinality(String)</code></td><td>事件名基数通常几百，字典编码后省 5~10 倍空间</td></tr><tr><td><code>Enum8</code></td><td>平台三值，比 String 省一个数量级</td></tr><tr><td><code>ORDER BY (event, platform, user_id, ts)</code></td><td>高频过滤低基数在前，高基数时间在后</td></tr><tr><td><code>TTL ... 180 DAY</code></td><td>埋点数据很少需要保留更久，自动清理省运维</td></tr><tr><td><code>INDEX ... bloom_filter</code></td><td>按 <code>user_id</code> 点查是第二高频路径，但不在排序键前缀上</td></tr></tbody></table></div>
+<p><strong>五个常见反例</strong>，对照检查自己的表：</p>
+<div class="table-wrap"><table><thead><tr><th>反例</th><th>后果</th><th>正确做法</th></tr></thead><tbody><tr><td><code>PARTITION BY toYYYYMMDDhhmmss(ts)</code></td><td>分区数爆炸，元数据与 merge 成本失控</td><td>按月；单月超过 1TB 才考虑按天</td></tr><tr><td><code>ORDER BY (ts, user_id)</code></td><td><code>user_id</code> 不在前缀，按用户查询全表扫</td><td>高频过滤维度放前，<code>ts</code> 放后</td></tr><tr><td>所有列都可 <code>Nullable</code></td><td>每列多一个 null 掩码文件，内存与 IO 翻倍</td><td>用默认值表达「空」，只有真需要三态时才 Nullable</td></tr><tr><td><code>event String</code></td><td>字典没建立，压缩比与过滤都差</td><td><code>LowCardinality(String)</code></td></tr><tr><td>没有 TTL</td><td>三年后单表几十 TB，磁盘成本无人认领</td><td>建表时就配 TTL</td></tr></tbody></table></div>
+<blockquote><p>判断排序键的土办法：把最常跑的 5 条 SQL 的 <code>WHERE</code> 列出来，按「出现次数 × 取值基数」排个序，低基数高频的放前面。然后用 <code>EXPLAIN indexes = 1</code> 验证跳过率。</p></blockquote>
+<h3 id="42-go-客户端连接池超时与重试">4.2 Go 客户端：连接池、超时与重试</h3>
+<pre><code class="lang-go">func Open() (clickhouse.Conn, error) {
     return clickhouse.Open(&amp;clickhouse.Options{
-        Addr: []string{"ch-1:9000", "ch-2:9000"}, // 多节点自动负载均衡
+        Addr: []string{"ch-1:9000", "ch-2:9000"}, // 多节点自动负载均衡与故障转移
         Auth: clickhouse.Auth{
-            Database: "analytics", Username: "app", Password: os.Getenv("CH_PASS"),
+            Database: "analytics",
+            Username: "app",
+            Password: os.Getenv("CH_PASS"),
         },
-        DialTimeout:      5 * time.Second,
-        MaxOpenConns:     10,
-        MaxIdleConns:     5,
-        ConnMaxLifetime:  time.Hour,
-        Compression:      &amp;clickhouse.Compression{Method: clickhouse.CompressionLZ4},
+        DialTimeout:     5 * time.Second,
+        ReadTimeout:     60 * time.Second, // 长查询需要放宽，否则网络层先超时
+        MaxOpenConns:    10,
+        MaxIdleConns:    5,
+        ConnMaxLifetime: time.Hour,
+        Compression:     &amp;clickhouse.Compression{Method: clickhouse.CompressionLZ4},
         Settings: clickhouse.Settings{
-            "max_execution_time":        60,
-            "max_memory_usage":          4_000_000_000,
-            "max_bytes_before_external_group_by": 2_000_000_000, // 聚合溢写磁盘
+            "max_execution_time":                  60,
+            "max_memory_usage":                    4_000_000_000,
+            "max_bytes_before_external_group_by":  2_000_000_000,
+            "max_bytes_before_external_sort":      2_000_000_000,
+            "async_insert":                        0,
+            "wait_for_async_insert":               0,
         },
+        BlockBufferSize: 10, // 结果集流的缓冲块数，大结果集可调大
     })
 }</code></pre>
-<blockquote><p>也提供 <code>clickhouse.OpenDB(...)</code> 返回 <code>*sql.DB</code> 以复用 <code>database/sql</code> 生态，但<strong>批量写入必须用原生 <code>PrepareBatch</code></strong>。</p></blockquote>
-<h3 id="42-批量写入唯一正确的写入姿势">4.2 批量写入（唯一正确的写入姿势）</h3>
-<pre><code class="lang-go">type Event struct {
+<p>几个容易踩的点：</p>
+<ul><li><strong><code>ReadTimeout</code> 要比 <code>max_execution_time</code> 大</strong>。否则服务端还没到执行上限，客户端已经断开，日志里只有一条 <code>i/o timeout</code>，看不出真实原因</li><li><strong><code>MaxOpenConns</code> 不要照搬 MySQL 的习惯</strong>。ClickHouse 单查询就会吃满 CPU，10 个并发查询已经能把 16 核跑满，连接数开大只会让每个查询都变慢</li><li><strong>多地址会轮询 + 故障转移</strong>，但<strong>不区分分片</strong>：连到哪个节点，查询就从哪个节点发起；分布式查询靠 <code>Distributed</code> 表，不是靠客户端分发</li><li><strong><code>clickhouse.OpenDB(...)</code></strong> 返回 <code>*sql.DB</code>，能复用 <code>database/sql</code> 生态，但批量写入必须用原生 <code>PrepareBatch</code></li></ul>
+<h3 id="43-批量写入器缓冲定时背压">4.3 批量写入器：缓冲、定时、背压</h3>
+<p>生产代码里不应该每来一条数据就 <code>PrepareBatch</code> 一次。一个带背压的写入器大致长这样：</p>
+<pre><code class="lang-go">package chwrite
+
+import (
+    "context"
+    "errors"
+    "sync"
+    "time"
+
+    "github.com/ClickHouse/clickhouse-go/v2"
+)
+
+var ErrClosed = errors.New("writer closed")
+
+type Event struct {
     Ts     time.Time
     UserID uint64
     Event  string
     Value  float64
 }
 
-func InsertBatch(ctx context.Context, conn driver.Conn, events []Event) error {
-    batch, err := conn.PrepareBatch(ctx, "INSERT INTO events")
-    if err != nil { return err }
-    for _, e := range events {
-        if err := batch.Append(e.Ts, e.UserID, e.Event, e.Value); err != nil {
-            _ = batch.Abort()
+// Writer 把逐条 Add 聚成批量 INSERT：攒够 maxRows 立即发，否则最多等 maxWait。
+type Writer struct {
+    conn    clickhouse.Conn
+    table   string
+    maxRows int
+    maxWait time.Duration
+
+    mu     sync.Mutex
+    buf    []Event
+    err    error
+    closed bool
+
+    sem  chan struct{} // 限制在途批次，形成背压
+    done chan struct{}
+    wg   sync.WaitGroup
+}
+
+func NewWriter(conn clickhouse.Conn, table string, maxRows int, maxWait time.Duration) *Writer {
+    w := &amp;Writer{
+        conn: conn, table: table,
+        maxRows: maxRows, maxWait: maxWait,
+        buf:  make([]Event, 0, maxRows),
+        sem:  make(chan struct{}, 3),
+        done: make(chan struct{}),
+    }
+    w.wg.Add(1)
+    go w.flushLoop()
+    return w
+}
+
+func (w *Writer) flushLoop() {
+    defer w.wg.Done()
+    ticker := time.NewTicker(w.maxWait)
+    defer ticker.Stop()
+    for {
+        select {
+        case &lt;-ticker.C:
+            if err := w.Flush(context.Background()); err != nil {
+                w.setErr(err)
+            }
+        case &lt;-w.done:
+            return
+        }
+    }
+}
+
+func (w *Writer) Add(ctx context.Context, e Event) error {
+    w.mu.Lock()
+    if w.closed {
+        w.mu.Unlock()
+        return ErrClosed
+    }
+    w.buf = append(w.buf, e)
+    if len(w.buf) &lt; w.maxRows {
+        w.mu.Unlock()
+        return nil
+    }
+    batch := w.buf
+    w.buf = make([]Event, 0, w.maxRows)
+    w.mu.Unlock()
+    return w.send(ctx, batch)
+}
+
+func (w *Writer) Flush(ctx context.Context) error {
+    w.mu.Lock()
+    if len(w.buf) == 0 {
+        w.mu.Unlock()
+        return nil
+    }
+    batch := w.buf
+    w.buf = make([]Event, 0, w.maxRows)
+    w.mu.Unlock()
+    return w.send(ctx, batch)
+}
+
+func (w *Writer) send(ctx context.Context, batch []Event) error {
+    if len(batch) == 0 {
+        return nil
+    }
+    select {
+    case w.sem &lt;- struct{}{}:
+    case &lt;-ctx.Done():
+        return ctx.Err()
+    }
+    defer func() { &lt;-w.sem }()
+
+    b, err := w.conn.PrepareBatch(ctx, "INSERT INTO "+w.table)
+    if err != nil {
+        return err
+    }
+    for _, e := range batch {
+        if err := b.Append(e.Ts, e.UserID, e.Event, e.Value); err != nil {
+            _ = b.Abort()
             return err
         }
     }
-    return batch.Send() // 一次 RPC 提交整批
+    return b.Send()
+}
+
+func (w *Writer) setErr(err error) {
+    w.mu.Lock()
+    if w.err == nil {
+        w.err = err
+    }
+    w.mu.Unlock()
+}
+
+// Err 返回后台定时 flush 遇到的第一个错误。
+func (w *Writer) Err() error {
+    w.mu.Lock()
+    defer w.mu.Unlock()
+    return w.err
+}
+
+func (w *Writer) Close(ctx context.Context) error {
+    w.mu.Lock()
+    w.closed = true
+    w.mu.Unlock()
+    close(w.done)
+    w.wg.Wait()
+    return w.Flush(ctx)
 }</code></pre>
-<blockquote><p><strong>绝对不要循环 <code>INSERT INTO ... VALUES (?)</code></strong>：每次 INSERT 都会生成一个 part，后台合并跟不上会触发 <code>Too many parts</code> 报错。单批建议 1 万～10 万行或 10~100MB，攒批间隔 1~10s。低频小批量可用 <code>async_insert=1</code> 让服务端攒批。</p></blockquote>
-<h3 id="43-参数化查询与聚合">4.3 参数化查询与聚合</h3>
+<p>四个设计点值得说明：</p>
+<div class="table-wrap"><table><thead><tr><th>设计</th><th>解决的问题</th></tr></thead><tbody><tr><td><code>maxRows</code> + <code>maxWait</code> 双触发</td><td>高流量时按行数发（低延迟），低流量时按时间发（不饿死）</td></tr><tr><td><code>sem</code> 容量 3</td><td>在途批次上限。下游变慢时 <code>send</code> 阻塞，把压力反推给 <code>Add</code> 调用方</td></tr><tr><td>定时 flush 用独立 goroutine</td><td>避免在 <code>Add</code> 里做时间判断，也保证空闲期数据能落盘</td></tr><tr><td><code>Abort()</code> 清理</td><td><code>Append</code> 中途失败必须显式 Abort，否则连接上的 batch 状态会污染后续使用</td></tr></tbody></table></div>
+<p>参数经验值：<strong><code>maxRows</code> 取 5 万~10 万，<code>maxWait</code> 取 1~2 秒</strong>。单批小于 1 万行时，part 生成速度会明显超过 merge 速度。</p>
+<h3 id="44-参数化查询与结果扫描">4.4 参数化查询与结果扫描</h3>
 <pre><code class="lang-go">rows, err := conn.Query(ctx, `
     SELECT event, count() AS cnt, round(avg(value), 2) AS avg_val
     FROM events
@@ -310,79 +702,259 @@ func InsertBatch(ctx context.Context, conn driver.Conn, events []Event) error {
     GROUP BY event
     ORDER BY cnt DESC
     LIMIT 20`, from, to, userIDs)
-if err != nil { return err }
+if err != nil {
+    return err
+}
 defer rows.Close()
 
 for rows.Next() {
     var ev string
     var cnt uint64
     var avg float64
-    if err := rows.Scan(&amp;ev, &amp;cnt, &amp;avg); err != nil { return err }
+    if err := rows.Scan(&amp;ev, &amp;cnt, &amp;avg); err != nil {
+        return err
+    }
     fmt.Printf("%s: %d / %.2f\n", ev, cnt, avg)
 }
 return rows.Err()</code></pre>
-<blockquote><p><code>IN ?</code> 可直接传切片，驱动会展开；字符串用参数化而非拼接。<code>PREWHERE</code> 可让过滤在读取其他列之前发生，对宽表收益明显。</p></blockquote>
-<h3 id="44-物化视图把聚合前移到写入时">4.4 物化视图：把聚合前移到写入时</h3>
-<pre><code class="lang-sql">CREATE MATERIALIZED VIEW events_daily_mv
-TO events_daily AS
+<p>要点：</p>
+<ul><li><strong><code>IN ?</code> 可以直接传切片</strong>，驱动会展开成 <code>IN (?, ?, ?)</code>；不要自己拼字符串</li><li><strong><code>?</code> 是位置参数</strong>，ClickHouse 也支持命名参数 <code>{name:String}</code> 配合 <code>clickhouse.Named("name", v)</code></li><li><strong>结果集必须 <code>rows.Close()</code></strong>，否则连接不归还</li><li><strong>大结果集不要用 <code>Query</code> 全捞</strong>，用 <code>FORMAT Native</code> 或分批 <code>LIMIT ... OFFSET</code>（后者在 CH 上性能不好，优先用游标列做范围分页）</li><li><strong>写入用 <code>PrepareBatch</code>，读取用 <code>Query</code></strong>，两者的缓冲模型不同，可以同时用同一个 <code>conn</code></li></ul>
+<h3 id="45-物化视图从-summing-到-aggregatingmergetree">4.5 物化视图：从 Summing 到 AggregatingMergeTree</h3>
+<p>最简单的 MV 只能做求和：</p>
+<pre><code class="lang-sql">CREATE TABLE events_daily (
+    day   Date,
+    event LowCardinality(String),
+    cnt   UInt64,
+    total Float64
+) ENGINE = SummingMergeTree
+ORDER BY (day, event);
+
+CREATE MATERIALIZED VIEW events_daily_mv TO events_daily AS
+SELECT toDate(ts) AS day, event, count() AS cnt, sum(value) AS total
+FROM events
+GROUP BY day, event;</code></pre>
+<p>查询时<strong>仍然要再 <code>sum()</code> 一次</strong>，因为合并尚未完成时同一 <code>(day, event)</code> 会有多行。</p>
+<p>要做<strong>精确去重（UV）或分位数</strong>，<code>SummingMergeTree</code> 就不行了——UV 不能相加。这时用 <code>AggregatingMergeTree</code> 配合<strong>组合器</strong>：</p>
+<pre><code class="lang-sql">CREATE TABLE events_daily_uv (
+    day    Date,
+    event  LowCardinality(String),
+    users  AggregateFunction(uniq, UInt64),
+    p95    AggregateFunction(quantiles(0.95), Float64)
+) ENGINE = AggregatingMergeTree
+ORDER BY (day, event);
+
+CREATE MATERIALIZED VIEW events_daily_uv_mv TO events_daily_uv AS
 SELECT
-    toDate(ts)      AS day,
+    toDate(ts)                    AS day,
     event,
-    count()         AS cnt,
-    sum(value)      AS total
+    uniqState(user_id)            AS users,   -- 写入用 -State
+    quantilesState(0.95)(value)   AS p95
 FROM events
 GROUP BY day, event;
 
--- 目标表用 SummingMergeTree 承接增量
-CREATE TABLE events_daily (
-    day Date, event LowCardinality(String), cnt UInt64, total Float64
-) ENGINE = SummingMergeTree ORDER BY (day, event);</code></pre>
-<blockquote><p>物化视图<strong>只对创建之后写入的数据生效</strong>；历史数据要 <code>INSERT INTO events_daily SELECT ... FROM events WHERE ...</code> 回填。查询时仍建议 <code>sum(cnt)</code> 而非直接读 <code>cnt</code>（合并尚未完成时是分片累加值）。</p></blockquote>
-<h3 id="45-排查慢查询">4.5 排查慢查询</h3>
-<pre><code class="lang-sql">EXPLAIN indexes = 1 SELECT ...;              -- 看跳过了多少 granule
-SELECT query, read_rows, read_bytes, query_duration_ms, memory_usage
-FROM system.query_log WHERE type = 'QueryFinish' ORDER BY query_duration_ms DESC LIMIT 10;
-SELECT partition, name, rows, bytes_on_disk
-FROM system.parts WHERE table = 'events' AND active ORDER BY bytes_on_disk DESC;
-SELECT * FROM system.merges WHERE table = 'events';</code></pre>
-<pre><code class="lang-bash"># 文件导入 / 导出
-clickhouse-client --query "INSERT INTO events FORMAT CSV" &lt; events.csv
-clickhouse-client --query "SELECT * FROM events FORMAT Parquet" &gt; events.parquet</code></pre>
-<h3 id="46-从-kafka-摄取接-kafka-篇kafkakafka-guidemd">4.6 从 Kafka 摄取（接 <a href="../kafka/kafka-guide.html">Kafka 篇</a>）</h3>
-<pre><code class="lang-sql">CREATE TABLE events_queue (ts DateTime64(3), user_id UInt64, event String, value Float64)
+-- 查询用 -Merge
+SELECT day, event,
+       uniqMerge(users)              AS uv,
+       quantilesMerge(0.95)(p95)     AS p95
+FROM events_daily_uv
+GROUP BY day, event;</code></pre>
+<p>三条铁律：</p>
+<ol><li><strong>写入端用 <code>-State</code>，读取端用 <code>-Merge</code></strong>，两者必须配对</li><li><strong>中间层不能再套聚合函数</strong>：<code>sum(uniqMerge(users))</code> 是错的，<code>uniqMerge</code> 已经是最终值</li><li><strong><code>AggregateFunction</code> 列不能直接 SELECT</strong>，直接查会报二进制无法解析</li></ol>
+<p>MV 的两个经典坑：</p>
+<ul><li><strong>只对创建后的数据生效</strong>。历史数据要手动回填：<code>INSERT INTO events_daily SELECT ... FROM events WHERE ts &lt; '建视图时间'</code></li><li><strong><code>POPULATE</code> 看起来方便，但会在建视图时锁表并丢数据</strong>（建视图期间写入的行会漏）。官方明确不推荐，宁可手动回填</li></ul>
+<h3 id="46-可刷新物化视图与-projection">4.6 可刷新物化视图与 Projection</h3>
+<p>24.x 引入的<strong>可刷新物化视图</strong>解决了「只能增量、不能重算」的问题：</p>
+<pre><code class="lang-sql">CREATE MATERIALIZED VIEW mv_daily REFRESH EVERY 1 HOUR
+TO events_daily AS
+SELECT toDate(ts) AS day, event, count() AS cnt
+FROM events
+GROUP BY day, event;</code></pre>
+<p>与普通 MV 的区别：</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>普通 MV</th><th>可刷新 MV</th></tr></thead><tbody><tr><td>触发</td><td>每次写入实时触发</td><td>按 <code>REFRESH EVERY</code> 定时全量重算</td></tr><tr><td>历史数据</td><td>不覆盖（需手动回填）</td><td>首次刷新即覆盖全量</td></tr><tr><td>资源</td><td>跟随写入</td><td>独立任务，可能瞬时吃满 CPU</td></tr><tr><td>适用</td><td>高吞吐实时聚合</td><td>逻辑常变、需要重算的报表</td></tr></tbody></table></div>
+<p><strong>Projection</strong> 是另一条路：同一张表按第二种排序存一份副本，查询优化器自动选。</p>
+<pre><code class="lang-sql">ALTER TABLE events ADD PROJECTION p_by_user (
+    SELECT * ORDER BY user_id, ts
+);
+ALTER TABLE events MATERIALIZE PROJECTION p_by_user;  -- 历史数据需要物化</code></pre>
+<p>两者怎么选：</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>选择</th></tr></thead><tbody><tr><td>聚合结果与明细不同粒度</td><td>物化视图</td></tr><tr><td>同一份明细需要两种排序</td><td>Projection</td></tr><tr><td>需要跨表 join 后聚合</td><td>物化视图</td></tr><tr><td>只想加速某个维度过滤</td><td>跳数索引（最轻）</td></tr></tbody></table></div>
+<p>Projection 的代价是<strong>存储翻倍 + 写入放大约 1.5~2 倍</strong>，写入密集型表慎用。</p>
+<h3 id="47-join-策略与字典">4.7 JOIN 策略与字典</h3>
+<p>ClickHouse 的 JOIN 一直是弱项，但四种算法覆盖了大多数场景：</p>
+<div class="table-wrap"><table><thead><tr><th>算法</th><th>内存特征</th><th>适用</th></tr></thead><tbody><tr><td><code>hash</code>（默认）</td><td>右表全量进内存</td><td>右表小于内存（几百万行以内）</td></tr><tr><td><code>partial_merge</code></td><td>两侧排序后归并，可用磁盘</td><td>两大表 join，内存受限</td></tr><tr><td><code>grace_hash</code></td><td>分桶溢写磁盘</td><td>中大表，介于两者之间</td></tr><tr><td><code>direct</code></td><td>不建哈希表，直接查右表</td><td>右表是字典或带索引的小表</td></tr><tr><td><code>full_sorting_merge</code></td><td>全排序归并</td><td>两表都很大且有序</td></tr></tbody></table></div>
+<pre><code class="lang-sql">SET join_algorithm = 'grace_hash';   -- 单查询切换</code></pre>
+<p><strong><code>join_use_nulls</code> 的语义陷阱</strong>：默认 <code>0</code>，LEFT JOIN 未匹配时右表列填<strong>类型默认值</strong>（<code>0</code>、<code>''</code>）而不是 NULL。这会让 <code>WHERE right.col IS NULL</code> 永远不成立。要么设 <code>join_use_nulls = 1</code>（有性能代价），要么用 <code>right.col = ''</code> 之类的默认值判断。</p>
+<p><strong>小维度表用字典</strong>，比 JOIN 快一个数量级：</p>
+<pre><code class="lang-sql">CREATE DICTIONARY dim_user (
+    user_id UInt64,
+    city    String,
+    level   UInt8
+)
+PRIMARY KEY user_id
+SOURCE(CLICKHOUSE(TABLE 'users' DB 'app'))
+LAYOUT(HASHED())
+LIFETIME(300);   -- 每 5 分钟自动刷新
+
+-- 查询时像函数一样用
+SELECT dictGet('dim_user', 'city', user_id) AS city, count()
+FROM events GROUP BY city;</code></pre>
+<p>字典常驻内存、支持自动刷新，是「维表关联」的标准解法。</p>
+<p><strong><code>GLOBAL JOIN</code></strong>：分布式表上普通 JOIN 会让每个分片各自执行右表子查询；<code>GLOBAL</code> 让右表只在发起节点算一次再广播。</p>
+<pre><code class="lang-sql">SELECT ... FROM distributed_events AS e
+GLOBAL LEFT JOIN users AS u ON e.user_id = u.user_id;</code></pre>
+<h3 id="48-kafka-摄取与幂等写入">4.8 Kafka 摄取与幂等写入</h3>
+<pre><code class="lang-sql">CREATE TABLE events_queue (
+    ts      DateTime64(3),
+    user_id UInt64,
+    event   String,
+    value   Float64
+)
 ENGINE = Kafka
 SETTINGS kafka_broker_list = 'kafka:9092',
-         kafka_topic_list = 'events',
-         kafka_group_name = 'ch_events',
-         kafka_format = 'JSONEachRow';
+         kafka_topic_list   = 'events',
+         kafka_group_name   = 'ch_events',
+         kafka_format       = 'JSONEachRow',
+         kafka_num_consumers = 4,
+         kafka_max_block_size = 65536;
 
 CREATE MATERIALIZED VIEW events_consumer TO events AS
 SELECT * FROM events_queue;</code></pre>
-<blockquote class="warn"><p>Kafka 引擎表是「消费者」，读一次就消费掉；数据落在 <code>TO</code> 指定的目标表。生产要监控消费 lag，且注意 <strong>Kafka 表引擎本身不可直接 SELECT 排查</strong>（会消费数据）。</p></blockquote>
+<p>要点：</p>
+<ul><li><strong>Kafka 表引擎本身是消费者</strong>，<code>SELECT</code> 它会消费数据并推进 offset，排查时不要直接查</li><li><strong><code>kafka_num_consumers</code> 不要超过分区数</strong>，多出来的消费者空闲</li><li><strong>重复消费是常态</strong>（至少一次语义）。要精确一次，目标表用 <code>ReplacingMergeTree</code> + 业务主键，或开 <code>insert_deduplication_token</code></li><li><strong>监控消费 lag</strong>：<code>system.kafka_consumers</code>（25.x+）或看 Kafka 侧 consumer group</li></ul>
+<p><strong>幂等写入</strong>（客户端侧）：</p>
+<pre><code class="lang-go">ctx = clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{
+    "insert_deduplication_token": batchID, // 同一 token 的重复提交只落一次
+}))</code></pre>
+<p>去重窗口由 <code>replicated_deduplication_window</code>（副本）或 <code>non_replicated_deduplication_window</code>（单机）控制，默认 1000 个块。<strong>超出窗口的重复仍会写入</strong>，所以它是「重试幂等」，不是「永久去重」。</p>
+<h3 id="49-查询优化explainprewhere-与-final-的替代">4.9 查询优化：EXPLAIN、PREWHERE 与 FINAL 的替代</h3>
+<p><code>EXPLAIN</code> 有四种用法，各自回答不同问题：</p>
+<pre><code class="lang-sql">EXPLAIN indexes = 1 SELECT ...;   -- 索引跳过了多少 granule（最常用）
+EXPLAIN PIPELINE SELECT ...;      -- 执行计划与并行度
+EXPLAIN PLAN SELECT ...;          -- 逻辑计划
+EXPLAIN AST SELECT ...;           -- 语法树（调试奇怪语法时用）</code></pre>
+<p><code>indexes = 1</code> 的输出要盯这两个数：</p>
+<pre><code class="lang-text">Granules:  选中 12 / 总数 8192     ← 跳过率 99.85%，索引有效
+Granules:  选中 8100 / 总数 8192   ← 索引基本没用，排序键设计有问题</code></pre>
+<p><strong>PREWHERE 自动提升</strong>：默认 <code>optimize_move_to_prewhere = 1</code>，优化器会把「过滤效率高、列小」的条件自动挪到 PREWHERE，先过滤再读其他列。手写 PREWHERE 的场景已经很少，但理解它能解释为什么宽表查询有时比预期快。</p>
+<p><strong>FINAL 的替代写法</strong>，这是 <code>ReplacingMergeTree</code> 上最常见的优化：</p>
+<pre><code class="lang-sql">-- 慢：FINAL 在查询时合并所有 part
+SELECT * FROM users FINAL WHERE user_id = 42;
+
+-- 快：用 argMax 取最新版本
+SELECT user_id, argMax(city, ver) AS city, argMax(level, ver) AS level
+FROM users WHERE user_id = 42 GROUP BY user_id;
+
+-- 另一种：LIMIT 1 BY（每个 key 取第一行，需先排序）
+SELECT * FROM users ORDER BY ver DESC LIMIT 1 BY user_id;</code></pre>
+<p><code>optimize_read_in_order</code>：当 <code>ORDER BY</code> 与表排序键一致时，直接流式读，省掉排序与内存：</p>
+<pre><code class="lang-sql">-- ORDER BY 是 (event, user_id, ts)，下面这条能走顺序读
+SELECT * FROM events WHERE event = 'click' ORDER BY user_id, ts LIMIT 100;</code></pre>
+<p><strong>窗口函数</strong>性能取决于 <code>PARTITION BY</code> 是否与排序键对齐。<code>PARTITION BY user_id</code> 在 <code>ORDER BY (event, user_id, ts)</code> 的表上需要重排，代价高；如果窗口分析是主要场景，考虑 Projection。</p>
+<p><strong><code>SAMPLE</code></strong> 用于近似查询，要求建表时声明 <code>SAMPLE BY</code>：</p>
+<pre><code class="lang-sql">CREATE TABLE events (...) ENGINE = MergeTree ORDER BY (user_id, ts) SAMPLE BY user_id;
+SELECT count() * 10 FROM events SAMPLE 0.1;  -- 10% 采样估算</code></pre>
+<h3 id="410-运维ddl扩容备份与监控">4.10 运维：DDL、扩容、备份与监控</h3>
+<p><strong>分布式 DDL</strong>：</p>
+<pre><code class="lang-sql">CREATE TABLE app.events_local ON CLUSTER 'prod' (...) ENGINE = ReplicatedMergeTree(...);</code></pre>
+<p><code>ON CLUSTER</code> 的操作是<strong>异步</strong>的，返回成功不代表所有节点都完成。要等待用 <code>SET distributed_ddl_task_timeout = 180</code>，或查 <code>system.distributed_ddl_queue</code>。</p>
+<p><strong>扩容</strong>（增加分片）的稳妥路径：</p>
+<pre><code class="lang-text">① 新分片建表（ON CLUSTER，只在新节点）
+② 建新的 Distributed 表指向所有分片（包括旧分片）
+③ 双写：应用同时写旧表与新表（或写 Distributed 表 + 旧分片保留）
+④ 用 INSERT INTO ... SELECT 迁移历史数据到新分片
+⑤ 校验行数与关键指标
+⑥ 切换读路径到新 Distributed 表，观察一段时间
+⑦ 下线旧表</code></pre>
+<p><strong>不要指望 <code>resharding</code> 工具一键完成</strong>——数据量大的时候，双写 + 分批迁移是唯一可控的方式。</p>
+<p><strong>备份</strong>（23.x+ 内置 <code>BACKUP</code>/<code>RESTORE</code>）：</p>
+<pre><code class="lang-sql">BACKUP TABLE app.events TO S3('https://bucket.s3.amazonaws.com/ch/events-20261123', 'key', 'secret')
+SETTINGS compression_method = 'zstd';
+
+RESTORE TABLE app.events FROM S3('...', 'key', 'secret');</code></pre>
+<p>也可以备份到 <code>File('/backups/...')</code> 本地路径。<strong>备份是异步任务</strong>，进度查 <code>system.backups</code>。注意：<code>BACKUP</code> 会占用 IO，生产环境放在低峰期。</p>
+<p><strong>必看的四张系统表</strong>：</p>
+<pre><code class="lang-sql">-- ① part 数量与大小：写入健康的第一个指标
+SELECT table, count() AS parts, sum(rows) AS rows, formatReadableSize(sum(bytes_on_disk)) AS size
+FROM system.parts WHERE active GROUP BY table ORDER BY parts DESC;
+
+-- ② merge 积压：持续 &gt; 0 说明合并跟不上写入
+SELECT table, elapsed, progress, num_parts FROM system.merges;
+
+-- ③ 副本状态：absolute_delay 持续增长说明副本落后
+SELECT table, replica_name, is_readonly, absolute_delay, queue_size
+FROM system.replicas WHERE absolute_delay &gt; 10;
+
+-- ④ 慢查询
+SELECT query_duration_ms, read_rows, memory_usage, query
+FROM system.query_log
+WHERE type = 'QueryFinish' AND event_time &gt; now() - INTERVAL 1 HOUR
+ORDER BY query_duration_ms DESC LIMIT 20;</code></pre>
+<p><strong>副本只读（<code>is_readonly = 1</code>）几乎总是 Keeper 问题</strong>：Keeper 不可用或会话丢失时，副本会进入只读模式拒绝写入。排查顺序：Keeper 集群健康 → <code>system.zookeeper</code> 能否连接 → 网络与防火墙。</p>
+<h3 id="411-把-clickhouse-当-prometheus-长期存储">4.11 把 ClickHouse 当 Prometheus 长期存储</h3>
+<p>Prometheus 本地只保留 15~30 天，长期指标可以用 ClickHouse 承接：</p>
+<pre><code class="lang-sql">CREATE TABLE metrics (
+    name      LowCardinality(String),
+    labels    Map(String, String),
+    value     Float64 CODEC(Gorilla, ZSTD(1)),
+    timestamp DateTime64(3) CODEC(DoubleDelta, ZSTD(1))
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(timestamp)
+ORDER BY (name, timestamp)
+TTL timestamp + INTERVAL 365 DAY;</code></pre>
+<p>写入路径有两条：</p>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>说明</th></tr></thead><tbody><tr><td>Prometheus <code>remote_write</code></td><td>Prometheus 配 <code>remote_write</code> 指向 ClickHouse 的接收端点（需 <code>prometheus</code> 接收器配置）</td></tr><tr><td>OTel Collector</td><td>用 <code>clickhouseexporter</code> 直接写，适合已经上了 <a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry</a> 的链路</td></tr></tbody></table></div>
+<p>查询侧：</p>
+<pre><code class="lang-sql">-- 查询某指标近 1 小时的 P99（替代 PromQL histogram_quantile）
+SELECT toStartOfMinute(timestamp) AS t,
+       quantile(0.99)(value)      AS p99
+FROM metrics
+WHERE name = 'http_request_duration_seconds' AND timestamp &gt; now() - INTERVAL 1 HOUR
+GROUP BY t ORDER BY t;</code></pre>
+<p>25.x 起还提供了实验性的 <code>promql</code> 函数，可以直接跑一部分 PromQL：</p>
+<pre><code class="lang-sql">SELECT * FROM promql('http_request_duration_seconds', now() - 3600, now());</code></pre>
+<blockquote><p>这条路的收益是<strong>统一存储</strong>（指标、日志、Trace 都在一个库，SQL 直接 join），代价是失去了 Prometheus 的原生告警与 recording rules。<strong>常见做法是两者并存</strong>：Prometheus 管近期与告警，ClickHouse 管长期与跨源分析。</p></blockquote>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>ReplacingMergeTree 的去重只在 merge 后生效，想读时确定去重请用 FINAL 或 argMax；物化视图把聚合成本前移到写入侧。</p></div>
 </section>
 <section data-anchor="5-版本演进速览">
 <h2 id="5-版本演进速览">5. 版本演进速览<span class="lvl b">版本</span></h2>
-<div class="table-wrap"><table><thead><tr><th>阶段</th><th>关键变化与迁移注意点</th></tr></thead><tbody><tr><td>早期（20.x 前）</td><td>MergeTree 成熟，ZooKeeper 承担副本协调；版本号改为「年.月」式月度发布</td></tr><tr><td>21~23.x</td><td>投影（Projection）、窗口函数、轻量 <code>DELETE</code>、异步插入、ClickHouse Keeper 逐步替代 ZooKeeper</td></tr><tr><td>24.x</td><td>JSON 类型与动态子列、Parquet/数据湖集成增强、倒排/全文索引实验、查询并行度优化</td></tr><tr><td>25.x</td><td>继续强化 JOIN / 聚合性能、对象存储与存算分离、可观测性系统表、共享 MergeTree 等能力</td></tr><tr><td>26.x</td><td>当前主线（26.10）：延续月度发布，重点在存算分离、JSON 类型与查询并行度；升级前逐条核对 Breaking Changes</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>关键变化与迁移注意点</th></tr></thead><tbody><tr><td>早期（20.x 前）</td><td>MergeTree 成熟，ZooKeeper 承担副本协调；版本号改为「年.月」式月度发布</td></tr><tr><td>21~22.x</td><td>投影（Projection）、窗口函数、<code>Lightweight DELETE</code> 雏形、异步插入、ClickHouse Keeper 替代 ZooKeeper、<code>BACKUP/RESTORE</code> 实验</td></tr><tr><td>23.x</td><td><strong>轻量 <code>DELETE FROM</code> 稳定</strong>、<code>BACKUP</code> 逐步 GA、并行副本实验、JSON 类型预览</td></tr><tr><td>24.x</td><td><strong>JSON 类型与动态子列</strong>、<strong>可刷新物化视图</strong>（<code>REFRESH EVERY</code>）、并行副本改进、查询并行度与 JOIN 优化</td></tr><tr><td>25.x</td><td><code>SharedMergeTree</code> 与存算分离成熟（Cloud 为主）、<code>promql</code> 函数实验、<code>system.kafka_consumers</code>、聚合与 JOIN 持续提速</td></tr><tr><td>26.x</td><td>当前主线（26.10）：延续月度发布，重点在存算分离、JSON 类型、查询并行度与资源隔离；升级前逐条核对 Breaking Changes</td></tr></tbody></table></div>
 <p><strong>迁移注意</strong>：</p>
-<ul><li>ClickHouse 是<strong>月度发布</strong>，小版本迭代快、废弃项多。生产钉死具体版本，升级前逐条读 CHANGELOG 的 Breaking Changes</li><li><strong>Keeper 替代 ZooKeeper</strong>：新集群直接用 ClickHouse Keeper，老集群迁移需按官方步骤</li><li><code>clickhouse-go</code> <strong>v1 → v2</strong> 是破坏性升级：包路径改 <code>/v2</code>、原生 <code>driver.Conn</code> API 与 <code>database/sql</code> 接口分离、<code>PrepareBatch</code> 用法变化</li><li>服务端与客户端大版本不必严格一致，但新语法（如参数化数组、JSON 类型）需要较新的客户端</li></ul>
+<ul><li>ClickHouse 是<strong>月度发布</strong>，小版本迭代快、废弃项多。生产钉死具体版本，升级前逐条读 CHANGELOG 的 Breaking Changes</li><li><strong>Keeper 替代 ZooKeeper</strong>：新集群直接用 ClickHouse Keeper，老集群迁移需按官方步骤逐节点切换</li><li><code>clickhouse-go</code> <strong>v1 → v2</strong> 是破坏性升级：包路径改 <code>/v2</code>、原生 <code>driver.Conn</code> 与 <code>database/sql</code> 接口分离、<code>PrepareBatch</code> 用法变化</li><li>服务端与客户端大版本不必严格一致，但新语法（参数化数组、JSON 类型、可刷新 MV）需要较新的客户端</li><li><strong>升级前必须验证的三件事</strong>：现有 <code>system.mutations</code> 队列是否清空、是否有正在跑的 <code>BACKUP</code>、副本是否全部同步</li></ul>
 <hr>
 
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>逐条 INSERT</strong>：每次生成一个 part → <code>Too many parts (300)</code> 报错、合并线程打满。批量 1 万行起，客户端攒批。</li><li><strong>ORDER BY 选错</strong>：把高基数 <code>ts</code> 放首位、或把查询几乎不用的字段放首位，稀疏索引形同虚设。按「高频过滤、低基数优先」设计，并与实际查询一起压测。</li><li><strong>把 <code>ReplacingMergeTree</code> 当唯一约束</strong>：去重发生在后台合并、且只在分片内。用 <code>argMax</code> / <code>GROUP BY</code> 或查询加 <code>FINAL</code>（评估读放大）。</li><li><strong>滥用 <code>FINAL</code></strong>：它会在查询时合并所有 part，大表上可能慢一个数量级。优先改查询写法。</li><li><strong>用 UPDATE/DELETE 做业务更新</strong>：mutation 是异步重写整个 part，无法回滚、不即时可见。ClickHouse 是追加写系统，要改数据就重新导入分区。</li><li><strong>分区粒度过细</strong>：<code>PARTITION BY toYYYYMMDDhh(ts)</code> 按小时分区会产生海量分区，元数据与合并成本爆炸。通常按月（数据量极大才按天）。</li><li><strong><code>Nullable</code> 滥用</strong>：每列多一个 null mask 文件、有额外开销。能用默认值（<code>''</code> / <code>0</code>）表达就不要用 Nullable。</li><li><strong>低基数字段用 String</strong>：<code>event</code>、<code>status</code> 这类用 <code>LowCardinality(String)</code> 或 <code>Enum</code>，压缩与过滤收益明显。</li><li><strong>高基数 GROUP BY OOM</strong>：设 <code>max_bytes_before_external_group_by</code> 允许溢写磁盘，或用物化视图预聚合。</li><li><strong>JOIN 右表过大</strong>：ClickHouse 默认把右表载入内存构建 hash。用维度表 <code>dictionary</code>、预聚合或 <code>join_algorithm</code> 调优。</li><li><strong><code>SELECT *</code></strong>：列存下虽然会跳过无关列文件，但宽表上仍会读回大量无用数据。明确列清单。</li><li><strong>无查询配额</strong>：一个即席查询吃光内存拖垮集群。按用户/角色设 <code>max_memory_usage</code>、<code>max_execution_time</code>、并发限制。</li><li><strong>物化视图不回填历史</strong>：只对创建后的写入生效，且 <code>SummingMergeTree</code> 查询仍需 <code>sum()</code>。</li><li><strong>副本与 DDL 不同步</strong>：单机 <code>CREATE TABLE</code> 只在一个节点生效；集群环境用 <code>ON CLUSTER</code>，并确认 Keeper 健康。</li><li><strong>时区与精度</strong>：<code>DateTime</code> 秒级、<code>DateTime64(3)</code> 毫秒级；Go <code>time.Time</code> 与服务端时区不一致会让分区落错月份。统一 UTC 并在写入侧显式转换。</li><li><strong>拿它当 OLTP / 缓存 / 搜索引擎</strong>：无事务、无点查优势、无相关性排序。分别用 <a href="../mysql/mysql-guide.html">MySQL</a> / <a href="../redis/redis-guide.html">go-redis</a> / <a href="../elasticsearch/elasticsearch-guide.html">ES</a>。</li><li><strong>不监控 parts 与 merges</strong>：<code>system.parts</code> 的 part 数、<code>system.merges</code> 的积压是写入健康的第一指标，比 CPU 更早报警。</li></ol>
+<p><strong>写入侧</strong></p>
+<ol><li><strong>逐条 INSERT</strong>：每次生成一个 part → <code>Too many parts (300)</code> 报错、merge 线程打满。批量 1 万行起，客户端攒批。</li><li><strong>多客户端各自小批量写</strong>：即使每个客户端都攒批，10 个客户端各写 1000 行，part 数量还是 10 倍。要么集中写入，要么用 Kafka 引擎统一入口。</li><li><strong><code>async_insert</code> 当万能药</strong>：它让服务端攒批，能缓解小批量问题，但会引入可见性延迟（<code>wait_for_async_insert = 0</code> 时写入成功不等于可查），且批量大时反而多一层开销。</li><li><strong><code>mutations_sync</code> 忘记开</strong>：<code>ALTER ... UPDATE</code> 返回不代表生效，随后读到的还是旧值。需要立刻可见就设 <code>mutations_sync = 1</code>，并接受写入变慢。</li><li><strong>Mutation 队列堆积</strong>：大批量 <code>ALTER DELETE</code> 会生成大量 mutation 任务，<code>system.mutations</code> 里 <code>is_done = 0</code> 的数量持续增长，此时写入也会被拖慢。删大量数据优先用 <code>DROP PARTITION</code>。</li></ol>
+<p><strong>建模侧</strong></p>
+<ol><li><strong>ORDER BY 选错</strong>：把高基数 <code>ts</code> 放首位、或把查询几乎不用的字段放首位，稀疏索引形同虚设。按「高频过滤、低基数优先」设计，用 <code>EXPLAIN indexes = 1</code> 验证。</li><li><strong>分区粒度过细</strong>：按小时分区会产生海量分区，元数据与 merge 成本爆炸。通常按月，单月超过 1TB 才按天。</li><li><strong><code>Nullable</code> 滥用</strong>：每列多一个 null mask 文件、有额外开销。能用默认值（<code>''</code> / <code>0</code>）表达就不要用 Nullable。</li><li><strong>低基数字段用 String</strong>：<code>event</code>、<code>status</code> 这类用 <code>LowCardinality(String)</code> 或 <code>Enum</code>，压缩与过滤收益明显。</li><li><strong>把 <code>ReplacingMergeTree</code> 当唯一约束</strong>：去重发生在后台合并、且只在分片内。用 <code>argMax</code> / <code>GROUP BY</code>，或查询加 <code>FINAL</code>（评估读放大）。</li><li><strong>MV 上线后才想起历史数据</strong>：MV 只对创建后的写入生效，历史必须显式 <code>INSERT ... SELECT</code> 回填。</li><li><strong><code>POPULATE</code> 建 MV</strong>：建视图期间锁表且丢数据，官方不推荐。分两步：建表 → 回填 → 建视图。</li></ol>
+<p><strong>查询侧</strong></p>
+<ol><li><strong>滥用 <code>FINAL</code></strong>：它会在查询时合并所有 part，大表上可能慢一个数量级。优先改写成 <code>argMax</code> 或 <code>LIMIT 1 BY</code>。</li><li><strong><code>SELECT *</code></strong>：宽表上会读回大量无用列。明确列清单，列存的优势才成立。</li><li><strong>JOIN 右表过大</strong>：默认 <code>hash</code> 会把右表全量载入内存。用字典、<code>grace_hash</code> 或先聚合再 join。</li><li><strong><code>join_use_nulls</code> 语义误解</strong>：默认 LEFT JOIN 未匹配填默认值而非 NULL，<code>IS NULL</code> 判断永远不成立。</li><li><strong>分布式表上普通 JOIN</strong>：每个分片各自执行右表子查询，结果可能放大。需要广播时用 <code>GLOBAL JOIN</code>。</li><li><strong>高基数 GROUP BY OOM</strong>：设 <code>max_bytes_before_external_group_by</code> 允许溢写，但性能会掉 2~5 倍；更好的做法是用 MV 预聚合。</li><li><strong>窗口函数 PARTITION BY 与排序键不一致</strong>：需要全量重排，代价高。频繁做窗口分析的表考虑 Projection。</li></ol>
+<p><strong>运维侧</strong></p>
+<ol><li><strong>用 UPDATE/DELETE 做业务更新</strong>：mutation 是异步重写整个 part。要改数据就重新导入分区，或设计成追加 + 查询侧取最新。</li><li><strong>建表漏 <code>ON CLUSTER</code></strong>：只在一个节点生效，其他节点查不到表。集群环境所有 DDL 都要带。</li><li><strong>不监控 parts 与 merges</strong>：<code>system.parts</code> 的 part 数、<code>system.merges</code> 的积压是写入健康的第一指标，比 CPU 更早报警。</li><li><strong>副本只读不报警</strong>：<code>system.replicas.is_readonly = 1</code> 通常意味着 Keeper 失联，此时写入全部失败。必须纳入监控。</li><li><strong>无查询配额</strong>：一个即席查询吃光内存拖垮集群。按用户/角色设 <code>max_memory_usage</code>、<code>max_execution_time</code>、并发限制。</li><li><strong>时区与精度</strong>：<code>DateTime</code> 秒级、<code>DateTime64(3)</code> 毫秒级；Go <code>time.Time</code> 与服务端时区不一致会让分区落错月份。统一 UTC 并在建表时显式声明。</li><li><strong>拿它当 OLTP / 缓存 / 搜索引擎</strong>：无事务、无点查优势、无相关性排序。分别用 <a href="../mysql/mysql-guide.html">MySQL</a> / <a href="../redis/redis-guide.html">Redis</a> / <a href="../elasticsearch/elasticsearch-guide.html">Elasticsearch</a>。</li></ol>
 <hr>
 
 <div class="callout warning"><p><b>生产警示：</b>Kafka 表引擎与物化视图出错会静默丢数据，必须监控 system.kafka / 视图异常；JOIN 大表前先想清楚右表是否全量驻留内存。</p></div>
 </section>
 <section data-anchor="7-选型对比">
 <h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>ClickHouse</th><th>Elasticsearch</th><th>Apache Druid / Pinot</th><th>Snowflake / BigQuery</th><th>DuckDB</th><th>InfluxDB 3</th></tr></thead><tbody><tr><td>定位</td><td>通用 OLAP 明细分析</td><td>检索 + 日志</td><td>实时 OLAP 多维</td><td>云数仓</td><td>嵌入式/单机分析</td><td>时序数据</td></tr><tr><td>存储</td><td>自研 MergeTree 列存</td><td>倒排 + doc_values</td><td>列存 + 预聚合</td><td>对象存储列存</td><td>本地列存</td><td>Parquet + DataFusion</td></tr><tr><td>查询</td><td><strong>完整 SQL</strong></td><td>Query DSL / ES SQL</td><td>SQL（有限）</td><td>完整 SQL</td><td>完整 SQL</td><td>SQL + InfluxQL</td></tr><tr><td>JOIN</td><td>支持（需调优）</td><td>不支持</td><td>弱</td><td><strong>强</strong></td><td>强</td><td>有限</td></tr><tr><td>全文检索</td><td>弱（倒排索引实验性）</td><td><strong>强</strong></td><td>弱</td><td>弱</td><td>弱</td><td>弱</td></tr><tr><td>写入</td><td><strong>批量极高</strong></td><td>高</td><td>极高（实时摄取）</td><td>批式为主</td><td>单进程</td><td>高</td></tr><tr><td>运维</td><td>中（自建）/ 低（Cloud）</td><td>高（JVM）</td><td>高（多元件）</td><td><strong>极低（托管）</strong></td><td>极低</td><td>中</td></tr><tr><td>典型</td><td>行为分析、日志明细、BI</td><td>搜索、日志检索</td><td>实时看板</td><td>企业数仓</td><td>本地分析 / ETL</td><td>监控与 IoT 时序</td></tr></tbody></table></div>
-<p>一句话决策：</p>
-<ul><li><strong>自建、要完整 SQL、亿级明细秒级聚合、成本敏感</strong> → <strong>ClickHouse</strong>，当前性能和生态综合最均衡。</li><li><strong>主要需求是全文检索与相关性排序</strong> → <a href="../elasticsearch/elasticsearch-guide.html">Elasticsearch</a>；日志只做标签过滤与查看 → Loki 更省。</li><li><strong>超大规模实时多维看板、预聚合模型固定</strong> → Druid / Pinot，但组件更多、运维更重。</li><li><strong>不想运维、预算充足、已有云数仓</strong> → Snowflake / BigQuery，用钱换人力。</li><li><strong>本地/单进程分析、ETL 中间步骤、单元测试</strong> → DuckDB，零运维，SQL 兼容性极好。</li><li><strong>纯时序指标与监控</strong> → <a href="../influxdb-v3/influxdb-v3-guide.html">InfluxDB 3</a> 或 <a href="../prometheus/prometheus-guide.html">Prometheus</a>；<strong>主数据事务</strong> → <a href="../mysql/mysql-guide.html">MySQL</a>。</li></ul>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>ClickHouse</th><th>Elasticsearch</th><th>Apache Doris / StarRocks</th><th>Apache Druid</th><th>Snowflake / BigQuery</th><th>DuckDB</th></tr></thead><tbody><tr><td>定位</td><td>通用 OLAP 明细分析</td><td>检索 + 日志</td><td>实时数仓 + 并发点查</td><td>实时 OLAP 多维</td><td>云数仓</td><td>嵌入式/单机分析</td></tr><tr><td>存储</td><td>自研 MergeTree 列存</td><td>倒排 + doc_values</td><td>列存（LSM + 段）</td><td>列存 + 预聚合</td><td>对象存储列存</td><td>本地列存</td></tr><tr><td>查询</td><td><strong>完整 SQL</strong></td><td>Query DSL / ES SQL</td><td>MySQL 协议兼容 SQL</td><td>SQL（有限）</td><td>完整 SQL</td><td>完整 SQL</td></tr><tr><td>JOIN</td><td>支持（需调优）</td><td>不支持</td><td><strong>强</strong>（CBO 成熟）</td><td>弱</td><td><strong>强</strong></td><td>强</td></tr><tr><td>并发点查</td><td>弱</td><td>中</td><td><strong>强</strong>（数千 QPS）</td><td>弱</td><td>中</td><td>—</td></tr><tr><td>全文检索</td><td>弱（倒排实验性）</td><td><strong>强</strong></td><td>弱</td><td>弱</td><td>弱</td><td>弱</td></tr><tr><td>写入吞吐</td><td><strong>极高（批量）</strong></td><td>高</td><td>高</td><td>极高（实时摄取）</td><td>批式为主</td><td>单进程</td></tr><tr><td>运维复杂度</td><td>中（自建）/ 低（Cloud）</td><td>高（JVM）</td><td>中（FE/BE 分离）</td><td>高（多组件）</td><td><strong>极低（托管）</strong></td><td>极低</td></tr><tr><td>典型场景</td><td>行为分析、日志明细、BI</td><td>搜索、日志检索</td><td>实时看板 + 点查混合</td><td>实时多维看板</td><td>企业数仓</td><td>本地分析 / ETL</td></tr></tbody></table></div>
+<p><strong>ClickHouse 与 Doris/StarRocks 的关键差异</strong>（这是国内选型最常纠结的一组）：</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>ClickHouse</th><th>Doris / StarRocks</th></tr></thead><tbody><tr><td>单表大宽表聚合</td><td><strong>更强</strong>（向量化 + 稀疏索引极致优化）</td><td>强</td></tr><tr><td>多表 JOIN</td><td>一般（需手工调算法）</td><td><strong>更强</strong>（CBO 优化器成熟）</td></tr><tr><td>高并发点查</td><td>弱（单查询吃满 CPU）</td><td><strong>强</strong>（MPP + 点查优化）</td></tr><tr><td>数据更新</td><td>弱（mutation / 轻量删除）</td><td>强（主键模型、部分列更新）</td></tr><tr><td>生态与 SQL 兼容</td><td>类 SQL 方言，函数极丰富</td><td>MySQL 协议兼容，迁移成本低</td></tr><tr><td>运维</td><td>单进程，简单</td><td>FE + BE，组件更多</td></tr></tbody></table></div>
+<p>一句话：<strong>「单表亿级明细的极致聚合」选 ClickHouse；「多表 join + 高并发点查 + 频繁更新」选 Doris/StarRocks</strong>。</p>
+<p><strong>决策路径</strong>：</p>
+<pre><code class="lang-text">你的核心负载是什么？
+├─ 单表/宽表明细聚合，QPS 不高（&lt; 50）        → ClickHouse
+├─ 多表 join 为主，需要 CBO 自动选计划          → Doris / StarRocks
+├─ 高并发点查（几千 QPS）+ 明细分析混合         → Doris / StarRocks
+├─ 全文检索与相关性排序                         → Elasticsearch
+├─ 纯指标监控与告警                             → Prometheus（长期存储可接 ClickHouse）
+├─ 本地/单进程分析、ETL 中间步骤、单元测试       → DuckDB
+└─ 不想运维、预算充足                           → Snowflake / BigQuery</code></pre>
 <blockquote><p>最后一句经验：ClickHouse 的性能几乎完全由「<strong>排序键 + 分区 + 批量写入</strong>」这三件事决定，而这三件事都在建表那一刻就定死了。上线前用真实量级的数据跑一遍 <code>EXPLAIN indexes = 1</code> 与 <code>system.query_log</code>，比事后加机器有效得多。</p></blockquote>
 </section>
 <footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
