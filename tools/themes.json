@@ -2176,5 +2176,141 @@
    "typ": "#67e8f9"
   },
   "intro": ""
+ },
+ "distributed-lock": {
+  "title": "分布式锁与协调",
+  "ver": "Redis 7 / etcd 3.7",
+  "subtitle": "互斥的边界 · 租约 · fencing token",
+  "intro": "把「锁」拆成互斥、租约与 fencing token 三层：Redlock 的争议在哪，etcd 为什么天然适合选主，以及为什么真正安全要靠存储层校验。",
+  "tags": [
+   "SETNX + Lua 原子释放",
+   "Redlock 争议",
+   "etcd Lease + Txn",
+   "fencing token",
+   "租约续期",
+   "leader election"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#0f766e",
+   "accent-light": "#ccfbf1",
+   "accent-dark": "#134e4a",
+   "bg": "#f0fdfa",
+   "code-bg": "#241a05"
+  }
+ },
+ "idempotency": {
+  "title": "幂等设计",
+  "ver": "Go 1.24+",
+  "subtitle": "一次请求，多次投递，一次生效",
+  "intro": "把幂等从「加个去重 key」还原成一套工程决策：在哪一层拦、key 怎么设计、窗口多长、响应要不要缓存，以及跨服务时靠什么兜底。",
+  "tags": [
+   "Idempotency-Key",
+   "唯一约束",
+   "状态机 CAS",
+   "结果缓存",
+   "去重窗口",
+   "Saga 与事务消息"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#4338ca",
+   "accent-light": "#e0e7ff",
+   "accent-dark": "#312e81",
+   "bg": "#eef2ff",
+   "code-bg": "#241a05"
+  }
+ },
+ "go-gc": {
+  "title": "Go GC 与内存治理",
+  "ver": "Go 1.24 / 1.27",
+  "subtitle": "三色标记 · 逃逸分析 · 内存上限",
+  "intro": "从写屏障与 pacer 讲到 GOMEMLIMIT 与逃逸分析：什么时候该调 GOGC，什么时候问题是 goroutine 泄漏，以及 sync.Pool 和 arena 的真实代价。",
+  "tags": [
+   "三色标记 + 写屏障",
+   "GOGC / GOMEMLIMIT",
+   "逃逸分析",
+   "sync.Pool",
+   "goroutine 泄漏",
+   "pprof 内存视图"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#be185d",
+   "accent-light": "#fce7f3",
+   "accent-dark": "#9d174d",
+   "bg": "#fdf2f8",
+   "code-bg": "#241a05"
+  }
+ },
+ "object-storage": {
+  "title": "对象存储新三件套",
+  "ver": "Garage / SeaweedFS / Ceph",
+  "subtitle": "MinIO 归档之后的 S3 生态",
+  "intro": "MinIO 社区版停维后怎么选：Garage 的轻、SeaweedFS 的海量小文件、Ceph RGW 的完整，以及从 MinIO 迁出与 Go 侧统一 S3 客户端的落地细节。",
+  "tags": [
+   "S3 兼容",
+   "Garage Raft",
+   "SeaweedFS needle",
+   "Ceph RGW",
+   "分片上传",
+   "预签名 URL"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#0369a1",
+   "accent-light": "#e0f2fe",
+   "accent-dark": "#075985",
+   "bg": "#f0f9ff",
+   "code-bg": "#241a05"
+  }
  }
 }

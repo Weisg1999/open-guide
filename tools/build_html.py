@@ -65,7 +65,7 @@ LANG_LABELS = {
     "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile",
     "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI",
     "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx",
-    "graphql": "GraphQL",
+    "graphql": "GraphQL", "lua": "Lua",
 }
 
 LEVEL_BADGES = {
@@ -836,7 +836,8 @@ def audit_repository(paths: list[Path], themes: dict, fragments: dict):
     actual = len(paths)
     topics = {p.parent.name for p in paths}
     expected_md = {p.relative_to(ROOT).as_posix() for p in paths}
-    html_count = len(list(ROOT.glob("*/*.html")))
+    html_count = len([p for p in ROOT.glob("*/*.html")
+                      if not p.parent.name.startswith(".")])
     svg_count = sum(1 for items in fragments.values()
                     for block in items if "<svg" in block.get("html", ""))
     block_count = sum(len(items) for items in fragments.values())

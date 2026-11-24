@@ -95,19 +95,36 @@
   <div class="logo">Watermill<span class="ver">v1.5</span></div>
   <div class="sub">消息抽象 · Router · CQRS</div>
   <a href="#1-项目简介">1. 项目简介</a>
-  <a href="#2-能力总览">2. 能力总览</a>
+  <a class="sub-link" href="#11-三块能力拼起来才是完整形态">1.1 三块能力拼起来才是完整形态</a>
+  <a class="sub-link" href="#12-它真正帮你省掉的东西">1.2 它真正帮你省掉的东西</a>
+  <a class="sub-link" href="#13-什么时候不该上">1.3 什么时候不该上</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
   <a href="#3-核心概念与原理">3. 核心概念与原理</a>
   <a class="sub-link" href="#31-message一条消息只有四样东西">3.1 Message：一条消息只有四样东西</a>
-  <a class="sub-link" href="#32-publisher-subscriber只有三个方法">3.2 Publisher / Subscriber：只有三个方法</a>
-  <a class="sub-link" href="#33-router每个-handler-一个-goroutine">3.3 Router：每个 handler 一个 goroutine</a>
+  <a class="sub-link" href="#32-publisher-subscriber最小公分母语义">3.2 Publisher / Subscriber：最小公分母语义</a>
+  <a class="sub-link" href="#33-router执行引擎与-handler-生命周期">3.3 Router：执行引擎与 handler 生命周期</a>
   <a class="sub-link" href="#34-ack-时机这就是至少一次的全部秘密">3.4 ack 时机：这就是「至少一次」的全部秘密</a>
   <a class="sub-link" href="#35-中间件链顺序就是语义">3.5 中间件链：顺序就是语义</a>
   <a class="sub-link" href="#36-cqrs-与请求-响应">3.6 CQRS 与请求-响应</a>
+  <a class="sub-link" href="#37-发布侧语义批量部分失败与顺序">3.7 发布侧语义：批量、部分失败与顺序</a>
+  <a class="sub-link" href="#38-可靠性拼图幂等去重与-outbox">3.8 可靠性拼图：幂等、去重与 Outbox</a>
+  <a class="sub-link" href="#39-序列化与-schema-演进">3.9 序列化与 schema 演进</a>
+  <a class="sub-link" href="#310-并行度模型分区-实例-分组">3.10 并行度模型：分区 × 实例 × 分组</a>
+  <a class="sub-link" href="#311-可观测性模型">3.11 可观测性模型</a>
   <a href="#4-使用实战">4. 使用实战</a>
-  <a class="sub-link" href="#41-依赖">4.1 依赖</a>
+  <a class="sub-link" href="#41-依赖与版本选择">4.1 依赖与版本选择</a>
   <a class="sub-link" href="#42-kafka-订阅-处理-发布下游完整可运行">4.2 Kafka 订阅 → 处理 → 发布下游（完整可运行）</a>
   <a class="sub-link" href="#43-cqrs命令总线-处理器">4.3 CQRS：命令总线 + 处理器</a>
-  <a class="sub-link" href="#44-指标几行拿到-prometheus">4.4 指标：几行拿到 Prometheus</a>
+  <a class="sub-link" href="#44-指标与链路追踪">4.4 指标与链路追踪</a>
+  <a class="sub-link" href="#45-单元测试gochannel-testpublisher">4.5 单元测试：gochannel + TestPublisher</a>
+  <a class="sub-link" href="#46-集成测试testcontainers-起真-broker">4.6 集成测试：testcontainers 起真 broker</a>
+  <a class="sub-link" href="#47-outbox把业务写入与消息发布原子化">4.7 Outbox：把业务写入与消息发布原子化</a>
+  <a class="sub-link" href="#48-自定义-publisher-subscriber-与中间件">4.8 自定义 Publisher / Subscriber 与中间件</a>
+  <a class="sub-link" href="#49-死信治理与重放">4.9 死信治理与重放</a>
+  <a class="sub-link" href="#410-延迟消息与定时投递">4.10 延迟消息与定时投递</a>
+  <a class="sub-link" href="#411-优雅关闭与-k8s-探针">4.11 优雅关闭与 K8s 探针</a>
+  <a class="sub-link" href="#412-请求-响应拿返回值但要付出代价">4.12 请求-响应：拿返回值但要付出代价</a>
+  <a class="sub-link" href="#413-性能调优的四个杠杆">4.13 性能调优的四个杠杆</a>
   <a href="#5-版本演进">5. 版本演进</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -124,15 +141,23 @@
 <h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
 <p>Watermill 由 ThreeDotsLabs 在 2018 年开源，定位不是「又一个 MQ 客户端」，而是 <strong>Go 的消息抽象层</strong>：用一套 <code>Publisher</code> / <code>Subscriber</code> / <code>Router</code> / <code>Middleware</code> 接口把 Kafka、NATS、RabbitMQ、Redis Streams、SQL 甚至进程内 channel 统一起来。业务代码只依赖 <code>message</code> 包，换 broker 只换构造适配器那几行。</p>
 <p>类比：<strong><code>database/sql</code> 之于各种数据库驱动，就是 Watermill 之于各种 broker</strong>。它不替代 broker，也不隐藏 broker 的模型（分区、消费组、保留策略仍然存在），只是把「消费—处理—再发布—确认」这条主干流程标准化。</p>
-<p>三块能力拼起来才是完整形态：</p>
+<h3 id="11-三块能力拼起来才是完整形态">1.1 三块能力拼起来才是完整形态</h3>
 <div class="table-wrap"><table><thead><tr><th>层</th><th>包</th><th>职责</th></tr></thead><tbody><tr><td>消息模型</td><td><code>github.com/ThreeDotsLabs/watermill/message</code></td><td><code>Message</code>、<code>Publisher</code> / <code>Subscriber</code> 接口、<code>Router</code>、<code>Handler</code></td></tr><tr><td>中间件</td><td><code>message/router/middleware</code></td><td>重试、panic 恢复、超时、关联 ID、死信、限流、熔断、去重</td></tr><tr><td>应用组件</td><td><code>components/cqrs</code>、<code>components/requestreply</code>、<code>components/metrics</code></td><td>命令/事件总线、请求-响应、Prometheus 指标</td></tr></tbody></table></div>
 <p>生态是<strong>独立 Go module</strong>：核心 <code>watermill</code>，适配器 <code>watermill-kafka/v3</code>、<code>watermill-nats/v2</code>、<code>watermill-amqp/v3</code>、<code>watermill-redisstream</code>、<code>watermill-sql/v3</code>，可以只挑一个装。</p>
+<h3 id="12-它真正帮你省掉的东西">1.2 它真正帮你省掉的东西</h3>
+<p>直接写 broker SDK 时，每个服务都要重复实现同一套骨架：</p>
+<pre><code class="lang-text">消费循环 → 反序列化 → 超时控制 → 重试 → panic 兜底 → 死信
+        → 发布下游 → 确认进度 → 优雅关闭 → 指标埋点</code></pre>
+<p>这些代码不难，但极容易漏掉某一步——尤其「发布下游成功后才 ack 上游」和「优雅关闭时等在途 handler 结束」这两个顺序，几乎每个团队都踩过。Watermill 的价值就是<strong>把这套骨架标准化</strong>，让业务代码只关心 handler 那几行。</p>
+<h3 id="13-什么时候不该上">1.3 什么时候不该上</h3>
+<p>也有明确的反面场景：</p>
+<ul><li><strong>单 broker + 要用专有特性</strong>：Kafka 事务、精确一次、分层存储、自定义 partitioner——抽象层只会让你离细节更远</li><li><strong>极致吞吐、每微秒都要算</strong>：多一层 metadata 复制与函数调用，虽然开销小，但确实存在</li><li><strong>只需要生产不需要消费</strong>（或反过来）：引入 Router 属于多余的复杂度</li><li><strong>长流程编排</strong>：跨天、需要补偿与人工审批的流程是 Temporal 的领域，不是消息路由器的</li></ul>
 <hr>
 
 </section>
-<section data-anchor="2-能力总览">
-<h2 id="2-能力总览">2. 能力总览<span class="lvl b">速览</span></h2>
-<div class="table-wrap"><table><thead><tr><th>能力</th><th>组件 / 类型</th><th>说明</th></tr></thead><tbody><tr><td>统一消息模型</td><td><code>message.Message</code></td><td>UUID + Metadata + Payload + Ack/Nack，broker 无关</td></tr><tr><td>发布 / 订阅</td><td><code>message.Publisher</code> / <code>message.Subscriber</code></td><td>两个方法 + <code>Close()</code>，自己实现即可接入私有中间件</td></tr><tr><td>消费编排</td><td><code>message.Router</code></td><td>注册 handler，自动订阅、调用、ack、发布下游、优雅停止</td></tr><tr><td>中间件</td><td><code>router/middleware</code></td><td>Recoverer / Retry / Timeout / CorrelationID / PoisonQueue / Throttle / CircuitBreaker / Deduplicator</td></tr><tr><td>命令总线</td><td><code>cqrs.CommandBus</code></td><td>一个命令一个处理者，点对点语义</td></tr><tr><td>事件总线</td><td><code>cqrs.EventBus</code></td><td>一个事件多个订阅者，广播语义</td></tr><tr><td>请求-响应</td><td><code>components/requestreply</code></td><td>阻塞等回复，泛型返回结果；本质仍是异步消息</td></tr><tr><td>可观测</td><td><code>components/metrics</code></td><td>消费量、处理耗时、发布延迟；另有 OTel 适配</td></tr><tr><td>事务性发件箱</td><td><code>watermill-sql</code> + forwarder</td><td>与业务同库同事务写 outbox，后台转发到 broker</td></tr><tr><td>内存实现</td><td><code>pubsub/gochannel</code></td><td>单测与本地开发零依赖，<strong>不要用于生产</strong></td></tr><tr><td>测试工具</td><td><code>pubsub/gochannel</code> + <code>message.TestPublisher</code></td><td>无需起 broker，直接断言 handler 输入输出</td></tr></tbody></table></div>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<div class="table-wrap"><table><thead><tr><th>能力</th><th>组件 / 类型</th><th>说明</th><th>详见</th></tr></thead><tbody><tr><td>统一消息模型</td><td><code>message.Message</code></td><td>UUID + Metadata + Payload + Ack/Nack，broker 无关</td><td>3.1</td></tr><tr><td>发布 / 订阅</td><td><code>message.Publisher</code> / <code>message.Subscriber</code></td><td>两个方法 + <code>Close()</code>，自己实现即可接入私有中间件</td><td>3.2</td></tr><tr><td>消费编排</td><td><code>message.Router</code></td><td>注册 handler，自动订阅、调用、ack、发布下游、优雅停止</td><td>3.3</td></tr><tr><td>ack 语义</td><td><code>Ack()</code> / <code>Nack()</code></td><td>至少一次投递，handler 必须幂等</td><td>3.4</td></tr><tr><td>中间件</td><td><code>router/middleware</code></td><td>Recoverer / Retry / Timeout / CorrelationID / PoisonQueue / Throttle / CircuitBreaker / Deduplicator</td><td>3.5</td></tr><tr><td>CQRS</td><td><code>components/cqrs</code></td><td>命令总线（点对点）+ 事件总线（广播）</td><td>3.6</td></tr><tr><td>请求-响应</td><td><code>components/requestreply</code></td><td>阻塞等回复，泛型返回结果；默认不推荐</td><td>3.6</td></tr><tr><td>发布侧语义</td><td><code>Publish</code> + <code>message.Messages</code></td><td>批量发布、部分失败、下游发布与上游 ack 的顺序</td><td>3.7</td></tr><tr><td>可靠性拼图</td><td>幂等 + Deduplicator + Outbox</td><td>至少一次投递下的三种兜底手段</td><td>3.8</td></tr><tr><td>序列化</td><td><code>Marshaler</code> / <code>Unmarshaler</code></td><td>JSON / Protobuf、envelope 与 schema 演进</td><td>3.9</td></tr><tr><td>并行度</td><td>分区 × 实例 × <code>AddHandlersGroup</code></td><td>一个 handler 串行消费自己那份订阅</td><td>3.10</td></tr><tr><td>事务性发件箱</td><td><code>watermill-sql</code> + forwarder</td><td>业务数据与消息同事务写入，后台转发</td><td>3.8、4.7</td></tr><tr><td>延迟消息</td><td><code>watermill-sql</code> 等适配器</td><td>按时投递，轮询扫描待发送记录</td><td>4.10</td></tr><tr><td>可观测</td><td><code>components/metrics</code> + 自定义中间件</td><td>消费量、处理耗时、发布延迟、OTel 链路</td><td>3.11、4.4</td></tr><tr><td>内存实现</td><td><code>pubsub/gochannel</code></td><td>单测与本地开发零依赖，<strong>不要用于生产</strong></td><td>4.5</td></tr><tr><td>测试工具</td><td><code>pubsub/gochannel</code> + <code>message.TestPublisher</code></td><td>无需起 broker，直接断言 handler 输入输出</td><td>4.5、4.6</td></tr></tbody></table></div>
 <hr>
 
 <div class="features">
@@ -151,8 +176,9 @@
     // 未导出：context、ack/nack 通道、是否已 ack 的标记
 }</code></pre>
 <ul><li><code>message.NewMessage(uuid, payload)</code> 构造，通常 <code>watermill.NewUUID()</code> 生成 UUID；</li><li><code>msg.Metadata.Set("partition", orderID)</code> —— Metadata 是<strong>跨 broker 传递</strong>的唯一通道，分区键、租户、追踪 ID 都靠它；</li><li><code>msg.Context()</code> 带取消信号，handler 里应基于它派生超时语境；</li><li><code>msg.Ack()</code> / <code>msg.Nack()</code> <strong>手写消费循环时</strong>必须自己调；走 <code>Router</code> 时由 Router 根据 handler 返回值代劳，业务里<strong>不要</strong>再调一次。</li></ul>
-<p>Metadata 的两个坑：同名 broker header 映射由适配器决定（Kafka 适配器默认把 metadata 序列化进 header），超长 header 会被 broker 拒绝；中间件之间靠固定 key 协作（如 <code>correlation_id</code>、<code>poisonqueue_topic</code>），改名即断链。</p>
-<h3 id="32-publisher-subscriber只有三个方法">3.2 Publisher / Subscriber：只有三个方法</h3>
+<p>Metadata 的三个坑：</p>
+<ol><li><strong>映射规则由适配器决定</strong>。Kafka 适配器默认把 metadata 序列化进 header；AMQP 映射成 properties；SQL 适配器存在独立列。同名 key 在不同 broker 上的类型与长度限制不同</li><li><strong>超长 header 会被 broker 拒绝</strong>。把整个请求体塞进 metadata 是常见错误，payload 才是放数据的地方</li><li><strong>中间件之间靠固定 key 协作</strong>（<code>correlation_id</code>、<code>poisonqueue_topic</code>、<code>poisonqueue_handler_name</code>），改名即断链。自定义中间件要沿用这些约定</li></ol>
+<h3 id="32-publisher-subscriber最小公分母语义">3.2 Publisher / Subscriber：最小公分母语义</h3>
 <pre><code class="lang-go">type Publisher interface {
     Publish(topic string, messages ...*Message) error
     Close() error
@@ -163,20 +189,21 @@ type Subscriber interface {
     Close() error
 }</code></pre>
 <p><code>Subscribe</code> 立即返回一个 channel，适配器内部起 goroutine 拉消息往里塞；<strong>channel 被关闭表示订阅结束</strong>。所以 Router 的模型非常朴素：拿到 channel，<code>for msg := range ch</code>。</p>
-<p>同样的接口在不同 broker 上的行为差异巨大，这是选型时真正要看的东西：</p>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>Kafka</th><th>NATS JetStream</th><th>Redis Streams</th></tr></thead><tbody><tr><td>负载均衡单位</td><td>consumer group</td><td>queue group / durable consumer</td><td>consumer group</td></tr><tr><td>进度保存</td><td>offset 提交到 <code>__consumer_offsets</code></td><td>consumer 的 ack 序列</td><td><code>last-delivered-id</code> + PEL</td></tr><tr><td>Nack 后行为</td><td>不提交 offset，重新拉到（可能换实例）</td><td><code>Nak()</code> 按 <code>MaxDeliver</code> 立即重投</td><td>留在 PEL，靠 <code>XAUTOCLAIM</code> 认领</td></tr><tr><td>顺序保证</td><td>仅分区内</td><td>单 subject 内</td><td>单 stream 内</td></tr><tr><td>再均衡</td><td>有，期间可能重复投递</td><td>无此概念</td><td>无此概念</td></tr><tr><td>语义天花板</td><td>至少一次</td><td>至少一次</td><td>至少一次</td></tr></tbody></table></div>
+<p>接口只有三个方法，意味着它只能表达<strong>所有 broker 的交集</strong>：发布、订阅、关闭。事务、精确一次、分区定位、位点提交这些语义一概不在接口里——这是刻意的取舍，也解释了为什么 Watermill 不能替你解决一致性与顺序问题。</p>
+<p>同样的接口在不同 broker 上的行为差异巨大：</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>Kafka</th><th>NATS JetStream</th><th>RabbitMQ</th><th>Redis Streams</th><th>SQL</th></tr></thead><tbody><tr><td>负载均衡单位</td><td>consumer group</td><td>durable consumer</td><td>竞争消费者</td><td>consumer group</td><td><code>FOR UPDATE SKIP LOCKED</code></td></tr><tr><td>进度保存</td><td><code>__consumer_offsets</code></td><td>consumer ack 序列</td><td>broker ack</td><td><code>last-delivered-id</code> + PEL</td><td>消费记录表</td></tr><tr><td>Nack 后行为</td><td>不提交 offset，重拉</td><td>按 <code>MaxDeliver</code> 重投</td><td>requeue 或进死信</td><td>留在 PEL，<code>XAUTOCLAIM</code> 认领</td><td>记录重置为待处理</td></tr><tr><td>顺序保证</td><td>仅分区内</td><td>单 subject 内</td><td>单队列内</td><td>单 stream 内</td><td>按 <code>ORDER BY</code></td></tr><tr><td>再均衡</td><td>有，期间可能重复投递</td><td>无</td><td>无</td><td>无</td><td>无</td></tr><tr><td>语义天花板</td><td>至少一次</td><td>至少一次</td><td>至少一次</td><td>至少一次</td><td>至少一次</td></tr></tbody></table></div>
 <p>结论：<strong>Watermill 统一的是 API，不是语义</strong>。从 Kafka 换到 Redis Streams，代码不改，但重复投递的形态、积压的观测方式、顺序保证的边界全变了。</p>
-<h3 id="33-router每个-handler-一个-goroutine">3.3 Router：每个 handler 一个 goroutine</h3>
+<h3 id="33-router执行引擎与-handler-生命周期">3.3 Router：执行引擎与 handler 生命周期</h3>
 <p><code>Router</code> 是 Watermill 的执行引擎。<code>Run(ctx)</code> 时会为每个已注册 handler 启动一个 goroutine，循环做五件事：</p>
 <pre><code class="lang-text">从 Subscriber channel 取 msg
   → 依次穿过中间件链
   → 调 handler(msg)
   → handler 无错：发布返回的新消息，全部成功后 msg.Ack()
   → handler 报错：msg.Nack()（重投交给 PubSub 决定）</code></pre>
-<p>由此推出三条硬约束：</p>
-<ol><li><strong>一个 handler 串行处理自己的订阅</strong>。handler 阻塞 10 秒，这个订阅（Kafka 上是分到的那些分区）就停 10 秒；提高并行度靠加分区 + 加实例，不是加 goroutine；</li><li><strong>handler 名称必须全局唯一</strong>，重复注册直接报错；</li><li>优雅停止由 <code>Close()</code> 完成：停止拉新消息 → 等待在途 handler 结束（上限 <code>RouterConfig.CloseTimeout</code>，默认 30s）→ 关闭 Pub/Sub。</li></ol>
-<p>注册方式三选一：<code>AddHandler</code>（订阅 + 发布，最常用）、<code>AddNoPublisherHandler</code>（纯消费者）、<code>AddConsumerHandler</code>（只订阅不产出，语义更明确）；<code>AddHandler</code> 返回 <code>*message.Handler</code>，可挂 handler 级中间件或单独 <code>Stop()</code>。</p>
-<p><code>Running()</code> 返回一个 channel，<strong>Router 启动完成后关闭</strong>，是「所有订阅就绪」的信号，健康检查/就绪探针应该等它。</p>
+<p>由此推出四条硬约束：</p>
+<ol><li><strong>一个 handler 串行处理自己的订阅</strong>。handler 阻塞 10 秒，这个订阅（Kafka 上是分到的那些分区）就停 10 秒；提高并行度靠加分区 + 加实例，不是加 goroutine</li><li><strong>handler 名称必须全局唯一</strong>，重复注册直接报错</li><li><strong>优雅停止由 <code>Close()</code> 完成</strong>：停止拉新消息 → 等待在途 handler 结束（上限 <code>RouterConfig.CloseTimeout</code>，默认 30s）→ 关闭 Pub/Sub</li><li><strong>在途消息可能被重复</strong>：<code>CloseTimeout</code> 到期后仍在跑的 handler 会被放弃，上游没 ack，下次启动重投。所以 handler 必须幂等（见 3.4）</li></ol>
+<p>注册方式三选一：<code>AddHandler</code>（订阅 + 发布，最常用）、<code>AddNoPublisherHandler</code>（纯消费者）、<code>AddConsumerHandler</code>（只订阅不产出，语义更明确）。<code>AddHandler</code> 返回 <code>*message.Handler</code>，可挂 handler 级中间件或单独 <code>Stop()</code>。</p>
+<p><code>Running()</code> 返回一个 channel，<strong>Router 启动完成后关闭</strong>，是「所有订阅就绪」的信号。就绪探针应该等它，而不是等进程 listen 端口——后者会让你以为服务好了，实际还没开始消费。</p>
 <h3 id="34-ack-时机这就是至少一次的全部秘密">3.4 ack 时机：这就是「至少一次」的全部秘密</h3><div class="figure">
   <svg viewBox="0 0 880 268" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
     <defs><marker id="m-watermill" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs>
@@ -204,10 +231,35 @@ type Subscriber interface {
 </div>
 <p>Router 只在 handler 返回 <code>nil</code> 且下游消息全部发布成功后才 <code>Ack</code>。任一环节出错就 <code>Nack</code>，而 Nack 在 Kafka 适配器里的含义是「不提交 offset」——进程重启、rebalance、重连之后这条消息会被再投一次。</p>
 <p>所以：<strong>Watermill 默认给的是 at-least-once，不是 exactly-once</strong>。官方文档对 Kafka 也是明确写 <code>ExactlyOnceDelivery: no</code>。</p>
-<p>推论只有一条，但极其重要：<strong>handler 必须幂等</strong>。可用手段：</p>
-<ul><li>以 <code>msg.UUID</code> 建去重表（Redis <code>SETNX</code> + TTL 或唯一索引），命中即跳过；</li><li>业务层用幂等写（<code>INSERT ... ON CONFLICT DO NOTHING</code>、状态机只允许单向跃迁）；</li><li>副作用外置（发短信、扣款）用「本地状态表 + 唯一约束」兜住，而不是靠不重投。</li></ul>
-<p>同时注意 <code>middleware.Deduplicator</code> 是<strong>处理前去重</strong>，默认内存实现只在单实例内有效；多副本部署必须换成 Redis 等共享存储的 <code>ExpiringKeyRepository</code>。</p>
-<h3 id="35-中间件链顺序就是语义">3.5 中间件链：顺序就是语义</h3>
+<pre><code class="lang-text">         ┌────────────── handler 成功 ──► 发布下游全部成功 ──► Ack（提交进度）
+消息到达 ─┤
+         └────────────── handler 报错 / panic ────────────► Nack（不提交进度）
+                                    │
+                                    └─► PoisonQueue 落死信（如果配了）</code></pre>
+<p>三个推论：</p>
+<ol><li><strong>handler 必须幂等</strong>。以 <code>msg.UUID</code> 建去重表（Redis <code>SETNX</code> + TTL 或唯一索引），或用业务幂等写（<code>INSERT ... ON CONFLICT DO NOTHING</code>、状态机单向跃迁）</li><li><strong>副作用外置</strong>（发短信、扣款）要用「本地状态表 + 唯一约束」兜住，不能靠「应该不会重投」</li><li><strong><code>middleware.Deduplicator</code> 只是处理前去重</strong>，默认内存实现只在单实例内有效；多副本必须换 Redis 等共享存储的 <code>ExpiringKeyRepository</code></li></ol>
+<h3 id="35-中间件链顺序就是语义">3.5 中间件链：顺序就是语义</h3><div class="figure">
+  <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <text x="440" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#075985">中间件是洋葱：先 Add 的包裹在外面</text>
+    <rect x="20" y="60" width="840" height="300" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+    <text x="32" y="78" font-size="11.5" font-weight="700" fill="#075985">CorrelationID</text>
+    <text x="848" y="78" text-anchor="end" font-size="10.5" fill="#64748b">最外层：把 correlation_id 复制到所有产出消息</text>
+    <rect x="60" y="100" width="760" height="240" rx="10" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="72" y="118" font-size="11.5" font-weight="700" fill="#1e293b">PoisonQueue</text>
+    <text x="808" y="118" text-anchor="end" font-size="10.5" fill="#64748b">重试耗尽后才落死信</text>
+    <rect x="100" y="140" width="680" height="180" rx="10" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="112" y="158" font-size="11.5" font-weight="700" fill="#1e293b">Retry</text>
+    <text x="768" y="158" text-anchor="end" font-size="10.5" fill="#64748b">指数退避；阻塞当前 handler goroutine</text>
+    <rect x="140" y="180" width="600" height="120" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+    <text x="152" y="198" font-size="11.5" font-weight="700" fill="#075985">Recoverer</text>
+    <text x="728" y="198" text-anchor="end" font-size="10.5" fill="#64748b">最内层：panic 转 error，交给 Retry 捕获</text>
+    <rect x="250" y="216" width="380" height="44" rx="10" fill="#0369a1" stroke="#0369a1" stroke-width="1.5"/>
+    <text x="440" y="244" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">handler(msg)</text>
+    <text x="440" y="392" text-anchor="middle" font-size="11.5" fill="#075985">Recoverer 放最内层，panic 才能转成 error 被 Retry 接住；PoisonQueue 放 Retry 外层，重试耗尽才落死信。</text>
+    <text x="440" y="414" text-anchor="middle" font-size="11" fill="#64748b">顺序写反，语义就变了：这不是风格问题，是可靠性问题。</text>
+  </svg>
+  <figcaption>执行时由外向内穿过、由内向外返回；外层中间件同时看到入站消息和内层返回的 error</figcaption>
+</div>
 <p>中间件签名是 <code>func(HandlerFunc) HandlerFunc</code>，<code>router.AddMiddleware</code> <strong>先加的在最外层</strong>（包裹后加的）。这决定了组合顺序：</p>
 <pre><code class="lang-go">router.AddMiddleware(
     middleware.CorrelationID,          // 最外层：把 correlation_id 复制到产出消息
@@ -215,22 +267,103 @@ type Subscriber interface {
     retryMiddleware,                    // 内部重试，耗尽后把 error 抛出
     middleware.Recoverer,               // 最内层：panic 转 error，交给 Retry
 )</code></pre>
-<div class="table-wrap"><table><thead><tr><th>中间件</th><th>作用</th><th>注意</th></tr></thead><tbody><tr><td><code>Recoverer</code></td><td>捕获 panic，转成带堆栈的 error</td><td>必须放最内层，否则 panic 直接杀进程</td></tr><tr><td><code>Retry</code></td><td>指数退避重试 handler（cenkalti/backoff）</td><td><strong>阻塞式</strong>，占着这个 handler goroutine；总预算应小于 broker 的 session timeout</td></tr><tr><td><code>Timeout</code></td><td>给 <code>msg.Context()</code> 加 deadline</td><td>handler 必须尊重 <code>ctx.Done()</code>，否则形同虚设</td></tr><tr><td><code>CorrelationID</code></td><td>透传 <code>correlation_id</code> 到下游</td><td>入口用 <code>middleware.SetCorrelationID</code> 播种</td></tr><tr><td><code>PoisonQueue</code></td><td>失败消息转发到死信 topic 并附失败原因</td><td>不配 = 毒消息无限重投；要放在 Retry 外层</td></tr><tr><td><code>Throttle</code></td><td>令牌桶限速，保护下游</td><td>阻塞排队，不是丢弃</td></tr><tr><td><code>CircuitBreaker</code></td><td>连续失败后快速失败</td><td>防雪崩，恢复期半开探测</td></tr><tr><td><code>Deduplicator</code></td><td>内容哈希去重</td><td>默认内存，多实例要共享存储</td></tr></tbody></table></div>
-<p><code>PoisonQueue</code> 会往消息 Metadata 写 <code>reason</code>、<code>poisonqueue_topic</code>、<code>poisonqueue_handler_name</code>，消费死信时靠这些字段定位问题、决定是否重放。</p>
+<p>执行时是一个洋葱模型：外层中间件既处理入站，也处理内层返回的结果（包括 error）。所以<strong>位置错了语义就变了</strong>：Recoverer 放外层，panic 变 error 后 Retry 看不到；PoisonQueue 放 Retry 内层，第一次失败就落死信，没有重试机会。</p>
+<div class="table-wrap"><table><thead><tr><th>中间件</th><th>作用</th><th>注意</th></tr></thead><tbody><tr><td><code>Recoverer</code></td><td>捕获 panic，转成带堆栈的 error</td><td>必须放最内层，否则 panic 直接杀进程</td></tr><tr><td><code>Retry</code></td><td>指数退避重试 handler（cenkalti/backoff）</td><td><strong>阻塞式</strong>，占着 handler goroutine；总预算应小于 broker session timeout</td></tr><tr><td><code>Timeout</code></td><td>给 <code>msg.Context()</code> 加 deadline</td><td>handler 必须尊重 <code>ctx.Done()</code>，否则形同虚设</td></tr><tr><td><code>CorrelationID</code></td><td>透传 <code>correlation_id</code> 到下游</td><td>入口用 <code>middleware.SetCorrelationID</code> 播种</td></tr><tr><td><code>PoisonQueue</code></td><td>失败消息转发到死信 topic 并附失败原因</td><td>不配 = 毒消息无限重投；要放在 Retry 外层</td></tr><tr><td><code>Throttle</code></td><td>令牌桶限速，保护下游</td><td>阻塞排队，不是丢弃</td></tr><tr><td><code>CircuitBreaker</code></td><td>连续失败后快速失败</td><td>防雪崩，恢复期半开探测</td></tr><tr><td><code>Deduplicator</code></td><td>内容哈希去重</td><td>默认内存，多实例要共享存储</td></tr></tbody></table></div>
+<p><code>PoisonQueue</code> 会往消息 Metadata 写 <code>reason</code>、<code>poisonqueue_topic</code>、<code>poisonqueue_handler_name</code>，消费死信时靠这些字段定位问题、决定是否重放。注意它<strong>不删除原消息</strong>：落死信后原消息仍被 Nack，broker 那边仍可能重投——所以要么配了 PoisonQueue 后让 handler 返回 nil（消息算处理完），要么确保 broker 的死信机制接管。</p>
 <h3 id="36-cqrs-与请求-响应">3.6 CQRS 与请求-响应</h3>
 <p>CQRS 组件把「按类型路由」这件事封装掉：<code>CommandBus</code> / <code>EventBus</code> 负责发，<code>CommandProcessor</code> / <code>EventProcessor</code> 基于 Router 负责收并分发到具体 handler。</p>
 <pre><code class="lang-go">commandBus.Send(ctx, &amp;IssueInvoice{OrderID: "o-1"})   // 一个命令，期望一个处理者
 eventBus.Publish(ctx, &amp;OrderPaid{OrderID: "o-1"})     // 一个事件，N 个订阅者</code></pre>
-<p>topic 由 <code>GeneratePublishTopic</code> / <code>GenerateSubscribeTopic</code> 回调决定（一般是 <code>commands.&lt;Name&gt;</code>、<code>events.&lt;Name&gt;</code>），序列化由 <code>cqrs.JSONMarshaler{GenerateName: cqrs.StructName}</code> 负责。<code>EventProcessor</code> 支持 <code>AddHandlersGroup</code>，让多个事件 handler 共用一个订阅以保证顺序——否则同一 topic 上的事件会被并行处理。</p>
+<p>topic 由 <code>GeneratePublishTopic</code> / <code>GenerateSubscribeTopic</code> 回调决定（一般是 <code>commands.&lt;Name&gt;</code>、<code>events.&lt;Name&gt;</code>），序列化由 <code>cqrs.JSONMarshaler{GenerateName: cqrs.StructName}</code> 负责。</p>
+<p><code>EventProcessor</code> 支持 <code>AddHandlersGroup</code>，让多个事件 handler 共用一个订阅以保证顺序——否则同一 topic 上的事件会被并行处理。这是「同一聚合根的事件必须按序处理」的标准解法，但代价是这一组 handler 退化成串行。</p>
 <p>请求-响应用 <code>components/requestreply</code>：请求方 <code>SendWithReply[T](ctx, backend, cmd)</code> 阻塞等回复，回复 topic 由 operation ID 关联。官方态度很明确：<strong>默认不推荐</strong>，它把两个服务在时间上耦合起来；只是为了拿返回值，gRPC 更合适。它真正的价值场景是「必须确保命令被处理，同时要把处理结果回给用户」。</p>
+<h3 id="37-发布侧语义批量部分失败与顺序">3.7 发布侧语义：批量、部分失败与顺序</h3>
+<p><code>Publish(topic string, messages ...*Message) error</code> 接收变参，但<strong>「批量」只是 API 形状，不保证原子性</strong>。不同适配器的实际行为：</p>
+<div class="table-wrap"><table><thead><tr><th>适配器</th><th>批量发布实际行为</th><th>部分失败时</th></tr></thead><tbody><tr><td>Kafka（Sarama）</td><td>逐条写入 producer buffer，按 partition 聚合</td><td>返回第一个错误，其余可能已发出</td></tr><tr><td>NATS</td><td>逐条 publish</td><td>同上</td></tr><tr><td>AMQP</td><td>可走 confirm 模式批量确认</td><td>publisher confirm 可定位到具体消息</td></tr><tr><td>SQL</td><td>一个事务插入多条</td><td>回滚，真正原子</td></tr></tbody></table></div>
+<p>由此得出两条实战规则：</p>
+<ol><li><strong>把「发布下游」当成可能部分成功的操作</strong>。Router 只有在 <code>Publish</code> 返回 nil 时才 ack 上游；如果一批 10 条里发了 8 条然后报错，这 8 条已经生效，上游会被重投，于是下游收到重复——这正是 3.4 幂等要求的原因</li><li><strong>需要真正原子时用 outbox</strong>（3.8），不要指望 Pub/Sub 接口替你做事务</li></ol>
+<p>另一个容易忽略的点是<strong>发布顺序</strong>。同一 Handler 返回 <code>message.Messages{...}</code> 时，适配器按切片顺序发送；但跨多个 handler、多个 topic 的事件没有全局顺序保证。设计事件流时，「先发布 A 再发布 B」只能靠消费者的幂等与状态机兜底，不能当成因果顺序。</p>
+<h3 id="38-可靠性拼图幂等去重与-outbox">3.8 可靠性拼图：幂等、去重与 Outbox</h3><div class="figure">
+  <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs><marker id="wm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs>
+    <text x="440" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#075985">Outbox：把「改状态」和「要发消息」放进同一个事务</text>
+    <rect x="40" y="76" width="150" height="58" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="115" y="100" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e293b">业务请求</text>
+    <text x="115" y="119" text-anchor="middle" font-size="10.5" fill="#64748b">创建订单</text>
+    <line x1="190" y1="105" x2="228" y2="105" stroke="#0369a1" stroke-width="1.8" marker-end="url(#wm)"/>
+    <rect x="232" y="60" width="330" height="110" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="250" y="82" font-size="11.5" font-weight="700" fill="#075985">同一个 DB Transaction</text>
+    <rect x="252" y="94" width="138" height="56" rx="9" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.2"/>
+    <text x="321" y="116" text-anchor="middle" font-size="11.5" fill="#1e293b">写 orders 表</text>
+    <text x="321" y="134" text-anchor="middle" font-size="10" fill="#64748b">业务状态</text>
+    <rect x="404" y="94" width="138" height="56" rx="9" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.2"/>
+    <text x="473" y="116" text-anchor="middle" font-size="11.5" fill="#1e293b">写 outbox 表</text>
+    <text x="473" y="134" text-anchor="middle" font-size="10" fill="#64748b">待投递消息</text>
+    <line x1="562" y1="115" x2="600" y2="115" stroke="#0369a1" stroke-width="1.8" marker-end="url(#wm)"/>
+    <rect x="604" y="86" width="130" height="58" rx="12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+    <text x="669" y="110" text-anchor="middle" font-size="12.5" font-weight="700" fill="#075985">COMMIT</text>
+    <text x="669" y="129" text-anchor="middle" font-size="10.5" fill="#64748b">两边同时生效</text>
+    <path d="M669 144 L669 220 L440 220 L440 248" fill="none" stroke="#0369a1" stroke-width="1.8" marker-end="url(#wm)"/>
+    <text x="500" y="213" font-size="10.5" fill="#64748b">forwarder 轮询未发送记录</text>
+    <rect x="300" y="252" width="280" height="60" rx="12" fill="#ffffff" stroke="#e3e9f2" stroke-width="1.5"/>
+    <text x="440" y="276" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e293b">Publisher.Publish → Broker</text>
+    <text x="440" y="295" text-anchor="middle" font-size="10.5" fill="#64748b">成功后标记已发送</text>
+    <path d="M300 282 L180 282 L180 330 L440 330 L440 316" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#wm)"/>
+    <text x="230" y="324" font-size="10.5" fill="#dc2626">崩溃 / 超时：记录仍是未发送，下次重扫</text>
+    <text x="440" y="372" text-anchor="middle" font-size="11.5" fill="#075985">换来了事务原子，但投递仍是至少一次——下游的幂等不能省。</text>
+  </svg>
+  <figcaption>outbox 只解决「状态改了但消息没发」，不减少 broker 的重复投递</figcaption>
+</div>
+<p>至少一次投递下，可靠性由三层拼出来，各自解决不同问题：</p>
+<div class="table-wrap"><table><thead><tr><th>手段</th><th>解决什么</th><th>不解决什么</th></tr></thead><tbody><tr><td><strong>业务幂等</strong></td><td>同一消息重复处理不产生重复副作用</td><td>不减少重复投递本身</td></tr><tr><td><strong>Deduplicator 中间件</strong></td><td>在处理前挡掉短时间内重复的消息</td><td>单实例内存版不跨进程；窗口有限</td></tr><tr><td><strong>Outbox</strong></td><td>业务状态变更与「要发消息」这件事原子化</td><td>不减少 broker 投递次数（仍是至少一次）</td></tr></tbody></table></div>
+<p>Outbox 的工作方式：</p>
+<pre><code class="lang-text">业务事务
+  ├─ 写订单表  ─┐
+  └─ 写 outbox ─┼─ 同一个 DB transaction，原子提交
+                ┘
+                     │
+                     ▼
+后台 forwarder 轮询 outbox 表 → Publish 到 broker → 标记已发送
+                     │
+                     └─► 崩溃后重扫未发送记录，天然至少一次</code></pre>
+<p>关键点：</p>
+<ul><li><strong>forwarder 失败不影响业务提交</strong>：消息留在表里，下次扫描继续发；这换来了「事务原子」但引入了「投递延迟」</li><li><strong>仍然是至少一次</strong>：publish 成功但标记失败，下次会再发一次。下游仍需幂等</li><li><strong><code>watermill-sql</code> v1 → v2 表结构不兼容</strong>，升级必须新建表 + 迁移数据，不能原地改</li></ul>
+<h3 id="39-序列化与-schema-演进">3.9 序列化与 schema 演进</h3>
+<p><code>Marshaler</code> / <code>Unmarshaler</code> 接口决定 <code>Message</code> 与 broker 原生格式之间怎么转换。默认 <code>DefaultMarshaler</code> 直接把 payload 原样发出去、metadata 映射成 header；CQRS 用的是 <code>JSONMarshaler</code>。</p>
+<p>生产环境建议<strong>自己定义 envelope</strong>，把版本与类型放进 payload：</p>
+<pre><code class="lang-go">type Envelope struct {
+    SchemaVersion string          `json:"v"`
+    EventType     string          `json:"type"`
+    OccurredAt    time.Time       `json:"at"`
+    Data          json.RawMessage `json:"data"`
+}</code></pre>
+<p>理由：</p>
+<ul><li><strong>schema 演进可管理</strong>：加字段不改 <code>v</code>，删字段/改类型升 <code>v</code>；消费者按 <code>v</code> 分支处理</li><li><strong>重放老消息可行</strong>：消息留存几个月后，代码已经改了两版，没有版本号就无法还原语义</li><li><strong>路由更灵活</strong>：按 <code>type</code> 统一订阅一个 topic 再分发，比每个事件类型一个 topic 更好扩容</li></ul>
+<p>Protobuf 比 JSON 更小更快，但<strong>可调试性明显下降</strong>（broker 里看到的是二进制）。折中方案是 JSON envelope + protobuf 编码的 <code>data</code>，同时保留可读的 type/version。</p>
+<h3 id="310-并行度模型分区-实例-分组">3.10 并行度模型：分区 × 实例 × 分组</h3>
+<p>Router 的一个 handler 只有一个 goroutine，串行消费。要提高吞吐只有三条路：</p>
+<div class="table-wrap"><table><thead><tr><th>手段</th><th>做法</th><th>代价</th></tr></thead><tbody><tr><td>加分区</td><td>Kafka topic 从 4 分区扩到 16</td><td>分区数决定上限；重分区可能影响顺序</td></tr><tr><td>加实例</td><td>同 consumer group 起 N 个副本</td><td>消费者数超过分区数会空闲</td></tr><tr><td>拆 handler</td><td>把一个慢 handler 拆成多个 topic + handler</td><td>需要重新设计事件流</td></tr></tbody></table></div>
+<p>还有第四条只适用于特定场景：<code>cqrs.EventProcessor.AddHandlersGroup</code>，让多个事件 handler 共用一个订阅——它是<strong>牺牲并行换顺序</strong>，不是提速手段。</p>
+<p>一个实用判断：<strong>先测单 handler 的处理能力</strong>。如果单实例已经能覆盖峰值，别急着加分区——每加一层并行，就多一处顺序与重复的麻烦。</p>
+<h3 id="311-可观测性模型">3.11 可观测性模型</h3>
+<p>Watermill 自己不做追踪，但它的消息模型天然适合串链路：</p>
+<ul><li><code>CorrelationID</code> 中间件把 <code>correlation_id</code> 从入站消息复制到所有产出消息，形成跨 topic 的因果链</li><li><code>watermill.NewSlogLogger</code> / <code>watermill.NewStdLogger</code> 提供结构化日志接口，可换成自己的 logger</li><li>自定义中间件可以读 <code>msg.Metadata</code> 里的 trace ID，创建 OTel span，并在 handler 结束时结束 span</li><li><code>components/metrics</code> 的 <code>NewPrometheusMetricsBuilder</code> 自动给 Router 挂上处理耗时、消费数、发布延迟三类指标</li></ul>
+<p>必须自己补的指标（否则排查比直接用 SDK 更痛苦）：</p>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>为什么必须</th></tr></thead><tbody><tr><td>每个 handler 的 in-flight 数</td><td>判断 handler 是否阻塞、CloseTimeout 是否会超时</td></tr><tr><td>死信队列消息数</td><td>毒消息堆积是最高频故障，且不会自然恢复</td></tr><tr><td>handler 处理时长 P99</td><td>平均值会掩盖长尾；长尾直接触发 rebalance</td></tr><tr><td>发布失败率</td><td>Router 发布失败会连带 Nack 上游，是重复投递的源头</td></tr></tbody></table></div>
+<hr>
 <hr>
 
 </section>
 <section data-anchor="4-使用实战">
 <h2 id="4-使用实战">4. 使用实战<span class="lvl m">实战</span></h2>
-<h3 id="41-依赖">4.1 依赖</h3>
+<h3 id="41-依赖与版本选择">4.1 依赖与版本选择</h3>
 <pre><code class="lang-bash">go get github.com/ThreeDotsLabs/watermill@v1.5.3
-go get github.com/ThreeDotsLabs/watermill-kafka/v3</code></pre>
+go get github.com/ThreeDotsLabs/watermill-kafka/v3   # 按实际 broker 选一个
+# go get github.com/ThreeDotsLabs/watermill-nats/v2
+# go get github.com/ThreeDotsLabs/watermill-redisstream
+# go get github.com/ThreeDotsLabs/watermill-sql/v3</code></pre>
+<p>版本搭配的三条建议：</p>
+<ul><li><strong>核心库钉死小版本</strong>（<code>@v1.5.3</code>），适配器跟着 broker 客户端的大版本走（<code>/v3</code> 对应 Sarama v1.4x）</li><li><strong>不要混用 v1.4 核心与 v1.5 适配器</strong>，适配器的 module 路径带版本号，混用会在 <code>go.mod</code> 里留下两套核心库</li><li><strong><code>watermill-sql</code> v1 → v2 表结构不兼容</strong>，升级要新建表 + 迁移，不能原地 ALTER</li></ul>
 <h3 id="42-kafka-订阅-处理-发布下游完整可运行">4.2 Kafka 订阅 → 处理 → 发布下游（完整可运行）</h3>
 <pre><code class="lang-go">package main
 
@@ -280,8 +413,8 @@ func main() {
 	must(err)
 
 	router.AddMiddleware(
-		middleware.CorrelationID,
-		poisonQueue,
+		middleware.CorrelationID,          // 最外层
+		poisonQueue,                        // 重试耗尽后落死信
 		middleware.Retry{
 			MaxRetries:      3,
 			InitialInterval: 200 * time.Millisecond,
@@ -289,7 +422,7 @@ func main() {
 			Multiplier:      2,
 			Logger:          logger,
 		}.Middleware,
-		middleware.Recoverer,
+		middleware.Recoverer,               // 最内层
 	)
 
 	router.AddHandler(
@@ -306,7 +439,7 @@ func main() {
 			logger.Error("router stopped", err, nil)
 		}
 	}()
-	&lt;-router.Running() // 订阅就绪
+	&lt;-router.Running() // 订阅就绪后才算 ready
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
@@ -335,7 +468,11 @@ func handleOrderPaid(msg *message.Message) ([]*message.Message, error) {
 		return nil, err // 返回 error = Nack = 稍后重投
 	}
 
-	out := message.NewMessage(watermill.NewUUID(), []byte(`{"order_id":"`+ev.OrderID+`"}`))
+	payload, err := json.Marshal(map[string]string{"order_id": ev.OrderID})
+	if err != nil {
+		return nil, err
+	}
+	out := message.NewMessage(watermill.NewUUID(), payload)
 	// 分区键写进 Metadata：同一订单必须落同一分区，否则下游乱序
 	out.Metadata.Set("partition", ev.OrderID)
 	return message.Messages{out}, nil
@@ -350,7 +487,7 @@ func must(err error) {
 		panic(err)
 	}
 }</code></pre>
-<p>配套的 broker 配置（本地 Redpanda 即可，不必装 Kafka）：</p>
+<p>本地用 Redpanda 替代 Kafka，不必装 ZooKeeper 那一套：</p>
 <pre><code class="lang-yaml">services:
   kafka:
     image: redpandadata/redpanda:v26.1.7
@@ -386,34 +523,186 @@ must(err)
 must(processor.AddHandlers(cqrs.NewCommandHandler("IssueInvoice", handleIssueInvoice)))
 
 must(commandBus.Send(context.Background(), &amp;IssueInvoice{OrderID: "o-1"}))</code></pre>
-<h3 id="44-指标几行拿到-prometheus">4.4 指标：几行拿到 Prometheus</h3>
+<p>命令与事件的边界：<strong>命令是「请做这件事」，期望恰好一个处理者；事件是「这件事发生了」，可以有零到 N 个订阅者</strong>。把命令当事件广播，会让两个服务都执行同一个副作用。</p>
+<h3 id="44-指标与链路追踪">4.4 指标与链路追踪</h3>
 <pre><code class="lang-go">registry := prometheus.NewRegistry()
 builder := metrics.NewPrometheusMetricsBuilder(registry, "billing", "watermill")
 builder.AddPrometheusRouterMetrics(router) // 处理耗时、消费数、发布延迟
 http.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))</code></pre>
+<p>自动指标之外，自己补一个「记录 in-flight 与慢 handler」的中间件，这是排查 <code>CloseTimeout</code> 超时的关键：</p>
+<pre><code class="lang-go">func observe(logger *slog.Logger) message.HandlerMiddleware {
+	return func(next message.HandlerFunc) message.HandlerFunc {
+		return func(msg *message.Message) ([]*message.Message, error) {
+			start := time.Now()
+			out, err := next(msg)
+			if d := time.Since(start); d &gt; 2*time.Second {
+				logger.Warn("slow handler",
+					"uuid", msg.UUID, "duration", d.String(), "err", err)
+			}
+			return out, err
+		}
+	}
+}</code></pre>
+<p>追踪链路的做法：入口用 <code>middleware.SetCorrelationID</code> 播种，自定义中间件从 metadata 读 trace ID 创建 OTel span，<code>CorrelationID</code> 负责把它复制到下游。这样一条消息跨越三个 topic 后，仍能按同一个 ID 串起来。</p>
+<h3 id="45-单元测试gochannel-testpublisher">4.5 单元测试：gochannel + TestPublisher</h3>
+<p><code>pubsub/gochannel</code> 是进程内实现，不需要 broker。handler 的输入输出可以直接断言：</p>
+<pre><code class="lang-go">func TestHandleOrderPaid(t *testing.T) {
+	logger := watermill.NewStdLogger(false, false)
+	pub := gochannel.NewGoChannel(gochannel.Config{OutputChannelBuffer: 10}, logger)
+	defer pub.Close()
+
+	msg := message.NewMessage(watermill.NewUUID(), []byte(`{"order_id":"o-1","amount":100}`))
+	out, err := handleOrderPaid(msg)
+	if err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if len(out) != 1 {
+		t.Fatalf("want 1 outgoing message, got %d", len(out))
+	}
+	if got := out[0].Metadata.Get("partition"); got != "o-1" {
+		t.Fatalf("partition = %q, want o-1", got)
+	}
+}</code></pre>
+<p><code>message.TestPublisher</code> 更适合断言「Router 是否正确 ack / 发布了什么」，它在测试里记录每次 <code>Publish</code> 的 topic 与消息，不需要真的消费端。</p>
+<blockquote><p><code>gochannel</code> <strong>禁止用于生产</strong>：进程重启即丢，且没有跨进程投递。它的定位就是单测与本地跑通链路。</p></blockquote>
+<h3 id="46-集成测试testcontainers-起真-broker">4.6 集成测试：testcontainers 起真 broker</h3>
+<p>单元测试覆盖 handler 逻辑，集成测试覆盖「中间件顺序 + ack 时机 + 优雅关闭」这类只有真 broker 才暴露的问题：</p>
+<pre><code class="lang-go">func TestRouterWithRealKafka(t *testing.T) {
+	ctx := context.Background()
+	req := testcontainers.ContainerRequest{
+		Image:        "redpandadata/redpanda:v26.1.7",
+		ExposedPorts: []string{"9092/tcp"},
+	}
+	container, err := testcontainers.GenericContainer(ctx,
+		testcontainers.GenericContainerRequest{ContainerRequest: req, Started: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer container.Terminate(ctx)
+
+	// 用映射后的端口构造 Publisher / Subscriber，跑完整 Router
+	// 断言：handler 报错时消息会重投、PoisonQueue 能收到死信
+}</code></pre>
+<p>集成测试至少覆盖三条：<strong>handler 返回 error 后消息确实重投</strong>、<strong>毒消息最终进入死信 topic</strong>、<strong><code>router.Close()</code> 会等在途 handler 结束</strong>。这三条在 gochannel 上测不出来。</p>
+<h3 id="47-outbox把业务写入与消息发布原子化">4.7 Outbox：把业务写入与消息发布原子化</h3>
+<p>如果「订单创建成功但事件没发出去」不可接受，就需要 outbox。核心是<strong>同一个事务写两张表</strong>：</p>
+<pre><code class="lang-go">func CreateOrder(ctx context.Context, db *sql.DB, order Order) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx,
+		"INSERT INTO orders (id, amount) VALUES (?, ?)", order.ID, order.Amount); err != nil {
+		return err
+	}
+
+	payload, err := json.Marshal(OrderCreated{ID: order.ID, Amount: order.Amount})
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		"INSERT INTO outbox (id, topic, payload, created_at) VALUES (?, ?, ?, NOW())",
+		watermill.NewUUID(), "orders.created", payload); err != nil {
+		return err
+	}
+
+	return tx.Commit() // 业务与消息原子提交
+}</code></pre>
+<p>后台 forwarder 轮询未发送记录，调用 <code>Publisher.Publish</code>，成功后标记。</p>
+<pre><code class="lang-text">转发的三种状态：
+  未发送 ──Publish 成功──► 已发送
+     │
+     └──崩溃 / 超时──► 仍是未发送，下次重扫再发（重复投递 → 下游仍需幂等）</code></pre>
+<p><code>watermill-sql</code> 提供了 forwarder 实现（具体构造参数以所用版本的 API 为准），也可以自己写轮询——逻辑不复杂，但要处理好并发转发时的行锁（<code>FOR UPDATE SKIP LOCKED</code>）与扫描间隔。</p>
+<h3 id="48-自定义-publisher-subscriber-与中间件">4.8 自定义 Publisher / Subscriber 与中间件</h3>
+<p>接口只有三个方法，接私有 MQ 的成本很低：</p>
+<pre><code class="lang-go">type LogPublisher struct {
+	inner message.Publisher
+	log   *slog.Logger
+}
+
+func (p *LogPublisher) Publish(topic string, msgs ...*message.Message) error {
+	p.log.Info("publish", "topic", topic, "count", len(msgs))
+	return p.inner.Publish(topic, msgs...)
+}
+
+func (p *LogPublisher) Close() error { return p.inner.Close() }</code></pre>
+<p>自定义中间件要注意两件事：<strong>Metadata 必须完整复制</strong>（否则 <code>correlation_id</code>、分区键静默丢失），<strong><code>msg.Context()</code> 要用 <code>SetContext</code> 派生</strong>而不是另起 context：</p>
+<pre><code class="lang-go">type tenantKey struct{}
+
+func WithTenant(msg *message.Message) ([]*message.Message, error) {
+	tenant := msg.Metadata.Get("tenant_id")
+	msg.SetContext(context.WithValue(msg.Context(), tenantKey{}, tenant))
+	return message.Messages{msg}, nil
+}</code></pre>
+<h3 id="49-死信治理与重放">4.9 死信治理与重放</h3>
+<p>死信队列不是「扔进去就完事」，需要有明确的治理流程：</p>
+<div class="table-wrap"><table><thead><tr><th>环节</th><th>做法</th></tr></thead><tbody><tr><td>分类</td><td>按 <code>reason</code> 与 <code>poisonqueue_handler_name</code> 分组，先处理量最大的一类</td></tr><tr><td>修复</td><td>修 handler / 修数据 / 修 schema，不要直接重放碰运气</td></tr><tr><td>重放</td><td>用独立工具把死信消息重新 Publish 到原 topic，限速并观察</td></tr><tr><td>闭环</td><td>重放后确认死信队列不再增长；否则继续定位</td></tr></tbody></table></div>
+<p>重放时必须保留原 <code>msg.UUID</code>——否则下游的幂等去重失效，会在「修复 + 重放」过程中产生重复副作用。</p>
+<h3 id="410-延迟消息与定时投递">4.10 延迟消息与定时投递</h3>
+<p>Watermill 核心不提供延迟投递，由适配器补：</p>
+<ul><li><strong><code>watermill-sql</code></strong>：写一条带 <code>publish_at</code> 的记录，后台按时间扫描到期记录转发。适合秒级到天级的延迟，成本低，但精度取决于扫描间隔</li><li><strong>RabbitMQ</strong>：利用 <code>x-delayed-message</code> 插件或 TTL + 死信交换机</li><li><strong>Kafka</strong>：无原生延迟，通常另起一个调度服务到点再投递</li></ul>
+<p>选择建议：<strong>延迟时间超过几分钟且量不大时用 SQL outbox 方案</strong>，它同时解决了可靠性问题；不要用 <code>time.Sleep</code> 或 handler 里的定时器实现延迟——那会长期占着 handler goroutine，直接堵死订阅。</p>
+<h3 id="411-优雅关闭与-k8s-探针">4.11 优雅关闭与 K8s 探针</h3>
+<pre><code class="lang-yaml"># Kubernetes 关键配置
+livenessProbe:
+  httpGet: { path: /healthz, port: 8080 }
+readinessProbe:
+  httpGet: { path: /ready, port: 8080 }   # /ready 必须等 &lt;-router.Running()
+lifecycle:
+  preStop:
+    exec:
+      command: ["sleep", "5"]            # 等 Endpoint 摘除传播
+terminationGracePeriodSeconds: 60        # 必须大于 RouterConfig.CloseTimeout</code></pre>
+<p>顺序很重要：<code>preStop sleep</code> 让 kube-proxy 先把 Pod 从 Service 摘掉，然后 SIGTERM 触发 <code>router.Close()</code>，等在途 handler 完成。<strong><code>terminationGracePeriodSeconds</code> 要大于 <code>CloseTimeout</code></strong>，否则 K8s 直接 SIGKILL，在途消息全部重投。</p>
+<h3 id="412-请求-响应拿返回值但要付出代价">4.12 请求-响应：拿返回值但要付出代价</h3>
+<pre><code class="lang-go">client := requestreply.NewReplyHandler(pub, sub, logger)
+defer client.Close()
+
+result, err := requestreply.SendWithReply[InvoiceResult](
+	ctx, client, &amp;IssueInvoice{OrderID: "o-1"})</code></pre>
+<p>适用边界：<strong>命令必须确保被处理，且要把处理结果回给用户</strong>（例如支付结果同步返回）。如果只是「触发后异步处理」，用普通 CommandBus + 查询结果接口，别把两个服务在时间上绑死。</p>
+<h3 id="413-性能调优的四个杠杆">4.13 性能调优的四个杠杆</h3>
+<div class="table-wrap"><table><thead><tr><th>杠杆</th><th>做法</th><th>预期</th></tr></thead><tbody><tr><td>补分区</td><td>Kafka 分区 4 → 16，实例数跟着加</td><td>吞吐近线性提升，但顺序边界缩小</td></tr><tr><td>批量发布</td><td>一次 <code>Publish(topic, msgs...)</code> 发多条</td><td>减少 RPC 次数；注意部分失败语义</td></tr><tr><td>marshaler</td><td>用 protobuf 替代 JSON，或复用 encoder</td><td>CPU 与体积下降，可读性下降</td></tr><tr><td>metadata 瘦身</td><td>只放路由与追踪必需字段</td><td>减少 header 开销与复制成本</td></tr></tbody></table></div>
+<p>反过来，<strong>调 goroutine 数通常没用</strong>：Watermill 的并行度由分区数 × 实例数决定，不是由 Router 内部 goroutine 数决定。想靠加 goroutine 提速，说明应该用多个 topic + 多个 handler，而不是改 Router。</p>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>先配齐 Recoverer + Retry + PoisonQueue，再写业务 handler；否则毒消息会卡住整个分区。</p></div>
 </section>
 <section data-anchor="5-版本演进">
 <h2 id="5-版本演进">5. 版本演进<span class="lvl b">版本</span></h2>
-<div class="table-wrap"><table><thead><tr><th>版本</th><th>时间</th><th>变化</th></tr></thead><tbody><tr><td>1.0 – 1.2</td><td>2019 – 2022</td><td>核心定型：<code>Message</code> / <code>Publisher</code> / <code>Subscriber</code> / <code>Router</code> 与中间件体系，此后 API 基本未破</td></tr><tr><td>1.3</td><td>2023</td><td>新增 <code>requestreply</code>（含泛型结果）、<code>CircuitBreaker</code>、slog 适配；<code>watermill-sql</code> 升 v2 修掉丢消息问题</td></tr><tr><td>1.4.x</td><td>2024 – 2025</td><td>维护线，v1.4.7（2025-07）为末版；各适配器跟进新 broker 客户端</td></tr><tr><td>1.5.0 / 1.5.1</td><td>2025-08 / 2025-09</td><td>进入 1.5 主线，<code>watermill-kafka/v3</code> 持续跟进 Sarama v1.4x</td></tr><tr><td>1.5.2</td><td>2026-05</td><td>文档补齐 <code>AddConsumerHandler</code>、SQLite / MySQL 延迟消息；<code>Retry</code> 增加 <code>OnRetriesExhausted</code> 钩子（重试耗尽时做清理）</td></tr><tr><td>1.5.3</td><td>2026-08</td><td>forwarder 支持自定义 handler 名；NATS 文档更新（截至 2026-11，最新版本）</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>版本</th><th>时间</th><th>变化</th></tr></thead><tbody><tr><td>1.0 – 1.2</td><td>2019 – 2022</td><td>核心定型：<code>Message</code> / <code>Publisher</code> / <code>Subscriber</code> / <code>Router</code> 与中间件体系，此后 API 基本未破</td></tr><tr><td>1.3</td><td>2023</td><td>新增 <code>requestreply</code>（含泛型结果）、<code>CircuitBreaker</code>、slog 适配；<code>watermill-sql</code> 升 v2 修掉丢消息问题</td></tr><tr><td>1.4.x</td><td>2024 – 2025</td><td>维护线，v1.4.7（2025-07）为末版；各适配器跟进新 broker 客户端</td></tr><tr><td>1.5.0 / 1.5.1</td><td>2025-08 / 2025-09</td><td>进入 1.5 主线，<code>watermill-kafka/v3</code> 持续跟进 Sarama v1.4x</td></tr><tr><td>1.5.2</td><td>2026-05</td><td>文档补齐 <code>AddConsumerHandler</code>、SQLite / MySQL 延迟消息；<code>Retry</code> 增加 <code>OnRetriesExhausted</code> 钩子</td></tr><tr><td>1.5.3</td><td>2026-08</td><td>forwarder 支持自定义 handler 名；NATS 文档更新（截至 2026-11，最新版本）</td></tr></tbody></table></div>
 <p>升级建议：<code>1.4.x → 1.5.x</code> 是兼容升级，改 <code>go.mod</code> 即可；跨大版本主要是适配器的 module 路径（<code>watermill-kafka/v2</code> → <code>/v3</code> 属于 Sarama 大版本跟进）与 <code>watermill-sql</code> v1 → v2 的<strong>表结构不兼容</strong>，后者必须新建表 + 数据迁移，不能原地改。</p>
 <hr>
 
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>handler 不幂等 + 自动重试 = 重复副作用</strong>。这是最高频的线上事故：handler 发完短信后进程 OOM，重启后消息重投，客户收到两条。所有副作用都要有幂等键（<code>msg.UUID</code> 或业务主键）。</li><li><strong>忘记 <code>defer router.Close()</code>（或没装 <code>plugin.SignalsHandler</code>）</strong>。容器收到 SIGTERM 直接退出，在途消息被 Nack，重启后集中重投，还可能出现「发布了下游消息但没 ack 上游」的重复。优雅关闭是必选项，且 <code>CloseTimeout</code> 要小于 K8s 的 <code>terminationGracePeriodSeconds</code>。</li><li><strong>handler 阻塞导致整个分区停摆</strong>。Router 每个 handler 一个 goroutine，串行处理自己的订阅。handler 里做 <code>time.Sleep</code>、同步 HTTP 调用、大文件解析，Kafka 侧直接表现为 lag 飙升。慢活拆成独立 topic + 独立消费者。</li><li><strong>没配 PoisonQueue，毒消息无限重投</strong>。一条反序列化不了的消息会 Nack → 重投 → 又失败，永远卡在分区头部，后面的消息全部堵死。死信队列不是可选件。</li><li><strong>Metadata 丢字段</strong>。自己实现中间件或 Publisher 时忘记复制 <code>msg.Metadata</code>，<code>correlation_id</code>、<code>partition</code> 静默消失。产出的新消息应显式 <code>for k, v := range msg.Metadata</code> 或依赖 <code>CorrelationID</code> 中间件；跨 broker 时 metadata 的映射规则要看适配器实现。</li><li><strong>Kafka 分区键不设，下游乱序</strong>。<code>DefaultMarshaler</code> 不设置 key，消息被轮询到各分区，同一订单的 <code>paid</code> / <code>shipped</code> 可能被两个消费者并发处理。用 <code>kafka.NewWithPartitioningMarshaler</code> 或把 key 放 Metadata 再映射。</li><li><strong>长任务超过 session timeout</strong>。handler 跑 2 分钟，超过 Kafka <code>session.timeout</code> / <code>max.poll.interval</code>，组内判定该消费者死亡触发 rebalance，分区被抢走又重投，形成「永远处理不完」的循环。长任务要异步化或者显著调大超时。</li><li><strong>ConsumerGroup 忘了设</strong>。Kafka 适配器里 <code>ConsumerGroup</code> 为空表示「消费所有分区的全量消息」，多副本部署时每个实例都收到同一份——看着像重复投递，实际是配置错。</li><li><strong>Retry 阻塞占用 goroutine，且预算过大</strong>。<code>MaxRetries</code> 大 + 退避长，等于这个 handler 长时间不可用；结合 <code>Timeout</code> 使用，并让总重试时长明显小于 broker 的 session timeout。</li><li><strong>生产用了 <code>gochannel</code></strong>。内存实现重启即丢，且没有跨进程投递。它只适合单测和本地跑通链路，上线前必须换真 broker。</li><li><strong>数据库提交与消息发布不是原子的</strong>。<code>publisher.Publish</code> 成功、<code>tx.Commit</code> 失败，或者反过来，都会造成状态不一致。需要强一致就用 outbox：业务数据与 outbox 记录同事务写入，后台 forwarder 转发。</li><li><strong>把抽象层当成「屏蔽一切」</strong>。Watermill 不处理 schema 演进、消息大小上限、ACL、保留策略、积压监控，这些依然要按 broker 的规矩来；出问题时日志里只有 topic 和 UUID，必须自己补指标和链路追踪，否则排查比直接写 SDK 更痛苦。</li></ol>
+<p><strong>消息模型与序列化</strong></p>
+<ol><li><strong>handler 不幂等 + 自动重试 = 重复副作用</strong>。最高频的线上事故：handler 发完短信后进程 OOM，重启后消息重投，客户收到两条。所有副作用都要有幂等键（<code>msg.UUID</code> 或业务主键）。</li><li><strong>Metadata 丢字段</strong>。自己实现中间件或 Publisher 时忘记复制 <code>msg.Metadata</code>，<code>correlation_id</code>、<code>partition</code> 静默消失。用 <code>SetContext</code> 派生 context，用显式循环复制 metadata。</li><li><strong>把 payload 塞进 metadata</strong>。header 有长度限制，超长会被 broker 拒绝；payload 才是放数据的地方。</li><li><strong>没有 envelope 与版本号</strong>。消息留存几个月后代码已经改了两版，没有 <code>v</code> / <code>type</code> 就无法还原语义，重放必然出错。</li><li><strong>把 Producer 批量当原子</strong>。<code>Publish(topic, msgs...)</code> 部分失败时前面的消息已经发出，Router 会 Nack 上游造成重复。要原子就用 outbox。</li></ol>
+<p><strong>消费语义与可靠性</strong></p>
+<ol><li><strong>没配 PoisonQueue，毒消息无限重投</strong>。一条反序列化不了的消息会 Nack → 重投 → 又失败，永远卡在分区头部，后面的消息全部堵死。死信队列不是可选件。</li><li><strong><code>ConsumerGroup</code> 忘了设</strong>。Kafka 适配器里为空表示「消费所有分区的全量消息」，多副本部署时每个实例都收到同一份——看着像重复投递，实际是配置错。</li><li><strong>Kafka 分区键不设，下游乱序</strong>。<code>DefaultMarshaler</code> 不设置 key，同一订单的事件可能被两个消费者并发处理。用 <code>NewWithPartitioningMarshaler</code> 或把 key 放 Metadata 再映射。</li><li><strong>长任务超过 session timeout</strong>。handler 跑 2 分钟，超过 <code>session.timeout</code> / <code>max.poll.interval</code> 触发 rebalance，分区被抢走又重投，形成「永远处理不完」的循环。</li><li><strong>Retry 阻塞占用 goroutine，且预算过大</strong>。<code>MaxRetries</code> 大 + 退避长，等于这个 handler 长时间不可用；总重试时长要明显小于 broker 的 session timeout。</li><li><strong>Recoverer 放错位置</strong>。它不是放最外层，而是最内层——否则 panic 变 error 后 Retry 看不到，直接冒泡到 Router。</li><li><strong>Middleware 顺序写反</strong>。PoisonQueue 放 Retry 内层，第一次失败就落死信，等于没有重试。记住「先加的在外层」。</li><li><strong>Deduplicator 用内存版跑多副本</strong>。每个实例各记各的，去重形同虚设；多副本必须换 Redis 共享 <code>ExpiringKeyRepository</code>。</li><li><strong>重放死信时换了 UUID</strong>。下游幂等去重失效，修复过程本身制造重复。重放必须保留原 UUID。</li></ol>
+<p><strong>生命周期与运维</strong></p>
+<ol><li><strong>忘记 <code>defer router.Close()</code>（或没装 <code>plugin.SignalsHandler</code>）</strong>。容器收到 SIGTERM 直接退出，在途消息被 Nack，重启后集中重投，还可能出现「发布了下游但没 ack 上游」的重复。</li><li><strong><code>CloseTimeout</code> 大于 K8s 的 <code>terminationGracePeriodSeconds</code></strong>、或没配 <code>preStop</code> 等 Endpoint 摘除。前者被 SIGKILL，后者新流量打进来时消费者已经在关闭。</li><li><strong>就绪探针只探端口</strong>。进程 listen 了但 Router 还没订阅完成，流量进来直接丢消息。<code>/ready</code> 必须等 <code>&lt;-router.Running()</code>。</li><li><strong>handler 阻塞导致整个分区停摆</strong>。handler 里做 <code>time.Sleep</code>、同步 HTTP、大文件解析，Kafka 侧表现为 lag 飙升。慢活拆成独立 topic + 独立消费者。</li><li><strong>生产用了 <code>gochannel</code></strong>。内存实现重启即丢，且没有跨进程投递。只适合单测和本地跑通链路。</li><li><strong>数据库提交与消息发布不是原子的</strong>。<code>Publish</code> 成功、<code>tx.Commit</code> 失败，或反过来，都会造成状态不一致。要强一致就用 outbox。</li><li><strong>把抽象层当成「屏蔽一切」</strong>。Watermill 不处理 schema 演进、消息大小上限、ACL、保留策略、积压监控；这些仍要按 broker 的规矩来。</li><li><strong>只依赖自动指标</strong>。没有 in-flight 数、死信数、处理时长 P99、发布失败率这四项，出问题时的排查成本比直接写 SDK 更高。</li></ol>
 <hr>
 
 <div class="callout warning"><p><b>生产警示：</b>handler 不幂等 + 自动重试 = 重复副作用；忘 router.Close；分区键不设导致乱序。</p></div>
 </section>
 <section data-anchor="7-选型对比">
 <h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>直接用 broker SDK</th><th>go-micro / broker</th><th>自研抽象层</th><th>Watermill</th><th>Temporal</th></tr></thead><tbody><tr><td>抽象层次</td><td>无，直接面对协议</td><td>轻，仅 pub/sub 接口</td><td>取决于投入</td><td>中高：消息 + 路由 + 中间件 + CQRS</td><td>高：工作流/活动编排</td></tr><tr><td>换 broker 成本</td><td>重写消费循环</td><td>换插件，但语义仍自管</td><td>看设计</td><td>换适配器构造几行</td><td>与 broker 无关</td></tr><tr><td>重试 / 死信</td><td>自己实现</td><td>基本没有</td><td>自己实现</td><td>内置 Retry / PoisonQueue</td><td>内置，按活动重试</td></tr><tr><td>ack 控制粒度</td><td>完全可控</td><td>弱</td><td>可控</td><td>中，Router 托管</td><td>不适用</td></tr><tr><td>可调试性</td><td>最好，能看到每条细节</td><td>中</td><td>中</td><td>偏差，需要补日志与追踪</td><td>好，有可视化历史</td></tr><tr><td>性能开销</td><td>基准</td><td>低</td><td>低</td><td>小（多一层函数调用与 metadata 复制）</td><td>大（持久化状态机）</td></tr><tr><td>适用场景</td><td>单 broker、极致性能、特殊协议特性</td><td>老项目、要极轻</td><td>平台团队、有长期维护预算</td><td>多 broker、微服务事件驱动、要 CQRS</td><td>长事务、Saga、需要人工介入的流程</td></tr></tbody></table></div>
-<p>几条判断规则：</p>
-<ul><li><strong>只用一个 broker，且要用事务、精确一次、分层存储等专有特性</strong>——直接写 SDK（franz-go / nats.go），抽象层只会让你离细节更远；</li><li><strong>要跨 broker 迁移、或团队里多个服务各用各的 MQ</strong>——Watermill 的收益最大，中间件与 CQRS 是白送的；</li><li><strong>需要「流程状态」而不只是「消息投递」</strong>——长跑几天的订单编排、需要补偿与人工审批，用 Temporal；它解决的是另一个维度的问题，两者可以并存（Watermill 传事件，Temporal 管流程）；</li><li><strong>自研抽象层</strong>只在有平台团队长期维护时成立，否则半年后就是一套没人敢改的私有框架。</li></ul>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>直接用 broker SDK</th><th>go-micro / broker</th><th>自研抽象层</th><th>Watermill</th><th>Temporal</th></tr></thead><tbody><tr><td>抽象层次</td><td>无，直接面对协议</td><td>轻，仅 pub/sub 接口</td><td>取决于投入</td><td>中高：消息 + 路由 + 中间件 + CQRS</td><td>高：工作流/活动编排</td></tr><tr><td>换 broker 成本</td><td>重写消费循环</td><td>换插件，语义仍自管</td><td>看设计</td><td>换适配器构造几行</td><td>与 broker 无关</td></tr><tr><td>重试 / 死信</td><td>自己实现</td><td>基本没有</td><td>自己实现</td><td>内置 Retry / PoisonQueue</td><td>内置，按活动重试</td></tr><tr><td>ack 控制粒度</td><td>完全可控</td><td>弱</td><td>可控</td><td>中，Router 托管</td><td>不适用</td></tr><tr><td>可调试性</td><td>最好，能看到每条细节</td><td>中</td><td>中</td><td>偏差，需要补日志与追踪</td><td>好，有可视化历史</td></tr><tr><td>事务性发件箱</td><td>自己写</td><td>无</td><td>自己写</td><td><code>watermill-sql</code> + forwarder</td><td>内置持久化状态</td></tr><tr><td>性能开销</td><td>基准</td><td>低</td><td>低</td><td>小（多一层函数调用与 metadata 复制）</td><td>大（持久化状态机）</td></tr><tr><td>适用场景</td><td>单 broker、极致性能、特殊协议特性</td><td>老项目、要极轻</td><td>平台团队、有长期维护预算</td><td>多 broker、微服务事件驱动、要 CQRS</td><td>长事务、Saga、需要人工介入的流程</td></tr></tbody></table></div>
+<p><strong>决策路径</strong>：</p>
+<pre><code class="lang-text">你要解决的是「消息投递」还是「流程状态」？
+├─ 流程跨天、要补偿 / 人工审批 / 可视化历史 → Temporal
+└─ 消息投递
+   ├─ 单 broker 且要用事务 / 精确一次 / 专有特性 → 直接写 SDK
+   ├─ 多 broker 或团队里 MQ 不统一 → Watermill
+   ├─ 只要极轻的 pub/sub 接口 → go-micro/broker
+   └─ 有平台团队长期维护 → 自研抽象层（否则半年后没人敢改）</code></pre>
+<p><strong>Watermill 与 <a href="../asynq/asynq技术文档与使用手册.html">asynq 篇</a> 的分工</strong>：asynq 是「Redis 上的任务队列」，带调度、优先级、重试、Web UI；Watermill 是「跨 broker 的消息抽象」，不带调度与可视化。<strong>需要延时任务与任务管理后台 → asynq；需要事件驱动拓扑与跨 broker → Watermill</strong>。</p>
+<p><strong>与 <a href="../kafka/kafka-guide.html">Kafka 篇</a>、<a href="../nats/nats-guide.html">NATS 篇</a> 的关系</strong>：它们是 broker 本身， Watermill 是客户端抽象。生产上常见组合是「Watermill 写业务逻辑 + 直接读 broker 的原生指标排查积压」——不冲突，反而是合理分工。</p>
 <p>一句话：<strong>Watermill 买的是「消费循环 + 重试 + 死信 + 优雅关闭 + CQRS」这套骨架的标准实现，代价是失去对 broker 细节的直接掌控</strong>。骨架值钱就上，细节值钱就别上。</p>
 </section>
 <footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
@@ -444,7 +733,7 @@ http.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))</
       return m;
     });
   });
-  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL"};
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
   document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
     var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
     var label = labels[lang] || lang.toUpperCase();

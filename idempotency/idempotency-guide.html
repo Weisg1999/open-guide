@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幂等设计 · 技术指南 | open-guide</title>
+<meta name="generator" content="open-guide/tools/build_html.py">
+<style>
+  :root{
+    --accent:#4338ca; --accent-light:#e0e7ff; --accent-dark:#312e81;
+    --bg:#eef2ff; --card:#ffffff; --border:#e3e9f2; --text:#1e293b; --muted:#64748b;
+    --ok:#059669; --warn:#d97706; --danger:#dc2626;
+    --code-bg:#241a05; --kw:#93c5fd; --str:#86efac; --cmt:#64748b; --num:#fbbf24; --fn:#f472b6; --typ:#67e8f9;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;font-size:15.5px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .layout{display:flex;max-width:1280px;margin:0 auto}
+  nav.sidebar{width:255px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 14px 40px 22px;border-right:1px solid var(--border)}
+  nav.sidebar .logo{font-weight:800;font-size:19px;margin-bottom:4px;color:var(--accent-dark)}
+  nav.sidebar .logo .ver{font-size:11px;background:var(--accent-light);color:var(--accent);border-radius:10px;padding:2px 8px;vertical-align:2px;margin-left:6px}
+  nav.sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  nav.sidebar a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--muted)}
+  nav.sidebar a:hover{background:var(--accent-light);color:var(--accent-dark);text-decoration:none}
+  nav.sidebar a.sub-link{padding-left:24px;font-size:12.5px}
+  nav.sidebar a.active{background:var(--accent-light);color:var(--accent-dark);font-weight:600}
+  main{flex:1;min-width:0;padding:36px 44px 90px;max-width:960px}
+  .hero{background:linear-gradient(135deg,#312e81 0%,#4338ca 58%,#312e81 100%);color:#fff;border-radius:18px;padding:42px 40px;margin-bottom:34px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .hero h1{font-size:30px;margin-bottom:10px}
+  .hero p{opacity:.94;font-size:15px;max-width:680px}
+  .hero a{color:#fff;text-decoration:underline}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .hero .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:20px;font-size:12.5px}
+  section{margin-bottom:46px}
+  h2{font-size:22px;margin-bottom:18px;padding-left:12px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+  h3{font-size:17px;margin:24px 0 12px;color:var(--accent-dark);scroll-margin-top:20px}
+  h4{font-size:15px;margin:16px 0 8px;color:var(--text)}
+  p{margin-bottom:12px}
+  ul,ol{padding-left:24px;margin-bottom:12px}
+  li{margin-bottom:6px}
+  blockquote{border-left:4px solid var(--accent);background:var(--card);border-radius:0 10px 10px 0;padding:10px 18px;margin:14px 0;color:var(--muted);font-size:14.2px}
+  blockquote.warn{border-left-color:var(--warn);background:#fffbeb;color:#92400e}
+  blockquote.tip{border-left-color:var(--ok);background:#ecfdf5;color:#065f46}
+  blockquote p{margin:4px 0}
+  hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+  pre{background:var(--code-bg);color:#e2e8f0;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:13.2px;line-height:1.65;margin:14px 0;position:relative}
+  pre .codelabel{position:absolute;top:0;right:0;font-size:11px;color:#8fa8cf;background:rgba(255,255,255,.09);padding:2px 12px;border-radius:0 12px 0 10px;user-select:none}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace}
+  p code,li code,td code,blockquote code{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border);padding:1px 6px;border-radius:6px;font-size:.88em}
+  .kw{color:var(--kw)} .str{color:var(--str)} .cmt{color:var(--cmt);font-style:italic} .num{color:var(--num)} .fn{color:var(--fn)} .typ{color:var(--typ)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  th{background:var(--accent-light);color:var(--accent-dark);text-align:left;padding:10px 14px;font-size:13px}
+  td{padding:9px 14px;border-top:1px solid var(--border);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+  img{max-width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin:18px 0}
+  .figure{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin:18px 0}
+  .figure svg{width:100%;height:auto;display:block}
+  .figure figcaption{text-align:center;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .feature .ft,.feature .fh{font-size:14.5px;font-weight:700;color:var(--accent-dark);margin-bottom:8px}
+  .feature .fic{font-size:21px}
+  .feature p{font-size:12.6px;color:var(--muted);margin:0;line-height:1.62}
+  .timeline{position:relative;margin:18px 0;padding-left:32px}
+  .timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--accent-light)}
+  .tl{position:relative;margin-bottom:13px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 16px}
+  .tl::before{content:"";position:absolute;left:-30px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 0 0 2px var(--accent-light)}
+  .tl b{color:var(--accent-dark)}
+  .tip,.warn,.danger,.callout{border-radius:12px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .tip,.callout.info{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .warn,.callout.warning{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .danger,.callout.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .callout.ok{background:#e6f4ec;border-left:5px solid var(--ok);color:#065f46}
+  .callout p{margin:4px 0}
+  @media (max-width:760px){ .features{grid-template-columns:1fr} }
+  .lvl{display:inline-block;font-size:11px;border-radius:6px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  .lvl.b{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border)}
+  .lvl.m{background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+  .lvl.a{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+  footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:900px){
+    nav.sidebar{display:none}
+    main{padding:24px 18px 60px}
+    .hero{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">幂等设计<span class="ver">Go 1.24+</span></div>
+  <div class="sub">一次请求，多次投递，一次生效</div>
+  <a href="#1-项目简介">1. 项目简介</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
+  <a href="#3-核心概念与原理">3. 核心概念与原理</a>
+  <a class="sub-link" href="#31-数学定义与工程定义">3.1 数学定义与工程定义</a>
+  <a class="sub-link" href="#32-http-语义哪些方法天然幂等post-怎么补救">3.2 HTTP 语义：哪些方法天然幂等，POST 怎么补救</a>
+  <a class="sub-link" href="#33-存储层唯一约束-去重表最可靠的一道防线">3.3 存储层唯一约束 + 去重表：最可靠的一道防线</a>
+  <a class="sub-link" href="#34-状态机幂等用-cas-条件更新代替锁">3.4 状态机幂等：用 CAS 条件更新代替锁</a>
+  <a class="sub-link" href="#35-幂等-key-的生成粒度与生命周期">3.5 幂等 key 的生成、粒度与生命周期</a>
+  <a class="sub-link" href="#36-去重窗口与存储过期ttl-该怎么定">3.6 去重窗口与存储过期：TTL 该怎么定</a>
+  <a class="sub-link" href="#37-跨服务幂等事务消息saga-与-outbox">3.7 跨服务幂等：事务消息、Saga 与 Outbox</a>
+  <a href="#4-使用实战">4. 使用实战</a>
+  <a class="sub-link" href="#41-幂等-key-设计规范">4.1 幂等 key 设计规范</a>
+  <a class="sub-link" href="#42-http-中间件redis-setnx-占位-结果缓存-并发等待">4.2 HTTP 中间件：Redis SETNX 占位 + 结果缓存 + 并发等待</a>
+  <a class="sub-link" href="#43-mq-消费者去重表-本地事务-消费位点">4.3 MQ 消费者：去重表 + 本地事务 + 消费位点</a>
+  <a class="sub-link" href="#44-db-层唯一索引-条件更新">4.4 DB 层：唯一索引 + 条件更新</a>
+  <a class="sub-link" href="#45-状态机幂等订单支付-cas">4.5 状态机幂等：订单支付 CAS</a>
+  <a class="sub-link" href="#46-测试矩阵">4.6 测试矩阵</a>
+  <a href="#5-版本与生态">5. 版本与生态</a>
+  <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a href="#7-选型对比">7. 选型对比</a>
+</nav>
+<main>
+<div class="hero">
+  <h1>幂等性工程实践指南</h1>
+<p>把幂等从「加个去重 key」还原成一套工程决策：在哪一层拦、key 怎么设计、窗口多长、响应要不要缓存，以及跨服务时靠什么兜底。</p>
+<p style="opacity:.8;font-size:13.5px">一次请求，多次投递，一次生效</p>
+<div class="meta"><span>Idempotency-Key</span><span>唯一约束</span><span>状态机 CAS</span><span>结果缓存</span><span>去重窗口</span><span>Saga 与事务消息</span></div>
+</div>
+<blockquote><p>幂等不是"去重"的近义词，而是一份契约：同一请求语义下副作用只生效一次、响应可被重复返回；落地它靠存储层唯一约束，而不是一把锁。 参考：<a href="https://www.rfc-editor.org/rfc/rfc9110">RFC 9110 HTTP 语义</a> · <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">IETF Idempotency-Key 草案</a> · <a href="https://docs.stripe.com/api/idempotent_requests">Stripe 幂等请求</a>　|　版本基准：Go <strong>1.24+</strong> · Redis <strong>7.x</strong> · MySQL <strong>8.0/9.x</strong>　|　协议：MIT　|　整理于 <strong>2026-11</strong></p></blockquote>
+<section data-anchor="1-项目简介">
+<h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
+<p>幂等性（idempotency）在支付"重复扣款"事故里被讨论得最多，但适用面远不止支付：只要<strong>写操作可能被执行不止一次</strong>，就必须回答"第二次执行会不会产生第二份副作用"。</p>
+<p>四个最常见的入口：</p>
+<ul><li><strong>HTTP 超时重试</strong>：客户端 8 秒超时后重发，服务端其实已经提交订单，只是响应丢在网络里；</li><li><strong>MQ 至少一次投递</strong>：<a href="../kafka/kafka-guide.html">Kafka 篇</a> 与多数消息中间件只承诺 at-least-once，重启、rebalance、位点提交失败都会让同一条消息再出现一次；</li><li><strong>用户重复点击</strong>：按钮没置灰、双击提交，产生两个语义完全相同的请求；</li><li><strong>前端双提交</strong>：事件被双绑、微前端两个组件各发一次，或浏览器回退后再次提交表单。</li></ul>
+<p><a href="../distributed-transaction/distributed-transaction-guide.html">分布式事务篇</a> 讨论"多个写怎么一起成功"，本篇讨论"一个写被执行多次怎么只算一次"。两者在 Saga 补偿、Outbox 重投处交汇：补偿本身也必须幂等，否则重试会把补偿再执行一遍。</p>
+<p><strong>幂等 ≠ 去重。</strong> 去重是把见过的请求丢掉，关注<strong>输入</strong>；幂等是让重复执行不产生新<strong>副作用</strong>，关注<strong>输出与状态</strong>。去重只是实现幂等的手段之一——<code>UPDATE accounts SET balance = 100 WHERE id = 1</code> 没有去重表，重复执行依然幂等；反之，只按消息 ID 去重、却把业务写在事务外的消费者，去重表与业务状态会对不上。</p>
+<p><strong>幂等的边界是"同一请求语义"。</strong> 同一用户间隔一分钟点两次"支付"是两笔业务意图，不该合并；同一个 <code>Idempotency-Key</code> 重试十次才是一次意图的十次尝试。边界画错，轻则吞掉合法请求，重则把两笔订单合成一笔。所以 key 必须携带业务域与意图标识，不能只带用户 ID。</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>重复来源</th><th>不幂等的后果</th><th>第一道防线</th></tr></thead><tbody><tr><td>创建订单接口</td><td>超时重试 / 双击</td><td>两笔订单、两次扣款</td><td><code>Idempotency-Key</code> + 结果缓存</td></tr><tr><td>MQ 消费扣库存</td><td>位点回放 / rebalance</td><td>库存被扣两次</td><td>去重表 + 本地事务</td></tr><tr><td>支付回调推进状态</td><td>多渠道通知</td><td>状态回退或重复记账</td><td>条件 UPDATE（CAS）</td></tr></tbody></table></div>
+<hr>
+
+</section>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<p>按"幂等状态记在哪里"分层，四层的能力与代价差别很大：越靠近存储层越可靠，越靠近客户端改造越小但越容易被绕过。</p>
+<div class="table-wrap"><table><thead><tr><th>实现层次</th><th>典型机制</th><th>可靠性</th><th>性能开销</th><th>改造成本</th><th>主要失效边界</th></tr></thead><tbody><tr><td>客户端 token</td><td>提交前置灰、令牌作废、表单唯一号</td><td>低（可绕过）</td><td>几乎为零</td><td>低</td><td>客户端崩溃重放、脚本直调 API</td></tr><tr><td>网关/中间件层</td><td><code>Idempotency-Key</code>、SETNX 占位、结果缓存</td><td>中高</td><td>一次 Redis RTT</td><td>中</td><td>与业务不在同一事务；缓存丢失即窗口失效</td></tr><tr><td>服务层（状态机）</td><td><code>WHERE status = 期望值</code> 的 CAS 更新</td><td>高</td><td>一次条件 UPDATE</td><td>中</td><td>只覆盖有明确状态流转的操作</td></tr><tr><td>存储层（唯一键/条件更新）</td><td>唯一索引、去重表、<code>ON CONFLICT DO NOTHING</code></td><td><strong>最高</strong></td><td>索引写入成本</td><td>中高（需建表/改键）</td><td>唯一键设计错误时完全失效</td></tr></tbody></table></div>
+<p>三条取舍依据：</p>
+<ol><li><strong>可靠性来自原子性，不来自顺序。</strong> 只有"记录去重凭据"与"执行业务副作用"处于同一原子边界，幂等才成立。Redis SETNX 与 DB 写入是两个系统，只能做<strong>前置闸门</strong>；最终裁决必须落在 <a href="../mysql/mysql-guide.html">MySQL 篇</a> 的事务或唯一索引上。</li><li><strong>性能按热点 key 算，不按 QPS 均值算。</strong> 同一 key 的并发重试集中到同一行或同一个 Redis slot；<a href="../redis/redis-guide.html">Redis 篇</a> 的 SETNX 占位 + 等待优于直接失败，把"竞争"转化成"等待首次结果"。</li><li><strong>改造成本决定推广顺序。</strong> 新接口先用中间件统一兜底；存量数据脏、唯一键混乱的系统先修数据模型，否则唯一索引根本建不上来。</li></ol>
+<p>一句话概括：<strong>客户端层防手抖，网关层防重放，服务层防状态错乱，存储层兜底正确性。</strong> 生产系统通常叠加两层——中间件负责快速拒绝与结果回放，存储层负责最终正确。</p>
+<hr>
+
+<div class="features">
+  <div class="feature"><div class="fh"><h4>在哪一层拦</h4></div><p>客户端 token / 中间件 / 状态机 / 唯一键，成本和可靠性不同</p></div>
+  <div class="feature"><div class="fh"><h4>key 与窗口</h4></div><p>TTL 必须长于最大重试窗口，否则幂等形同虚设</p></div>
+  <div class="feature"><div class="fh"><h4>响应也要缓存</h4></div><p>首次处理成功但回包超时，重试应返回同一结果</p></div>
+</div>
+</section>
+<section data-anchor="3-核心概念与原理">
+<h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
+<h3 id="31-数学定义与工程定义">3.1 数学定义与工程定义</h3>
+<p>数学上，操作 <code>f</code> 幂等当且仅当 <code>f(f(x)) = f(x)</code>：<code>abs(abs(-3)) = abs(-3)</code>，<code>max</code> 同理。这个定义只约束<strong>状态结果</strong>，不关心执行次数。</p>
+<p>工程上要补全两件数学定义没说的事：</p>
+<ul><li><strong>副作用只生效一次</strong>：扣款、发货、发短信、投递消息这些"出域"动作不能重复；</li><li><strong>响应可重复返回</strong>：第一次已成功，第二次必须拿到<strong>同样的成功结果</strong>，而不是报错或 <code>null</code>。</li></ul>
+<pre><code class="lang-text">请求 #1 ── 执行 f ── 状态 S1 ── 响应 R1（网络丢失）
+请求 #2 ── 执行 f ── 状态 S1（不再产生副作用）── 响应 R1（回放缓存）</code></pre>
+<p>只做到"状态不重复"而做不到"响应可回放"，客户端仍会看到超时或 500，从而继续重试——问题从服务端转移成了重试风暴。<strong>"副作用一次"与"响应可回放"必须成对实现</strong>，这是后面所有设计的前提。另需区分<strong>操作幂等</strong>（状态不变）与<strong>响应幂等</strong>（响应相同）：PUT 通常只保证前者，带结果缓存的 POST 才同时具备两者。</p>
+<h3 id="32-http-语义哪些方法天然幂等post-怎么补救">3.2 HTTP 语义：哪些方法天然幂等，POST 怎么补救</h3>
+<p><a href="https://www.rfc-editor.org/rfc/rfc9110">RFC 9110</a> 把幂等性定义为"多次执行同一请求的预期效果与一次相同"，并明确它是<strong>请求方法的属性</strong>，不是服务器实现的承诺。</p>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>规范幂等性</th><th>工程注意</th></tr></thead><tbody><tr><td><code>GET</code></td><td>是</td><td>安全且幂等；带副作用的 GET（触发统计）会破坏约定</td></tr><tr><td><code>PUT</code></td><td>是</td><td>全量替换；<code>Last-Modified</code> 变化不影响幂等判定</td></tr><tr><td><code>DELETE</code></td><td>是</td><td>重复删除返回 404 仍算幂等（状态都是"不存在"），响应体未必一致</td></tr><tr><td><code>POST</code></td><td><strong>否</strong></td><td>通常创建资源，重复执行产生多份；<a href="https://docs.stripe.com/api/idempotent_requests">Stripe 实践</a>用 <code>Idempotency-Key</code> 补救</td></tr><tr><td><code>PATCH</code></td><td><strong>不保证</strong></td><td><code>{"balance": +100}</code> 这类增量指令不幂等；改成绝对值 <code>{"balance": 300}</code> 才幂等</td></tr></tbody></table></div>
+<p><code>Idempotency-Key</code> 的做法：客户端对每次<strong>业务意图</strong>生成一个唯一值，服务端把它当去重凭据：</p>
+<pre><code class="lang-text">POST /orders
+Idempotency-Key: 8f14e45f-...      ← 同一意图重试必须复用同一个值
+key 相同 + 指纹不同 + 首次已完成 → 409 Conflict（key 被复用，语义已变）
+key 相同 + 指纹相同 + 首次已完成 → 回放首次的状态码与响应
+key 相同 + 首次仍在处理         → 等待或 425，不执行第二次</code></pre>
+<p>两个常被漏掉的细节：<strong>一是校验请求指纹</strong>，防止调用方复用了 key 却改了 body；<strong>二是缓存状态码与部分响应头</strong>（至少 <code>Location</code>、<code>Content-Type</code>），只缓存 body 会让客户端拿不到首次创建的资源地址。IETF 的 <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">Idempotency-Key 草案</a> 把这两点写进规范语义，实现应对齐。</p>
+<h3 id="33-存储层唯一约束-去重表最可靠的一道防线">3.3 存储层唯一约束 + 去重表：最可靠的一道防线</h3>
+<p>数据库是业务副作用与去重凭据唯一能共享原子性的地方，所以"写入即幂等"是可靠性上限：</p>
+<pre><code class="lang-sql">CREATE TABLE idempotency_records (
+    idempotency_key VARCHAR(128) NOT NULL,
+    biz_type       VARCHAR(32)  NOT NULL,
+    request_hash   CHAR(64)     NOT NULL,
+    status         VARCHAR(16)  NOT NULL DEFAULT 'PROCESSING',
+    response_code  INT,
+    response_body  TEXT,
+    created_at     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    expires_at     TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (idempotency_key, biz_type)
+);</code></pre>
+<p>流程固定：同一事务里 <code>INSERT</code> 去重记录 → 执行业务写入 → 更新记录为 <code>DONE</code> 并写入响应；任一步失败都回滚，重复请求靠唯一键冲突被挡住。</p>
+<p>冲突捕获要按数据库来，别用字符串匹配错误消息：</p>
+<pre><code class="lang-sql">-- PostgreSQL：冲突即"已处理过"，可读取首次结果返回
+INSERT INTO orders (order_id, user_id, amount)
+VALUES ($1, $2, $3)
+ON CONFLICT (order_id) DO NOTHING;
+
+-- MySQL 8.0/9.x：ON DUPLICATE KEY UPDATE 可顺带回读状态
+INSERT INTO orders (order_id, user_id, amount)
+VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE order_id = order_id;</code></pre>
+<p>关键取舍：<strong>唯一键必须是业务幂等键，不能是数据库自增主键。</strong> 自增主键每次插入都不同，挡不住任何重复；<code>order_id</code> 这类业务生成的标识才是天然唯一键。去重表适合"业务表没有可用唯一键"的存量场景，代价是多一张表与一次额外写入；能用业务唯一键解决的，就别额外建表。</p>
+<h3 id="34-状态机幂等用-cas-条件更新代替锁">3.4 状态机幂等：用 CAS 条件更新代替锁</h3>
+<p>很多操作天然是状态流转：<code>CREATED → PAID → SHIPPED</code>。这类场景不需要去重表，一条带状态条件的 UPDATE 就够：</p>
+<pre><code class="lang-sql">UPDATE orders
+SET status = 'PAID', paid_at = NOW()
+WHERE order_id = ? AND status = 'CREATED';</code></pre>
+<p><code>RowsAffected = 1</code> 表示本次推进成功；<code>= 0</code> 表示已经有人推进过——这正是幂等想要的"第二次不再产生副作用"。</p>
+<p>相比 <code>SELECT ... FOR UPDATE</code> 加行锁，<strong>CAS 不做锁竞争</strong>：并发回调各自尝试同一条件更新，数据库层面只有一个成功。代价是它要求状态机单调、无回退；一旦允许 <code>PAID → CREATED</code> 逆向流转，"期望值"就不唯一，必须引入版本号：</p>
+<pre><code class="lang-sql">UPDATE orders SET status = ?, version = version + 1
+WHERE order_id = ? AND version = ?;</code></pre>
+<p>判断依据：<strong>状态可枚举且单向 → CAS；状态可回退或多条件并发 → 版本号 CAS；不是状态流转而是"创建" → 唯一键。</strong> 把锁当默认答案会让热点行串行化，<a href="../mysql/mysql-guide.html">MySQL 篇</a> 里的间隙锁与死锁排查会接踵而至。</p>
+<h3 id="35-幂等-key-的生成粒度与生命周期">3.5 幂等 key 的生成、粒度与生命周期</h3>
+<p>谁来生成 key，决定了系统边界：</p>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>生成方</th><th>优点</th><th>代价</th><th>适用</th></tr></thead><tbody><tr><td>客户端生成</td><td>前端/上游服务</td><td>重试天然复用同一个 key</td><td>可能乱用、伪造、复用错</td><td>开放 API、支付接口</td></tr><tr><td>服务端签发</td><td>先调 <code>/token</code> 拿 key</td><td>可控、可校验权限</td><td>多一次 RTT；签发服务成新依赖</td><td>内部系统、表单</td></tr></tbody></table></div>
+<p>key 的粒度是最常见的设计缺陷。<strong>只带用户 ID 会把该用户所有请求合成一次</strong>（太粗）；<strong>只带请求 UUID 则重试换了 UUID 就失效</strong>（太细）。推荐表达式是"身份 + 意图 + 幂等域 + 请求指纹"：</p>
+<pre><code class="lang-text">idempotency_key = hash(user_id | biz_type | domain_id | canonical_request_body)</code></pre>
+<p><code>domain_id</code> 是幂等域：订单创建用 <code>cart_id</code>，支付用 <code>order_id</code>，退款用 <code>refund_req_id</code>。同一用户对不同订单的支付互不干扰，同一订单的重复支付被合并。</p>
+<p>生命周期要跟业务有效期对齐：<strong>幂等窗口应短于业务实体的可变更期，长于最大重试窗口。</strong> 退款窗口 180 天，去重记录就不能只留 24 小时；秒杀下单保留 7 天纯属浪费存储。超过窗口的旧请求应被当作<strong>新的业务意图</strong>处理，由上层（订单唯一键、对账任务）继续兜底。</p>
+<h3 id="36-去重窗口与存储过期ttl-该怎么定">3.6 去重窗口与存储过期：TTL 该怎么定</h3>
+<p>TTL 不是拍脑袋，而是从重试行为倒推：</p>
+<div class="table-wrap"><table><thead><tr><th>重试来源</th><th>典型最大间隔</th><th>建议去重窗口</th></tr></thead><tbody><tr><td>HTTP 客户端超时重试</td><td>秒级 ~ 2 分钟</td><td>≥ 10 分钟</td></tr><tr><td>MQ 消费失败退避重试</td><td>分钟级 ~ 小时级</td><td>≥ 24 小时</td></tr><tr><td>支付/退款回调</td><td>小时级 ~ 天级</td><td>按业务有效期（可到 180 天）</td></tr></tbody></table></div>
+<p>公式：<code>TTL = P99(重试间隔) + 安全系数（2~3 倍）+ 时钟偏差余量</code>。Redis 场景还要考虑<strong>结果缓存过期后业务已落库</strong>的情况：结果缓存可以过期，但去重凭据不能早于业务可重试窗口过期，否则第二次请求会绕过缓存重复执行。</p>
+<p>超过窗口的重试<strong>必须返回冲突，不能静默当新请求</strong>。静默重复是最危险的失败模式——系统没报错，账却错了。正确做法是保留一段"墓碑"记录（只有 key 与终态，没有大响应体），让过期后的重试得到 <code>409 Conflict</code> 或明确的"已处理"响应，由调用方决定是否发起新意图。</p>
+<p>另一个常被忽略的点：<strong>处理中状态也要缓存。</strong> 只缓存最终结果，并发的第二个请求会看到"不存在"，直接执行第二次；正确做法是先写 <code>PROCESSING</code> 占位，让后来者等待或快速失败，详见 4.2。</p>
+<h3 id="37-跨服务幂等事务消息saga-与-outbox">3.7 跨服务幂等：事务消息、Saga 与 Outbox</h3>
+<p>单服务幂等做到存储层就够；跨服务失败发生在"服务 A 成功、服务 B 没收到"的窗口里，需要一致性模式配合：</p>
+<pre><code class="lang-text">事务消息/Outbox：本地事务(写业务 + 写消息) → Relay 投递 → 消费方幂等
+Saga：           步骤1(幂等) → 步骤2(幂等) → 失败则反向补偿(幂等)
+持久化执行：     工作流引擎记录每步状态，崩溃后从检查点重放(幂等)</code></pre>
+<p>三条模式都要求<strong>每个步骤自己幂等</strong>，但解决的是不同问题：</p>
+<ul><li><strong>Outbox / 事务消息</strong>保证"写库与发消息"不丢，是 at-least-once 的地基，见 <a href="../distributed-transaction/distributed-transaction-guide.html">分布式事务篇</a>；</li><li><strong>Saga</strong> 保证长流程失败能收敛，补偿必须幂等且可乱序，编排选型见 <a href="../dtm/dtm-guide.html">DTM 篇</a>；</li><li><strong>持久化执行</strong>把重试、计时、状态持久化交给引擎，业务只写一步逻辑，见 <a href="../temporal/temporal-guide.html">Temporal 篇</a>。</li></ul>
+<p>一个必须澄清的误区：<strong>每个服务各自幂等 ≠ 全局幂等。</strong> 服务 A 用自己的 request_id 去重，服务 B 用自己的 message_id 去重，同一意图在两个系统里是两个身份，补偿时互相覆盖。正确做法是生成<strong>贯穿全链路的全局幂等 ID</strong> 并显式传递，各服务把它作为本地去重键的一部分；重试 A 的步骤不能复用 B 的 key。</p>
+<hr>
+
+</section>
+<section data-anchor="4-使用实战">
+<h2 id="4-使用实战">4. 使用实战<span class="lvl m">实战</span></h2>
+<p>以下示例基于 Go 1.24+、Redis 7.x、MySQL 8.0/9.x，并发用例用 <code>go test -race</code> 验证。</p>
+<h3 id="41-幂等-key-设计规范">4.1 幂等 key 设计规范</h3>
+<p>key 生成要满足三点：<strong>同一意图恒定、不同意图不同、不可被客户端伪造</strong>。</p>
+<pre><code class="lang-go">package idem
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// BuildKey 把用户身份、业务类型、幂等域与规范化请求体压成一个稳定 key。
+func BuildKey(userID, bizType, domainID string, body map[string]any) string {
+	keys := make([]string, 0, len(body))
+	for k := range body {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys) // map 迭代无序，必须排序后再序列化
+
+	var b strings.Builder
+	fmt.Fprintf(&amp;b, "%s|%s|%s|", userID, bizType, domainID)
+	for _, k := range keys {
+		fmt.Fprintf(&amp;b, "%s=%v;", k, body[k])
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])
+}</code></pre>
+<p>要点：<strong>不要对原始请求体字节做 hash</strong>，字段顺序、时间戳、客户端生成的 <code>request_id</code> 都会让同一意图产生不同 key；先白名单化字段再排序。userID 必须来自服务端鉴权上下文，不能信请求体里的 <code>user_id</code>。body 很大或含二进制时，只哈希业务关键字段的摘要。</p>
+<h3 id="42-http-中间件redis-setnx-占位-结果缓存-并发等待">4.2 HTTP 中间件：Redis SETNX 占位 + 结果缓存 + 并发等待</h3>
+<p>目标：同一 key 的并发请求只有一个真正执行，其余等待首个结果；业务失败要释放占位允许重试，成功要缓存响应供回放。</p>
+<pre><code class="lang-go">package idem
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+var ErrStillPending = errors.New("request still processing")
+
+type cachedResponse struct {
+	Code int             `json:"code"`
+	Body json.RawMessage `json:"body"`
+}
+
+type recorder struct {
+	http.ResponseWriter
+	status int
+	buf    bytes.Buffer
+}
+
+func (r *recorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *recorder) Write(p []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	r.buf.Write(p)
+	return r.ResponseWriter.Write(p)
+}
+
+type Handler struct {
+	Next http.Handler
+	RDB  *redis.Client
+	TTL  time.Duration
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Idempotency-Key")
+	if key == "" {
+		h.Next.ServeHTTP(w, r)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	ok, err := h.RDB.SetNX(ctx, "idem:"+key, "PROCESSING", h.TTL).Result()
+	if err != nil {
+		http.Error(w, "store unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if !ok {
+		h.replay(ctx, w, key)
+		return
+	}
+
+	rec := &amp;recorder{ResponseWriter: w, status: http.StatusOK}
+	h.Next.ServeHTTP(rec, r)
+	if rec.status &gt;= 500 {
+		_ = h.RDB.Del(context.Background(), "idem:"+key).Err() // 失败释放，允许重试
+		return
+	}
+	payload, _ := json.Marshal(cachedResponse{Code: rec.status, Body: rec.buf.Bytes()})
+	_ = h.RDB.Set(context.Background(), "idem:"+key, payload, h.TTL).Err()
+}</code></pre>
+<p><code>replay</code> 把并发竞争转成等待，核心判断如下：</p>
+<pre><code class="lang-go">package idem
+
+func (h *Handler) replay(ctx context.Context, w http.ResponseWriter, key string) {
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		val, err := h.RDB.Get(ctx, "idem:"+key).Result()
+		if err == nil &amp;&amp; val != "PROCESSING" {
+			var out cachedResponse
+			if json.Unmarshal([]byte(val), &amp;out) == nil {
+				w.WriteHeader(out.Code)
+				_, _ = w.Write(out.Body)
+				return
+			}
+		}
+		select {
+		case &lt;-ctx.Done():
+			http.Error(w, ErrStillPending.Error(), http.StatusTooEarly)
+			return
+		case &lt;-ticker.C:
+		}
+	}
+}</code></pre>
+<p>为什么等待优于直接 409：重复请求多是超时重试，瞬间并发 2~3 个，等 50ms 级就能拿到结果，用户无感；等待超过 2 秒才降级为 <code>425 Too Early</code>。更严谨的原子写法是用 Lua 脚本把"检查 + 写入"合并，避免 SETNX 与业务写入之间的缝隙；但无论用什么占位，<strong>业务失败必须清除占位</strong>，否则该 key 永久不可用。响应头也要按需缓存，不能只缓存 body。</p>
+<h3 id="43-mq-消费者去重表-本地事务-消费位点">4.3 MQ 消费者：去重表 + 本地事务 + 消费位点</h3>
+<p><a href="../kafka/kafka-guide.html">Kafka 篇</a> 与 <a href="../watermill/watermill-guide.html">Watermill 篇</a> 都强调 at-least-once，消费者必须自己幂等。可靠顺序：</p>
+<pre><code class="lang-text">1. BEGIN
+2. INSERT INTO consumed_events(event_id) ...   ← 唯一冲突即重复，直接 COMMIT 跳过
+3. 业务写入（UPDATE accounts SET balance = ...）
+4. COMMIT
+5. 提交消费位点（必须在第 4 步之后）</code></pre>
+<pre><code class="lang-sql">CREATE TABLE consumed_events (
+    event_id    VARCHAR(64) PRIMARY KEY,
+    consumer    VARCHAR(64) NOT NULL,
+    consumed_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+);</code></pre>
+<p>第 2、3 步必须同一事务，否则"去重记录写成功、业务写失败"会让消息永久丢失。位点提交放在事务之后：崩溃最坏是重复消费，由去重表吸收；先提交位点则会丢消息。</p>
+<pre><code class="lang-go">package idem
+
+func consume(ctx context.Context, db *sql.DB, eventID string, amount int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		"INSERT IGNORE INTO consumed_events(event_id, consumer) VALUES (?, ?)",
+		eventID, "account-consumer")
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return tx.Commit() // 重复消息：无业务副作用，直接结束
+	}
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE accounts SET balance = balance + ? WHERE id = ?", amount, 1); err != nil {
+		return err
+	}
+	return tx.Commit()
+}</code></pre>
+<p>PostgreSQL 把 <code>INSERT IGNORE</code> 换成 <code>INSERT ... ON CONFLICT DO NOTHING</code>，语义相同。去重表中的 <code>event_id</code> 必须是消息体里的<strong>业务事件 ID</strong>，不是 broker 的 offset——offset 在重投、换消费者组时会变。</p>
+<h3 id="44-db-层唯一索引-条件更新">4.4 DB 层：唯一索引 + 条件更新</h3>
+<p>业务表自带稳定业务键时，不需要独立去重表：</p>
+<pre><code class="lang-sql">CREATE UNIQUE INDEX uk_order_biz ON orders (biz_order_no);
+CREATE UNIQUE INDEX uk_pay_req ON payments (pay_req_id);</code></pre>
+<p>"创建"类操作用 <code>ON DUPLICATE KEY UPDATE</code> / <code>INSERT IGNORE</code>，靠 <code>RowsAffected</code> 区分"首次创建"与"已存在"：</p>
+<pre><code class="lang-go">package idem
+
+func createOrder(ctx context.Context, db *sql.DB, bizNo string, amount int64) (bool, error) {
+	res, err := db.ExecContext(ctx,
+		"INSERT INTO orders(biz_order_no, amount) VALUES (?, ?) "+
+			"ON DUPLICATE KEY UPDATE biz_order_no = biz_order_no",
+		bizNo, amount)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err // false 表示已存在，调用方应查询并返回首次结果
+}</code></pre>
+<p>MySQL 8.0/9.x 中未真正改变行时 <code>RowsAffected</code> 通常为 0；PostgreSQL 的 <code>ON CONFLICT DO NOTHING</code> 语义一致，可用 <code>INSERT ... ON CONFLICT DO UPDATE ... RETURNING</code> 直接返回首次记录。取舍：<strong>唯一键方案代码最少、原子性最强；去重表方案通用但需额外表与清理任务。</strong></p>
+<h3 id="45-状态机幂等订单支付-cas">4.5 状态机幂等：订单支付 CAS</h3>
+<p>支付回调可能来自多渠道、重复多次，用状态条件更新把幂等判断下推到数据库：</p>
+<pre><code class="lang-sql">UPDATE orders SET status = 'PAID', paid_at = NOW()
+WHERE biz_order_no = ? AND status = 'CREATED';</code></pre>
+<pre><code class="lang-go">package idem
+
+func markPaid(ctx context.Context, db *sql.DB, bizNo string) (string, error) {
+	res, err := db.ExecContext(ctx,
+		"UPDATE orders SET status = 'PAID', paid_at = NOW() "+
+			"WHERE biz_order_no = ? AND status = 'CREATED'", bizNo)
+	if err != nil {
+		return "", err
+	}
+	n, _ := res.RowsAffected()
+	if n == 1 {
+		return "PAID", nil
+	}
+	var status string
+	err = db.QueryRowContext(ctx,
+		"SELECT status FROM orders WHERE biz_order_no = ?", bizNo).Scan(&amp;status)
+	return status, err // 非 CREATED 都视为已处理，重复回调直接成功
+}</code></pre>
+<p>注意"扣款"这个<strong>出域副作用</strong>不在事务边界内：CAS 只保证本地状态不重复推进，真正扣款要走支付渠道并依赖渠道侧幂等键（把 <code>biz_order_no</code> 传下去）。这正是第 6 章"异步侧 Effect 未覆盖"的根源。</p>
+<h3 id="46-测试矩阵">4.6 测试矩阵</h3>
+<p>幂等 bug 几乎都出在并发与时间边界，必须显式构造：</p>
+<div class="table-wrap"><table><thead><tr><th>用例</th><th>构造方式</th><th>期望</th><th>验证点</th></tr></thead><tbody><tr><td>重复请求</td><td>同一 key 连续发两次</td><td>第二次回放首次响应</td><td>业务表只有一行</td></tr><tr><td>并发同 key</td><td><code>WaitGroup</code> 同时发 20 次</td><td>一次成功，其余拿到同一结果</td><td>无重复扣款/消息</td></tr><tr><td>首次超时后重试</td><td>处理中人为 sleep，客户端超时重发</td><td>等待后成功，无第二份副作用</td><td><code>PROCESSING</code> 正确释放</td></tr><tr><td>过期后重试</td><td>Redis TTL 设为 1s，2s 后重发</td><td>409/已处理，而非静默新建</td><td>墓碑记录存在</td></tr></tbody></table></div>
+<hr>
+
+</section>
+<section data-anchor="5-版本与生态">
+<h2 id="5-版本与生态">5. 版本与生态<span class="lvl b">版本</span></h2>
+<p>幂等是模式，落地依赖一组版本基准。以下整理于 <strong>2026-11</strong>，具体以各项目官方发布说明为准。</p>
+<div class="table-wrap"><table><thead><tr><th>组件</th><th>版本基准</th><th>与幂等相关的注意点</th></tr></thead><tbody><tr><td>Go</td><td>1.24+</td><td><code>context</code> 贯穿 Redis/DB 调用；错误链用 <code>errors.Is/As</code>；<code>go test -race</code> 验并发</td></tr><tr><td>Redis</td><td>7.x</td><td><code>SET key val NX EX ttl</code> 与 Lua 可用，已覆盖 <code>SETNX + EXPIRE</code> 的原子需求</td></tr><tr><td>MySQL</td><td>8.0 / 9.x</td><td>唯一索引、<code>ON DUPLICATE KEY UPDATE</code>；1062 错误要区分键名</td></tr><tr><td>PostgreSQL</td><td>16+</td><td><code>INSERT ... ON CONFLICT DO NOTHING/UPDATE</code>；23505 是唯一冲突码，见 <a href="../postgresql/postgresql-guide.html">PostgreSQL 篇</a></td></tr><tr><td>Kafka broker</td><td>4.x</td><td>at-least-once 是默认契约，见 <a href="../kafka/kafka-guide.html">Kafka 篇</a>，消费幂等由应用保证</td></tr><tr><td>DTM / Temporal</td><td>当前稳定版</td><td>事务消息与工作流编排，见 <a href="../dtm/dtm-guide.html">DTM 篇</a> / <a href="../temporal/temporal-guide.html">Temporal 篇</a></td></tr></tbody></table></div>
+<p>Go 1.24+ 的实用建议：用 <code>errors.As</code> 判断驱动的唯一键错误，而不是 <code>strings.Contains(err.Error(), "Duplicate")</code>；用 <code>context.WithTimeout</code> 给等待窗口设上限，避免请求挂死。key 的传播走 <a href="../grpc/grpc-guide.html">gRPC metadata</a> 或 <a href="../gin/gin-guide.html">Gin 中间件</a> 注入，别让业务函数自己读 header。</p>
+<hr>
+
+</section>
+<section data-anchor="6-常见坑与最佳实践">
+<h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
+<ol><li><strong>只用 Redis 缓存结果，不缓存处理中状态</strong>：并发第二个请求看到 key 不存在就重新执行，缓存成了摆设；先写 <code>PROCESSING</code> 占位。</li><li><strong>TTL 短于最大重试窗口</strong>：客户端 1 小时后重试，24 分钟的 key 已过期，第二次请求直接建成两笔业务。</li><li><strong>key 粒度太粗</strong>：只带 userID 把该用户所有请求合并；必须加业务类型与幂等域，且重试要复用同一个 key。</li><li><strong>把幂等等同于锁</strong>：<code>SETNX</code> 成功不等于业务成功，进程崩溃会留下永不释放的占位；要有失败清理与兜底超时。</li><li><strong>忽略响应缓存</strong>：只防重不回放，客户端继续超时重试，形成重试风暴；缓存状态码与关键响应头。</li><li><strong>跨服务各做一次幂等</strong>：A、B 各用自己的 ID 去重，同一意图两个身份，补偿时互相覆盖；要贯穿全局幂等 ID。</li><li><strong>DB 唯一键与业务键不一致</strong>：用自增主键或 <code>created_at</code> 做唯一键挡不住重复；唯一键必须是业务标识。</li><li><strong>异步侧 Effect 未覆盖</strong>：DB 状态幂等了，但短信、对象上传、第三方通知照发；出域动作都要带幂等键。</li><li><strong>去重表与业务写入不在同一事务</strong>：去重记录成功、业务失败导致消息永久丢失；两者必须同事务。</li><li><strong>位点先提交后处理</strong>：消费者崩溃即丢消息；反过来会重复，由去重表吸收——选后者。</li><li><strong>冲突静默当成功</strong>：不区分"已处理"与"新请求"，错误被吞掉，对账时才发现两笔账；身份也不能取 body 里的 <code>user_id</code>。</li></ol>
+<hr>
+
+</section>
+<section data-anchor="7-选型对比">
+<h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
+<div class="table-wrap"><table><thead><tr><th>方案</th><th>可靠性</th><th>性能</th><th>改造成本</th><th>适用边界</th></tr></thead><tbody><tr><td>客户端 token</td><td>低</td><td>极高</td><td>低</td><td>防手抖，不能单独依赖</td></tr><tr><td>HTTP 中间件 + 结果缓存</td><td>中高</td><td>一次 RTT</td><td>中</td><td>开放 API、超时重试</td></tr><tr><td>去重表 + 本地事务</td><td>高</td><td>多一次写入</td><td>中高</td><td>MQ 消费、存量系统</td></tr><tr><td>唯一键 / 条件更新</td><td>最高</td><td>索引成本</td><td>中高</td><td>单服务写、新系统默认（含 CAS）</td></tr><tr><td>Saga / 事务消息</td><td>最终一致</td><td>多步开销</td><td>高</td><td>跨服务长流程、补偿</td></tr><tr><td>持久化执行引擎</td><td>高</td><td>引擎开销</td><td>高</td><td>复杂编排、长时工作流</td></tr></tbody></table></div>
+<p>决策树：</p>
+<pre><code class="lang-text">写操作是否跨服务？
+├─ 否，单库写入 ─────────────→ 业务唯一键 / 条件更新（CAS）
+├─ 是，HTTP API ─────────────→ Idempotency-Key + 中间件 + 结果回放
+├─ 是，MQ 消费 ──────────────→ 去重表 + 本地事务 + 位点后置
+└─ 是，多服务长流程 ─────────→ Saga / 事务消息（DTM）或持久化执行（Temporal）</code></pre>
+<p>一句话结论：<strong>先用存储层唯一键兜底正确性，再用中间件解决"重复请求快速回放"，跨服务才上 Saga/事务消息</strong>。所有方案都绕不开两个硬要求——副作用只生效一次、响应可重复返回；缺一个，幂等就只是幻觉。相关的一致性模式与落地细节见 <a href="../distributed-transaction/distributed-transaction-guide.html">分布式事务篇</a>、<a href="../dtm/dtm-guide.html">DTM 篇</a> 与 <a href="../temporal/temporal-guide.html">Temporal 篇</a>。</p>
+</section>
+<footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
+</main>
+</div>
+<script>
+(function(){
+  var goRe = /(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|`[^`]*`)|\b(package|import|func|return|if|else|for|range|defer|go|select|case|break|continue|type|struct|interface|map|chan|var|const|switch|default|nil|true|false)\b|\b(make|new|append|len|cap|panic|recover|error|string|int|int64|int32|uint|uint64|bool|byte|rune|float64|any)\b|\b(\d[\d_]*(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\()/g;
+  document.querySelectorAll('pre code.lang-go').forEach(function(b){
+    var src = b.textContent;
+    b.innerHTML = src.replace(goRe, function(m,c1,c2,s,kw,typ,num,fn){
+      if(c1||c2) return '<span class="cmt">'+m+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(typ) return '<span class="typ">'+m+'</span>';
+      if(num) return '<span class="num">'+m+'</span>';
+      if(fn) return '<span class="fn">'+m+'</span>';
+      return m;
+    });
+  });
+  var shellRe = /(^|\n)(\s*#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(echo|cd|export|go|docker|kubectl|python|pip|curl|sudo|make|git|cat|grep|chmod|systemctl)\b|\$[\w{][\w}]*/g;
+  document.querySelectorAll('pre code.lang-bash, pre code.lang-sh, pre code.lang-shell').forEach(function(b){
+    b.innerHTML = b.textContent.replace(shellRe, function(m,lead,c,s,kw,v){
+      if(c) return lead+'<span class="cmt">'+c+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(v) return '<span class="num">'+m+'</span>';
+      return m;
+    });
+  });
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
+    var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
+    var label = labels[lang] || lang.toUpperCase();
+    var s = document.createElement('span');
+    s.className = 'codelabel'; s.textContent = label;
+    b.closest('pre').appendChild(s);
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.sidebar a[href^="#"]'));
+  if(!('IntersectionObserver' in window) || !links.length) return;
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id); });
+    });
+  }, {rootMargin:'-10% 0px -80% 0px'});
+  document.querySelectorAll('h2[id], h3[id]').forEach(function(el){ obs.observe(el); });
+})();
+</script>
+</body>
+</html>

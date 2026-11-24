@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>open-guide · Go 后端技术栈中文深度指南</title>
-<meta name="description" content="66 篇 Go 后端技术栈中文深度指南：覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署，每篇含原理、实战、坑与选型。">
+<meta name="description" content="70 篇 Go 后端技术栈中文深度指南：覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署，每篇含原理、实战、坑与选型。">
 <meta name="theme-color" content="#0f172a">
 <style>
 :root{
@@ -115,11 +115,11 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
   <div class="wrap">
     <p class="eyebrow">open-guide · Go backend handbook</p>
     <h1>Go 后端技术栈<br><em>中文深度指南</em></h1>
-    <p class="lede">66 篇长文，覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署。每篇都按「原理 → 实战 → 版本 → 坑 → 选型」重写，不是 API 翻译。</p>
+    <p class="lede">70 篇长文，覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署。每篇都按「原理 → 实战 → 版本 → 坑 → 选型」重写，不是 API 翻译。</p>
     <div class="stats">
-      <div><b>66</b><span>篇指南</span></div>
+      <div><b>70</b><span>篇指南</span></div>
       <div><b>6</b><span>个分类</span></div>
-      <div><b>32,431</b><span>行正文</span></div>
+      <div><b>35,158</b><span>行正文</span></div>
     </div>
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -129,10 +129,10 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
 </header>
 
 <nav class="filters" id="filters">
-      <button class="chip all" data-c="all">全部<span>66</span></button>
-      <button class="chip" data-c="0"><i style="background:#0d9488"></i>🔤 语言核心<span>13</span></button>
-      <button class="chip" data-c="1"><i style="background:#2563eb"></i>🌐 服务治理<span>12</span></button>
-      <button class="chip" data-c="2"><i style="background:#7c3aed"></i>🗄️ 数据存储<span>21</span></button>
+      <button class="chip all" data-c="all">全部<span>70</span></button>
+      <button class="chip" data-c="0"><i style="background:#0d9488"></i>🔤 语言核心<span>14</span></button>
+      <button class="chip" data-c="1"><i style="background:#2563eb"></i>🌐 服务治理<span>14</span></button>
+      <button class="chip" data-c="2"><i style="background:#7c3aed"></i>🗄️ 数据存储<span>22</span></button>
       <button class="chip" data-c="3"><i style="background:#ea580c"></i>📨 消息调度<span>8</span></button>
       <button class="chip" data-c="4"><i style="background:#0891b2"></i>🔭 可观测性<span>7</span></button>
       <button class="chip" data-c="5"><i style="background:#475569"></i>🐳 部署编排<span>5</span></button>
@@ -187,6 +187,12 @@ const DATA = [
 "d": "时刻 vs 墙上时间、time.Time 内部表示、IANA tzdata 与容器缺库、DST 不存在/重复的钟点、DB 时区语义、跨时区调度与日切统计",
 "c": "Go 语言核心",
 "u": "./go-time/go-time-guide.html"
+},
+{
+"t": "Go GC 与内存治理",
+"d": "三色标记与混合写屏障、GC 触发与 pacer、GOGC / GOMEMLIMIT、逃逸分析、size class 与分配路径、栈增长、goroutine 泄漏四类模式、pprof 内存视图、sync.Pool 与 arena、生产 GC 尖刺定位",
+"c": "Go 语言核心",
+"u": "./go-gc/go-gc-guide.html"
 },
 {
 "t": "Go 1.2x 现代特性",
@@ -291,6 +297,18 @@ const DATA = [
 "u": "./sentinel/sentinel-guide.html"
 },
 {
+"t": "分布式锁与协调",
+"d": "互斥锁 vs 租约 vs fencing token、Redis SETNX + Lua 原子释放、Redlock 争议、etcd Lease / Txn / revision、fencing token 写入侧校验、选主与续约、可重入锁的代价、故障注入测试",
+"c": "Web、微服务与治理",
+"u": "./distributed-lock/distributed-lock-guide.html"
+},
+{
+"t": "幂等设计",
+"d": "HTTP 幂等语义与 Idempotency-Key、幂等 key 设计、Redis 中间件与结果缓存、DB 唯一键与条件更新、状态机 CAS、去重窗口与 TTL、MQ 消费幂等、跨服务 Saga / 事务消息、测试矩阵",
+"c": "Web、微服务与治理",
+"u": "./idempotency/idempotency-guide.html"
+},
+{
 "t": "GraphQL（gqlgen）",
 "d": "Schema first 与代码生成、字段级 Resolver 执行模型、N+1 与 DataLoader、Relay 游标分页、错误 extensions、订阅与 graphql-ws、深度与复杂度限制",
 "c": "Web、微服务与治理",
@@ -373,6 +391,12 @@ const DATA = [
 "d": "BSON 文档模型与 bson.D 顺序、WiredTiger 文档级并发、副本集与 oplog、片键三要素与分片路由、聚合管道与 ESR 索引、事务与 Change Streams",
 "c": "数据存储与检索",
 "u": "./mongodb/mongodb-guide.html"
+},
+{
+"t": "对象存储新三件套",
+"d": "MinIO 归档后的 S3 生态、Garage / SeaweedFS / Ceph RGW 架构对比、S3 语义与一致性、各家的适用规模、从 MinIO 迁移、Go SDK 统一访问、分片上传与预签名 URL、生命周期与容量规划",
+"c": "数据存储与检索",
+"u": "./object-storage/object-storage-guide.html"
 },
 {
 "t": "ClickHouse",
@@ -472,7 +496,7 @@ const DATA = [
 },
 {
 "t": "Watermill",
-"d": "Publisher / Subscriber 抽象、Router 与 ack 时机、中间件链（Recoverer / Retry / PoisonQueue）、CQRS、至少一次语义下的幂等",
+"d": "Publisher / Subscriber 抽象、Router 执行模型、ack 时机与至少一次语义、中间件洋葱顺序、发布侧部分失败、Outbox 与幂等、CQRS、gochannel 单测与 testcontainers 集成测试、死信治理与重放、K8s 优雅关闭",
 "c": "消息、任务与调度",
 "u": "./watermill/watermill-guide.html"
 },
@@ -555,21 +579,21 @@ const CATS = [
 "e": "🔤",
 "c": "#0d9488",
 "d": "泛型、反射、并发、性能剖析、测试、时区",
-"k": 13
+"k": 14
 },
 {
 "n": "Web、微服务与治理",
 "e": "🌐",
 "c": "#2563eb",
 "d": "Gin / Kratos / gRPC / 限流熔断 / GraphQL / 项目分层",
-"k": 12
+"k": 14
 },
 {
 "n": "数据存储与检索",
 "e": "🗄️",
 "c": "#7c3aed",
 "d": "MySQL / PostgreSQL / Redis / 搜索 / 向量 / 分库分表",
-"k": 21
+"k": 22
 },
 {
 "n": "消息、任务与调度",

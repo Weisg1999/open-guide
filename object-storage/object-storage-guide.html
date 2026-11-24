@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>对象存储新三件套 · 技术指南 | open-guide</title>
+<meta name="generator" content="open-guide/tools/build_html.py">
+<style>
+  :root{
+    --accent:#0369a1; --accent-light:#e0f2fe; --accent-dark:#075985;
+    --bg:#f0f9ff; --card:#ffffff; --border:#e3e9f2; --text:#1e293b; --muted:#64748b;
+    --ok:#059669; --warn:#d97706; --danger:#dc2626;
+    --code-bg:#241a05; --kw:#93c5fd; --str:#86efac; --cmt:#64748b; --num:#fbbf24; --fn:#f472b6; --typ:#67e8f9;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;font-size:15.5px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .layout{display:flex;max-width:1280px;margin:0 auto}
+  nav.sidebar{width:255px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 14px 40px 22px;border-right:1px solid var(--border)}
+  nav.sidebar .logo{font-weight:800;font-size:19px;margin-bottom:4px;color:var(--accent-dark)}
+  nav.sidebar .logo .ver{font-size:11px;background:var(--accent-light);color:var(--accent);border-radius:10px;padding:2px 8px;vertical-align:2px;margin-left:6px}
+  nav.sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  nav.sidebar a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--muted)}
+  nav.sidebar a:hover{background:var(--accent-light);color:var(--accent-dark);text-decoration:none}
+  nav.sidebar a.sub-link{padding-left:24px;font-size:12.5px}
+  nav.sidebar a.active{background:var(--accent-light);color:var(--accent-dark);font-weight:600}
+  main{flex:1;min-width:0;padding:36px 44px 90px;max-width:960px}
+  .hero{background:linear-gradient(135deg,#075985 0%,#0369a1 58%,#075985 100%);color:#fff;border-radius:18px;padding:42px 40px;margin-bottom:34px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .hero h1{font-size:30px;margin-bottom:10px}
+  .hero p{opacity:.94;font-size:15px;max-width:680px}
+  .hero a{color:#fff;text-decoration:underline}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .hero .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:20px;font-size:12.5px}
+  section{margin-bottom:46px}
+  h2{font-size:22px;margin-bottom:18px;padding-left:12px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+  h3{font-size:17px;margin:24px 0 12px;color:var(--accent-dark);scroll-margin-top:20px}
+  h4{font-size:15px;margin:16px 0 8px;color:var(--text)}
+  p{margin-bottom:12px}
+  ul,ol{padding-left:24px;margin-bottom:12px}
+  li{margin-bottom:6px}
+  blockquote{border-left:4px solid var(--accent);background:var(--card);border-radius:0 10px 10px 0;padding:10px 18px;margin:14px 0;color:var(--muted);font-size:14.2px}
+  blockquote.warn{border-left-color:var(--warn);background:#fffbeb;color:#92400e}
+  blockquote.tip{border-left-color:var(--ok);background:#ecfdf5;color:#065f46}
+  blockquote p{margin:4px 0}
+  hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+  pre{background:var(--code-bg);color:#e2e8f0;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:13.2px;line-height:1.65;margin:14px 0;position:relative}
+  pre .codelabel{position:absolute;top:0;right:0;font-size:11px;color:#8fa8cf;background:rgba(255,255,255,.09);padding:2px 12px;border-radius:0 12px 0 10px;user-select:none}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace}
+  p code,li code,td code,blockquote code{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border);padding:1px 6px;border-radius:6px;font-size:.88em}
+  .kw{color:var(--kw)} .str{color:var(--str)} .cmt{color:var(--cmt);font-style:italic} .num{color:var(--num)} .fn{color:var(--fn)} .typ{color:var(--typ)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  th{background:var(--accent-light);color:var(--accent-dark);text-align:left;padding:10px 14px;font-size:13px}
+  td{padding:9px 14px;border-top:1px solid var(--border);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+  img{max-width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin:18px 0}
+  .figure{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin:18px 0}
+  .figure svg{width:100%;height:auto;display:block}
+  .figure figcaption{text-align:center;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .feature .ft,.feature .fh{font-size:14.5px;font-weight:700;color:var(--accent-dark);margin-bottom:8px}
+  .feature .fic{font-size:21px}
+  .feature p{font-size:12.6px;color:var(--muted);margin:0;line-height:1.62}
+  .timeline{position:relative;margin:18px 0;padding-left:32px}
+  .timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--accent-light)}
+  .tl{position:relative;margin-bottom:13px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 16px}
+  .tl::before{content:"";position:absolute;left:-30px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 0 0 2px var(--accent-light)}
+  .tl b{color:var(--accent-dark)}
+  .tip,.warn,.danger,.callout{border-radius:12px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .tip,.callout.info{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .warn,.callout.warning{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .danger,.callout.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .callout.ok{background:#e6f4ec;border-left:5px solid var(--ok);color:#065f46}
+  .callout p{margin:4px 0}
+  @media (max-width:760px){ .features{grid-template-columns:1fr} }
+  .lvl{display:inline-block;font-size:11px;border-radius:6px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  .lvl.b{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border)}
+  .lvl.m{background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+  .lvl.a{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+  footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:900px){
+    nav.sidebar{display:none}
+    main{padding:24px 18px 60px}
+    .hero{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">对象存储新三件套<span class="ver">Garage / SeaweedFS / Ceph</span></div>
+  <div class="sub">MinIO 归档之后的 S3 生态</div>
+  <a href="#1-项目简介">1. 项目简介</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
+  <a href="#3-核心概念与原理">3. 核心概念与原理</a>
+  <a class="sub-link" href="#31-s3-核心语义">3.1 S3 核心语义</a>
+  <a class="sub-link" href="#32-一致性模型">3.2 一致性模型</a>
+  <a class="sub-link" href="#33-garage轻量与地理分布">3.3 Garage：轻量与地理分布</a>
+  <a class="sub-link" href="#34-seaweedfsmaster-volume-filer-三层">3.4 SeaweedFS：master / volume / filer 三层</a>
+  <a class="sub-link" href="#35-ceph-rgwrados-之上的完整对象层">3.5 Ceph RGW：RADOS 之上的完整对象层</a>
+  <a class="sub-link" href="#36-从-minio-迁出路径与校验">3.6 从 MinIO 迁出：路径与校验</a>
+  <a href="#4-使用实战">4. 使用实战</a>
+  <a class="sub-link" href="#41-docker-compose-最小可跑">4.1 docker-compose 最小可跑</a>
+  <a class="sub-link" href="#42-go-aws-sdk-go-v2-统一访问">4.2 Go + aws-sdk-go-v2 统一访问</a>
+  <a class="sub-link" href="#43-分片上传与断点续传">4.3 分片上传与断点续传</a>
+  <a class="sub-link" href="#44-预签名-url直传与下载">4.4 预签名 URL：直传与下载</a>
+  <a class="sub-link" href="#45-生命周期与版本控制">4.5 生命周期与版本控制</a>
+  <a class="sub-link" href="#46-监控与容量规划">4.6 监控与容量规划</a>
+  <a href="#5-版本与生态">5. 版本与生态</a>
+  <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a href="#7-选型对比">7. 选型对比</a>
+</nav>
+<main>
+<div class="hero">
+  <h1>对象存储深度指南：Garage / SeaweedFS / Ceph RGW</h1>
+<p>MinIO 社区版停维后怎么选：Garage 的轻、SeaweedFS 的海量小文件、Ceph RGW 的完整，以及从 MinIO 迁出与 Go 侧统一 S3 客户端的落地细节。</p>
+<p style="opacity:.8;font-size:13.5px">MinIO 归档之后的 S3 生态</p>
+<div class="meta"><span>S3 兼容</span><span>Garage Raft</span><span>SeaweedFS needle</span><span>Ceph RGW</span><span>分片上传</span><span>预签名 URL</span></div>
+</div>
+<blockquote><p>S3 协议已成为对象存储的事实标准，本篇接续 <a href="../minio/minio-guide.html">MinIO 指南</a> 的归档结论，讲清楚 2026 年三条仍活跃的自建路线怎么选、怎么用。 上游：<a href="https://github.com/garagead/garage">Garage</a> · <a href="https://github.com/seaweedfs/seaweedfs">SeaweedFS</a> · <a href="https://github.com/ceph/ceph">Ceph</a>　|　版本基线：Garage 1.x/2.x、SeaweedFS 3.x、Ceph Squid/Reef（整理于 2026-11，具体以官方 release 为准）　|　许可证：AGPL-3.0 / Apache-2.0 / LGPL-2.1（主体）</p></blockquote>
+<section data-anchor="1-项目简介">
+<h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
+<p><a href="../minio/minio-guide.html">MinIO 社区版</a>于 2026-04 归档停维后，自建 S3 兼容对象存储分化为三条路线：<strong>Garage</strong>（Rust，轻量地理分布）、<strong>SeaweedFS</strong>（Go，海量小文件 + POSIX）、<strong>Ceph RGW</strong>（C++，RADOS 之上的全功能对象层）。三者都讲 S3 方言，设计目标却完全不同——选错方向的代价远大于选错品牌。</p>
+<p>为什么是 S3？它已从「AWS 的 API」变成对象存储的事实标准：AWS SDK、aws-cli、rclone、Spark/Trino、Velero 都默认会讲 S3。一个实现只要把 <code>PUT/GET/DELETE</code> 语义做对，就能接入整个生态——所以替代 MinIO 不必重写业务代码，只需换 endpoint 与凭证。判断「够不够用」的核心不是跑分，而是<strong>你的应用实际调用了哪些 S3 特性</strong>（见 3.1 清单）。</p>
+<p>对象存储、文件存储、块存储是三种抽象，不是同一件事的快慢档：</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>块存储 (Block)</th><th>文件存储 (File)</th><th>对象存储 (Object)</th></tr></thead><tbody><tr><td>接口</td><td>read/write 扇区，iSCSI/FC</td><td>POSIX 路径，NFS/SMB</td><td>HTTP REST（S3）</td></tr><tr><td>命名空间</td><td>无（裸 LBA）</td><td>树形目录</td><td>扁平 bucket + key</td></tr><tr><td>修改语义</td><td>原地覆写</td><td>原地覆写</td><td>对象不可变，整体替换</td></tr><tr><td>元数据</td><td>几乎没有</td><td>有限（inode）</td><td>丰富且可自定义</td></tr><tr><td>扩展上限</td><td>单卷 TB 级</td><td>亿级文件即吃力</td><td>百亿对象 / EB 级</td></tr><tr><td>典型系统</td><td>云盘、SAN</td><td>NAS（ext4/xfs）</td><td>S3、Garage、Ceph RGW</td></tr></tbody></table></div>
+<p><strong>一句话记住</strong>：数据库要块存储（低延迟随机写），共享目录要文件存储（POSIX），海量只写不改的数据要对象存储（便宜且无限扩展）。把对象存储当文件系统用，是第 6 章要重点讲的反模式。</p>
+<p>典型场景决定该看哪条路线：</p>
+<ul><li><strong>备份归档</strong>：Velero / restic 后端，写多读少、要生命周期与版本回滚——Ceph RGW 最全，Garage 够用且省资源；</li><li><strong>图片 / 视频</strong>：上传后基本不改，常配 CDN 与预签名直传——海量小图看 SeaweedFS 的 needle 合并；</li><li><strong>数据湖</strong>：Parquet/ORC 落对象存储，上层用 <a href="../clickhouse/clickhouse-guide.html">ClickHouse</a> 或 Trino 查询；注意冷热分层与列存格式；</li><li><strong>制品库</strong>：CI 产物、Docker/Helm 包，强调并发写与预签名分发——让 CI 用预签名 PUT 直传，绕开应用服务器带宽；</li><li><strong>事件驱动</strong>：上传事件推到 <a href="../kafka/kafka-guide.html">Kafka</a> 触发下游，注意各家事件字段与投递语义不完全一致。</li></ul>
+<p>本篇不重复 MinIO 的安装与 <code>mc</code> 用法，聚焦「迁出之后怎么搭、怎么用、怎么避坑」。</p>
+<hr>
+
+</section>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<p>三家都能给出「一个 S3 endpoint + 一组 AK/SK」，但能力边界差别很大。这张表是 3.3～3.5 的索引，也是选型第一轮筛选：</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>Garage</th><th>SeaweedFS</th><th>Ceph RGW</th></tr></thead><tbody><tr><td>架构复杂度</td><td>低：单二进制，节点对等</td><td>中：master / volume / filer 三组件</td><td>高：依赖完整 Ceph（MON/OSD/MGR）</td></tr><tr><td>S3 兼容性</td><td>主流 API 够用，企业特性少</td><td>常用 API 覆盖，版本语义较弱</td><td>最完整：版本/生命周期/配额/WORM</td></tr><tr><td>小文件表现</td><td>一般：每对象独立元数据</td><td>优秀：needle 合并 + 内存索引</td><td>中等：依赖 RADOS 与 PG 分布</td></tr><tr><td>多站点复制</td><td>原生地理分布（设计目标）</td><td>跨集群同步，配置较重</td><td>multisite（zone/zonegroup）成熟</td></tr><tr><td>运维成本</td><td>极低：单机也能跑</td><td>中等：盯 master 与 volume 水位</td><td>高：需专职存储运维与调参</td></tr><tr><td>适用规模</td><td>TB ~ 百 TB，中小/边缘</td><td>亿级小文件 ~ PB</td><td>PB 级，多协议统一底座</td></tr></tbody></table></div>
+<p>怎么读：<strong>架构复杂度</strong>决定谁运维（Garage 一人可上手，Ceph 没专职运维不要碰）；<strong>S3 兼容性不是布尔值</strong>，核心 <code>PUT/GET/DELETE</code> 三家都行，差异在 <code>CopyObject</code>（&gt;5GB 须分片）、版本控制、对象锁、事件通知、STS，按实际调用清单验证；<strong>小文件</strong>是 SeaweedFS 的 needle 主场（3.4），<strong>多站点</strong>看复制是否一等公民；<strong>适用规模</strong>不是性能上限，而是该规模下运维是否轻松。</p>
+<blockquote><p>功能支持范围随版本滚动，<strong>以官方 release 为准</strong>。上线前用真实 SDK 跑一遍 3.1 清单，比看任何表格都可靠。</p></blockquote>
+<hr>
+
+<div class="features">
+  <div class="feature"><div class="fh"><h4>S3 是事实标准</h4></div><p>三家都提供 S3 API，Go 侧用同一套 SDK 即可</p></div>
+  <div class="feature"><div class="fh"><h4>规模决定选型</h4></div><p>Garage 轻、SeaweedFS 擅长小文件、Ceph RGW 功能最全</p></div>
+  <div class="feature"><div class="fh"><h4>迁移要双写</h4></div><p>mc mirror / rclone 搬历史，切换前先校验对象数</p></div>
+</div>
+</section>
+<section data-anchor="3-核心概念与原理">
+<h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
+<h3 id="31-s3-核心语义">3.1 S3 核心语义</h3>
+<p>三家实现同一套语义，后续差异都是「在这套语义上做了多少」。</p>
+<p><strong>bucket / object</strong>：bucket 是顶级命名空间，object = key（字符串）+ data（字节流）+ metadata（HTTP header 与 <code>x-amz-meta-*</code>）。<strong>没有真实目录</strong>，<code>a/b/c.jpg</code> 的斜杠只是 key 的一部分，控制台的「文件夹」是按前缀渲染的假象。</p>
+<p>核心动词（都有幂等性）：</p>
+<div class="table-wrap"><table><thead><tr><th>操作</th><th>方法</th><th>语义</th></tr></thead><tbody><tr><td>上传对象</td><td><code>PUT /bucket/key</code></td><td>整体替换，返回 <code>ETag</code></td></tr><tr><td>下载对象</td><td><code>GET /bucket/key</code></td><td>返回数据流与元数据</td></tr><tr><td>删除对象</td><td><code>DELETE /bucket/key</code></td><td>删除（开版本则留 delete marker）</td></tr><tr><td>探测存在</td><td><code>HEAD /bucket/key</code></td><td>只返回 header，不取 body</td></tr></tbody></table></div>
+<p><strong>ETag</strong>：单 PUT 的 ETag 通常是内容 MD5（带引号），但<strong>分片上传的 ETag 不是整个对象的 MD5</strong>，而是各 part MD5 拼接后再 MD5、末尾带 <code>-N</code>（见坑 2）。完整性校验请用 <code>Content-MD5</code> / <code>ChecksumSHA256</code>，别拿 ETag 当内容指纹。</p>
+<p><strong>multipart upload</strong>：三段式——<code>CreateMultipartUpload</code> 拿 <code>uploadId</code> → 并发 <code>UploadPart</code>（除末片外每片 ≥5MiB，最多 10000 片，单片 ≤5GB）→ <code>CompleteMultipartUpload</code>。失败时要么 <code>AbortMultipartUpload</code>，要么保留 <code>uploadId</code> 做断点续传（4.3）。这是 GB/TB 级对象与续传的基础。</p>
+<p><strong>list 分页</strong>：<code>ListObjectsV2</code> 用 <code>continuation-token</code>/<code>start-after</code> 分页，<code>max-keys</code> 是上限而非保证返回数。必须沿 token 翻到 <code>IsTruncated=false</code>，漏一页就漏数据（坑 9）。</p>
+<p>对接前的最小兼容清单（用真实 SDK 逐项验证）：</p>
+<pre><code class="lang-text">[ ] PutObject / GetObject / HeadObject / DeleteObject
+[ ] ListObjectsV2 分页（continuation-token 翻到最后一页）
+[ ] Multipart：Initiate / UploadPart / Complete / Abort
+[ ] CopyObject（含 &gt;5GB 的分片复制）
+[ ] Presigned GET / PUT（含自定义 header 签名）
+[ ] 版本控制与 delete marker 语义
+[ ] 生命周期（过期、非当前版本过期、清理未完成分片）
+[ ] 事件通知目标与字段 / x-amz-meta-* 保真 / STS 临时凭证</code></pre>
+<h3 id="32-一致性模型">3.2 一致性模型</h3>
+<p>一致性分两层：<strong>read-after-write</strong>（PUT 成功后立刻 GET 能否读到新值）与 <strong>list-after-write</strong>（PUT 成功后 LIST 能否立刻列出新 key）。</p>
+<p>历史背景：AWS S3 在 2020-12 之前对覆盖写/删除是<strong>最终一致</strong>，之后升级为所有 PUT/DELETE <strong>强一致</strong>——这是 S3 语义的分水岭，很多老文档还停在旧模型。</p>
+<div class="table-wrap"><table><thead><tr><th>实现</th><th>单集群读己之写</th><th>list-after-write</th><th>跨站点</th></tr></thead><tbody><tr><td>Garage</td><td>强一致（Raft 元数据）</td><td>强一致</td><td>异步，异地读旧值属预期</td></tr><tr><td>SeaweedFS</td><td>通常强一致（直落 volume）</td><td>依赖 filer 缓存，可能短暂延迟</td><td>跨集群异步同步</td></tr><tr><td>Ceph RGW</td><td>强一致（RADOS 保证）</td><td>强一致</td><td>multisite 异步复制</td></tr><tr><td>AWS S3（2020-12 后）</td><td>强一致</td><td>强一致</td><td>跨区复制异步</td></tr></tbody></table></div>
+<p>结论：<strong>核心路径三家都强一致</strong>，别被「最终一致」的老印象吓住；真正要防的是<strong>跨站点异步复制</strong>——异地读到旧值是设计如此，不是故障。另外同一 key 并发 PUT 是最后写入者胜（LWW），没有文件锁，两个客户端同时写同一 key 会静默覆盖，这是对象不可变 + 整体替换模型的必然（并发竞态的工程处理可参照 <a href="../go-perf/go-perf-guide.html">go-perf 指南</a>）。</p>
+<h3 id="33-garage轻量与地理分布">3.3 Garage：轻量与地理分布</h3>
+<p>Garage 用 Rust 写成单二进制，目标明确：<strong>让任何人用一台小机器跑起 S3 兼容存储，并天然支持跨机房/跨地域部署</strong>。</p>
+<ul><li><strong>数据模型与 Raft</strong>：对象切块后按 <code>replication_factor</code> 复制到多节点，放置策略可指定「一份在 A 机房、一份在 B 机房」（核心能力）；节点间用 Raft 共识维护 bucket/key/元数据，故单集群读己之写与 list-after-write 都强一致。Raft 只承载元数据，数据流节点间直连、不经 leader 转发，避免元数据层成瓶颈。</li><li><strong>轻量与取舍</strong>：无外部依赖（自带 SQLite），单节点小内存也能跑；但企业特性少——无成熟冷热分层、对象锁较弱、部分高级 API 缺失。痛点是「两三个机房各放一份、又养不起 Ceph 团队」时它是最短路径，不适合「PB 级 + 全企业特性」。</li></ul>
+<h3 id="34-seaweedfsmaster-volume-filer-三层">3.4 SeaweedFS：master / volume / filer 三层</h3>
+<p>SeaweedFS 用 Go 编写，三层各解决一个明确问题：</p>
+<pre><code class="lang-text">                ┌─────────────────────────────┐
+   client ─────►│  master（元数据/调度）       │  Raft 选主，维护 volume→server 映射
+                └──────────────┬──────────────┘
+                               │ 分配 volume / 定位
+                ┌──────────────▼──────────────┐
+                │  volume（真正存数据）        │  每个 volume 默认 30GB，存 needle
+                └──────────────┬──────────────┘
+                ┌──────────────▼──────────────┐
+                │  filer（可选抽象层）         │  POSIX/FUSE、S3 网关、元数据持久化
+                └─────────────────────────────┘</code></pre>
+<ul><li><strong>master</strong>：不存数据，只用 Raft 维护「哪个 volume 在哪台 volume server」的映射。它像调度中心：客户端或 filer 先问 master 拿位置，再直连 volume 读写。</li><li><strong>volume</strong>：真正存数据处。每个 volume 是一个大文件，里面是大量 <strong>needle</strong>（小文件记录：id + 偏移 + 数据），内存维护 needle id → 磁盘偏移索引，<strong>一次寻道读出小文件</strong>，避开「一文件一 inode」的元数据爆炸——这是扛亿级小文件的根本原因。</li><li><strong>filer</strong>：可选层，把对象包装成目录树，支持 FUSE（<code>-mount</code>）与 S3 网关（<code>-s3</code>）；要 POSIX 就挂它，只要 S3 可绕过。取舍：小文件与 FUSE 是主场，但组件多、大对象吞吐需调 part size 与并发（见 <a href="../go-perf/go-perf-guide.html">go-perf 指南</a>），版本语义弱于 Ceph。对象是「海量小文件」或「要 POSIX 给不能改的旧应用」时选它。</li></ul>
+<h3 id="35-ceph-rgwrados-之上的完整对象层">3.5 Ceph RGW：RADOS 之上的完整对象层</h3>
+<p>Ceph 底层 RADOS 提供可靠、自修复、可扩展的对象存储，<strong>RGW 是在 RADOS 之上实现的 S3/Swift 兼容网关</strong>。</p>
+<ul><li><strong>站在 RADOS 肩上</strong>：CRUSH 决定数据分布，PG 做复制与恢复，scrub 做一致性校验；RGW 把 S3 语义翻译成 RADOS 操作，继承高可用、自修复与在线扩容。</li><li><strong>功能最全</strong>：版本控制、生命周期、配额、对象锁/WORM、多站点复制（zone/zonegroup）、完整 IAM 都是成熟能力；需要合规留痕 + 多站点的场景，它是自建阵营里最接近 AWS S3 的。</li><li><strong>代价与生态</strong>：重——要 MON/OSD/MGR/RGW，还要调 PG 数、CRUSH map、replica size，<strong>没有专职运维不要上</strong>；但块（RBD）/文件（CephFS）/对象（RGW）一体，与 Rook、OpenStack 集成成熟。已有 Ceph 或需 PB 级统一底座时选它，否则运维成本会压过收益。</li></ul>
+<h3 id="36-从-minio-迁出路径与校验">3.6 从 MinIO 迁出：路径与校验</h3>
+<p>接续 MinIO 结论——<strong>新部署不再选社区版，存量「不动 + 常备退路」</strong>。迁出有三条主流工具路径：</p>
+<pre><code class="lang-text">mc mirror   : MinIO Client 原生，支持 --watch 增量、--preserve 元数据/时间戳
+rclone      : 云存储「瑞士军刀」，S3→S3 配置简单，支持 --checksum 校验与断点续传
+S3 Batch    : AWS 托管批量操作，适合云上 S3 之间或清单驱动的大规模迁移</code></pre>
+<p>迁移四步法（拿时间换安全）：</p>
+<pre><code class="lang-bash">mc mirror local/oldbucket target/newbucket --preserve --overwrite   # 1) 首轮全量，业务不停
+mc mirror --watch local/oldbucket target/newbucket --preserve       # 2) 增量追平，直到切换窗口
+mc ls --recursive local/oldbucket | wc -l                           # 3) 校验：对象数 + 抽样 ETag
+mc ls --recursive target/newbucket | wc -l</code></pre>
+<p>第 4 步是<strong>双写过渡</strong>：切换期应用同时写两端，确认无误后摘旧端。四个兼容点必须提前确认：<code>x-amz-meta-*</code> 与 Last-Modified 是否保真（<code>--preserve</code> 只保一部分，要抽样验证）；历史版本与 delete marker 要不要一起迁；&gt;5GB 的 <code>CopyObject</code> 须分片复制；事件字段可能变，消费端要兼容（见 <a href="../kafka/kafka-guide.html">Kafka 指南</a>）。</p>
+<p>经验法则：<strong>先迁冷数据、再迁热数据、最后双写切换</strong>——数据始终在两个地方，退出成本才最低。</p>
+<hr>
+
+</section>
+<section data-anchor="4-使用实战">
+<h2 id="4-使用实战">4. 使用实战<span class="lvl m">实战</span></h2>
+<h3 id="41-docker-compose-最小可跑">4.1 docker-compose 最小可跑</h3>
+<p>下面是 Garage 与 SeaweedFS 的最小可跑配置，目的是「先把 endpoint 跑起来验证 SDK」；生产还需补 TLS、备份、资源限制与监控，编排细节见 <a href="../docker-k8s/docker-k8s-guide.html">Docker/K8s 指南</a>。</p>
+<p>Garage（<code>garage.toml</code> 以 <code>text</code> 展示，它不是 YAML）：</p>
+<pre><code class="lang-yaml">services:
+  garage:
+    image: dxflrs/garage:v2.x          # 固定具体 tag，以官方 release 为准
+    container_name: garage
+    ports: ["3900:3900", "3901:3901", "3902:3902"]  # S3 / Admin / RPC
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ./data:/var/lib/garage/data
+      - ./meta:/var/lib/garage/meta
+    command: ["-c", "/etc/garage.toml", "server"]</code></pre>
+<pre><code class="lang-text"># garage.toml — 单机最小配置
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3902"
+rpc_public_addr = "127.0.0.1:3902"
+
+[s3_api]
+api_bind_addr = "[::]:3900"
+s3_region = "us-east-1"
+root_credentials = "key:secret"      # 生产用 access_key_id/secret_access_key</code></pre>
+<pre><code class="lang-bash">docker compose up -d
+docker compose exec garage garage bucket create photos
+docker compose exec garage garage bucket allow --read --write photos --key dev
+AWS_ACCESS_KEY_ID=key AWS_SECRET_ACCESS_KEY=secret \
+  aws --endpoint-url http://127.0.0.1:3900 s3 ls</code></pre>
+<p>SeaweedFS（master / volume / filer，filer 开 S3 网关）：</p>
+<pre><code class="lang-yaml">services:
+  master:
+    image: chrislusf/seaweedfs:3.xx   # 固定具体 tag，以官方 release 为准
+    command: master -ip=master -ip.bind=0.0.0.0 -defaultReplication=001
+    ports: ["9333:9333"]
+  volume:
+    image: chrislusf/seaweedfs:3.xx
+    command: volume -mserver=master:9333 -ip.bind=0.0.0.0 -dir=/data -max=0
+    volumes: ["./weed-data:/data"]
+    ports: ["8080:8080"]
+    depends_on: [master]
+  filer:
+    image: chrislusf/seaweedfs:3.xx
+    command: filer -master=master:9333 -ip.bind=0.0.0.0 -s3 -s3.config=/etc/s3.json
+    volumes: ["./s3.json:/etc/s3.json:ro"]
+    ports: ["8888:8888", "8333:8333"]
+    depends_on: [volume]</code></pre>
+<pre><code class="lang-json">{
+  "identities": [{
+    "name": "dev",
+    "credentials": [{ "accessKey": "key", "secretKey": "secret" }],
+    "actions": ["Admin", "List", "Read", "Write"]
+  }]
+}</code></pre>
+<p>验证：<code>curl http://127.0.0.1:9333/cluster/status</code> 看 master；<code>aws --endpoint-url http://127.0.0.1:8333 s3 mb s3://photos</code> 建桶成功即通。注意 SeaweedFS 的 S3 端口是 filer 的 8333，不是 master 的 9333。</p>
+<h3 id="42-go-aws-sdk-go-v2-统一访问">4.2 Go + aws-sdk-go-v2 统一访问</h3>
+<p>统一用 <code>aws-sdk-go-v2</code> 的好处是<strong>同一份代码访问三家与 AWS S3</strong>，只改 endpoint / region / 凭证。关键三件事：custom endpoint、path-style、静态凭证。</p>
+<pre><code class="lang-bash">go get github.com/aws/aws-sdk-go-v2/config \
+       github.com/aws/aws-sdk-go-v2/credentials \
+       github.com/aws/aws-sdk-go-v2/service/s3</code></pre>
+<pre><code class="lang-go">package main
+
+import (
+	"context"
+	"log"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+// newS3Client 用统一方式对接 Garage / SeaweedFS / Ceph RGW。
+func newS3Client(endpoint, region, ak, sk string) (*s3.Client, error) {
+	cfg, err := config.LoadDefaultConfig(context.Background(),
+		config.WithRegion(region),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(ak, sk, "")),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s3.NewFromConfig(cfg, func(o *s3.Options) {
+		o.BaseEndpoint = aws.String(endpoint) // 新版用 BaseEndpoint（旧版用 EndpointResolver）
+		o.UsePathStyle = true                 // 自建实现普遍需要：/bucket/key
+	}), nil
+}
+
+func main() {
+	cli, err := newS3Client("http://127.0.0.1:3900", "us-east-1", "key", "secret")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if _, err := cli.CreateBucket(context.Background(), &amp;s3.CreateBucketInput{
+		Bucket: aws.String("photos"),
+	}); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("bucket ready")
+}</code></pre>
+<p>三个坑点：</p>
+<ul><li><code>UsePathStyle=true</code> 必须显式设。自建实现通常不支持 <code>bucket.endpoint</code> 的 virtual-host 风格，DNS 也未必有泛解析，否则报 404/NoSuchBucket（坑 1）；</li><li><code>BaseEndpoint</code> 是较新 SDK 的字段，老版本用 <code>EndpointResolver: s3.EndpointResolverFromURL(endpoint)</code>，按锁定版本选，<strong>以官方 release 为准</strong>；</li><li>region 要跟服务端一致（Garage/SeaweedFS 默认 <code>us-east-1</code>），签名失败先查 region。</li></ul>
+<h3 id="43-分片上传与断点续传">4.3 分片上传与断点续传</h3>
+<p>大对象（&gt;100MiB）用分片上传提高吞吐并支持续传。Go 实现要点：<strong>保留 uploadId、校对已传分片、失败不 Abort</strong>。</p>
+<pre><code class="lang-go">package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+)
+
+const partSize = 16 &lt;&lt; 20 // 16 MiB；大对象可调到 64/128 MiB 提升吞吐
+
+// upload 演示断点续传：复用 uploadID，失败时保留现场供下次续传。
+func upload(ctx context.Context, cli *s3.Client, bucket, key, file, uploadID string) error {
+	if uploadID == "" {
+		out, err := cli.CreateMultipartUpload(ctx, &amp;s3.CreateMultipartUploadInput{
+			Bucket: aws.String(bucket),
+			Key:    aws.String(key),
+		})
+		if err != nil {
+			return err
+		}
+		uploadID = *out.UploadId
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	var parts []types.CompletedPart
+	buf := make([]byte, partSize)
+	for i := int32(1); ; i++ {
+		n, _ := f.Read(buf)
+		if n == 0 {
+			break
+		}
+		out, err := cli.UploadPart(ctx, &amp;s3.UploadPartInput{
+			Bucket:     aws.String(bucket),
+			Key:        aws.String(key),
+			UploadId:   aws.String(uploadID),
+			PartNumber: aws.Int32(i),
+			Body:       bytes.NewReader(buf[:n]),
+		})
+		if err != nil {
+			return err // 不 Abort：保留 uploadID 供下次续传
+		}
+		parts = append(parts, types.CompletedPart{PartNumber: aws.Int32(i), ETag: out.ETag})
+	}
+	_, err = cli.CompleteMultipartUpload(ctx, &amp;s3.CompleteMultipartUploadInput{
+		Bucket:          aws.String(bucket),
+		Key:             aws.String(key),
+		UploadId:        aws.String(uploadID),
+		MultipartUpload: &amp;types.CompletedMultipartUpload{Parts: parts},
+	})
+	return err
+}
+
+func main() { fmt.Println("upload() 见上；生产代码请用 ListParts 校对已传分片") }</code></pre>
+<p>续传的正确姿势：重启后拿持久化的 <code>uploadID</code> 调 <code>ListParts</code>，得到已完成分片的编号与 ETag，跳过它们只传剩余分片，齐了再 <code>CompleteMultipartUpload</code>。若决定放弃，务必 <code>AbortMultipartUpload</code>，否则未完成分片一直占空间（坑 6）。分片并发数与 part size 的调优见 <a href="../go-perf/go-perf-guide.html">go-perf 指南</a>。</p>
+<h3 id="44-预签名-url直传与下载">4.4 预签名 URL：直传与下载</h3>
+<p>预签名 URL 让客户端<strong>绕过应用服务器直连对象存储</strong>：服务端用自己持有的密钥对请求签名，生成限时 URL，客户端拿它 GET/PUT，服务端不转发数据流。这是图片/视频/制品库的标配。</p>
+<pre><code class="lang-go">package main
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+// presign 生成限时 URL：method 取 GET（下载）或 PUT（直传）。
+func presign(cli *s3.Client, method, bucket, key, contentType string, ttl time.Duration) (string, error) {
+	ps := s3.NewPresignClient(cli)
+	ctx := context.Background()
+	switch method {
+	case "GET":
+		req, err := ps.PresignGetObject(ctx, &amp;s3.GetObjectInput{
+			Bucket: aws.String(bucket),
+			Key:    aws.String(key),
+		}, s3.WithPresignExpires(ttl))
+		if err != nil {
+			return "", err
+		}
+		return req.URL, nil
+	case "PUT":
+		req, err := ps.PresignPutObject(ctx, &amp;s3.PutObjectInput{
+			Bucket:      aws.String(bucket),
+			Key:         aws.String(key),
+			ContentType: aws.String(contentType),
+		}, s3.WithPresignExpires(ttl))
+		if err != nil {
+			return "", err
+		}
+		return req.URL, nil
+	}
+	return "", fmt.Errorf("unsupported method: %s", method)
+}
+
+func main() {
+	fmt.Println("presign(cli, \"PUT\", \"photos\", \"a.png\", \"image/png\", 15*time.Minute)")
+}</code></pre>
+<p>权限边界与过期时间：</p>
+<ul><li><strong>最小权限</strong>：签名只对单个 key + 单个方法有效，上传方拿 PUT 不能 GET、不能动别的 key；</li><li><strong>短 TTL</strong>：直传 5～15 分钟，下载按需给几小时，过期即失效，泄漏窗口可控；</li><li><strong>签名参数固定</strong>：若签名时绑定了 <code>Content-Type</code> / <code>x-amz-meta-*</code>，客户端必须原样带上，否则校验失败；</li><li><strong>绝不把预签名 URL 写进日志、前端源码或公开 issue</strong>——拿到 URL 的人在其有效期内就是合法用户（坑 3）。</li></ul>
+<h3 id="45-生命周期与版本控制">4.5 生命周期与版本控制</h3>
+<p>两类能力常被混淆：<strong>版本控制</strong>保留历史以便回滚，<strong>生命周期（ILM）</strong>按规则自动清理或转储以控成本。</p>
+<p>版本控制：bucket 开启后，覆盖写产生新版本、删除产生 delete marker，旧版本仍占空间但可按 <code>version-id</code> 读回。回滚方式：</p>
+<pre><code class="lang-bash">aws --endpoint-url http://127.0.0.1:3900 s3api list-object-versions --bucket photos --prefix report.xlsx
+aws --endpoint-url http://127.0.0.1:3900 s3api copy-object --bucket photos \
+  --copy-source 'photos/report.xlsx?versionId=OLD_VER' --key report.xlsx</code></pre>
+<p>生命周期规则（各家对 <code>Transition</code>/<code>StorageClass</code> 支持不一，以官方 release 为准）：</p>
+<pre><code class="lang-json">{
+  "Rules": [{
+    "ID": "logs-policy",
+    "Status": "Enabled",
+    "Filter": { "Prefix": "logs/" },
+    "Expiration": { "Days": 90 },
+    "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 },
+    "NoncurrentVersionExpiration": { "NoncurrentDays": 30 }
+  }]
+}</code></pre>
+<pre><code class="lang-bash">aws --endpoint-url http://127.0.0.1:3900 s3api put-bucket-lifecycle-configuration \
+  --bucket photos --lifecycle-configuration file://lifecycle.json</code></pre>
+<p>三条规则解决大部分成本问题：</p>
+<ul><li><code>Expiration</code>：过期删除，日志/临时文件设 30～90 天；</li><li><code>AbortIncompleteMultipartUpload</code>：<strong>必配</strong>，清理失败残留分片（坑 6）；</li><li><code>NoncurrentVersionExpiration</code>：非当前版本保留 N 天后清理——<strong>开了版本控制一定要配</strong>，否则删除只是加 marker、空间不释放（坑 7）。</li></ul>
+<p>冷层迁移（<code>Transition</code> 到 IA/GLACIER）在 Ceph RGW 较完整，Garage/SeaweedFS 支持有限；要转储先确认服务端是否实现对应 StorageClass，别把规则写上去却没生效。结构化数据转冷前的分析场景可结合 <a href="../clickhouse/clickhouse-guide.html">ClickHouse 指南</a> 的冷热分层思路。</p>
+<h3 id="46-监控与容量规划">4.6 监控与容量规划</h3>
+<p>监控围绕三件事：<strong>可用性、容量水位、数据一致性</strong>。三家都可接入 Prometheus 生态（Ceph 用 mgr prometheus module，SeaweedFS 暴露 metrics，Garage 也有指标），接入见 <a href="../prometheus/prometheus-guide.html">Prometheus 指南</a>。</p>
+<div class="table-wrap"><table><thead><tr><th>指标类别</th><th>关注项</th><th>告警阈值建议</th></tr></thead><tbody><tr><td>服务可用性</td><td>S3 endpoint 探活、5xx 错误率</td><td>连续 3 次失败即告警</td></tr><tr><td>容量水位</td><td>已用/总容量、磁盘 nearfull</td><td>80% 预警、90% 紧急</td></tr><tr><td>数据健康</td><td>Ceph PG/scrub、SeaweedFS volume 离线、Garage 节点掉线</td><td>非健康即告警</td></tr><tr><td>请求延迟</td><td>GET/PUT P99</td><td>突增 2 倍即排查</td></tr><tr><td>复制状态</td><td>跨站点 lag / 同步队列堆积</td><td>持续增长即告警</td></tr></tbody></table></div>
+<p>容量规划的经验值：</p>
+<pre><code class="lang-text">可用容量 ≈ Σ(磁盘容量) × (1 - 副本开销) × (1 - 预留水位)
+副本开销：3 副本 ≈ 1/3 可用；EC 4+2 ≈ 1.5x；Garage replication_factor=2 ≈ 2x
+预留水位：至少留 15~20% 给重建/再平衡，写满会导致无法自修复</code></pre>
+<p>扩容方式：Garage 加节点后按 replication factor 自动重平衡；SeaweedFS 加 volume server、master 自动分配新 volume（小文件关注 volume 数与内存索引规模）；Ceph 加 OSD、CRUSH 自动再平衡后确认 PG 数合理。容量要结合增长曲线——若数据来自 Kafka 管道，把 ingress 速率乘保留周期估增量（见 <a href="../kafka/kafka-guide.html">Kafka 指南</a>）。</p>
+<hr>
+
+</section>
+<section data-anchor="5-版本与生态">
+<h2 id="5-版本与生态">5. 版本与生态<span class="lvl b">版本</span></h2>
+<p>三家的版本线与兼容性注意（整理于 2026-11，<strong>具体版本号与特性支持以官方 release 为准</strong>）：</p>
+<div class="table-wrap"><table><thead><tr><th>项目</th><th>版本线</th><th>许可证</th><th>兼容性注意</th></tr></thead><tbody><tr><td>Garage</td><td>1.x → 2.x</td><td>AGPL-3.0</td><td>2.x 元数据/配置格式有变化，升级前读 release notes</td></tr><tr><td>SeaweedFS</td><td>3.x</td><td>Apache-2.0</td><td>filer/S3 网关行为随版本调整，版本语义弱于 Ceph</td></tr><tr><td>Ceph</td><td>Reef (18.x) → Squid (19.x)</td><td>LGPL-2.1（主体）</td><td>Squid 为 LTS 主线，跨大版本须按官方路径升级</td></tr></tbody></table></div>
+<p>要点：<strong>Garage</strong> 1.x→2.x 元数据布局与配置不兼容，跨大版本先备份 <code>metadata_dir</code> 再逐版本验证、别跳版（地理分布是 2.x 重点）；<strong>SeaweedFS</strong> 3.x 迭代快，S3 网关/filer 行为（版本控制、事件通知）可能随小版本变，生产锁固定 tag；<strong>Ceph</strong> Reef 与 Squid 都受支持、Squid 更新，升级须「一次一个版本」，multisite 跨版本有行为差异要验证；<strong>客户端</strong> <code>aws-sdk-go-v2</code> 的 <code>BaseEndpoint</code> 等字段较新才有，锁版本并升级时跑一遍 3.1 清单。</p>
+<p>S3 API 本身也在演进：2006 年上线奠定 bucket/object/PUT/GET 语义；2020-12 全 API 升级为强一致（3.2）；此后陆续加入对象锁、Select、Table 等特性。自建实现通常覆盖「2006～2020 核心语义」，越新的 AWS 专属特性越可能缺席——<strong>用核心子集建应用，兼容性问题最少</strong>。</p>
+<p>生态集成速查：应用 SDK（aws-sdk-go-v2 / boto3 / aws-cli）统一走 S3；数据湖用 <a href="../clickhouse/clickhouse-guide.html">ClickHouse</a> S3 表引擎、Trino、Spark；消息与事件用 <a href="../kafka/kafka-guide.html">Kafka</a> 接收上传事件；部署用 <a href="../docker-k8s/docker-k8s-guide.html">Docker/K8s</a> 的 Rook 部署 Ceph；监控用 <a href="../prometheus/prometheus-guide.html">Prometheus</a>。</p>
+<hr>
+
+</section>
+<section data-anchor="6-常见坑与最佳实践">
+<h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
+<ol><li><strong>path-style vs virtual-host style</strong>：自建实现大多只支持 <code>http://host/bucket/key</code>（path-style），不支持 <code>bucket.host</code>。Go 里显式设 <code>UsePathStyle=true</code>（4.2），否则报 404/NoSuchBucket；上 TLS 还要确认证书覆盖域名。</li></ol>
+<ol><li><strong>ETag 不等于 MD5（分片上传）</strong>：单 PUT 的 ETag 通常是内容 MD5，分片上传的 ETag 是「各 part MD5 拼接后再 MD5 + -N」，<strong>不能当整个对象的内容指纹</strong>。完整性用 <code>Content-MD5</code>/<code>ChecksumSHA256</code>，别拿 ETag 做去重键。</li></ol>
+<ol><li><strong>预签名 URL 泄露</strong>：URL 自带签名、有效期内任何人可用，写进日志/前端代码/聊天记录等于交出权限。用短 TTL、绑定单 key 与方法、走 HTTPS；怀疑泄露就轮换 AK/SK 使旧签名失效（4.4）。</li></ol>
+<ol><li><strong>小文件把元数据打爆</strong>：海量小文件在「一对象一元数据」实现上会耗尽内存/inode。这是 SeaweedFS 用 needle 合并的动因（3.4）；其他实现要控制对象数、合并小文件（按天打包成 tar/Parquet）再上传。</li></ol>
+<ol><li><strong>不一致读导致刚传完读不到</strong>：核心路径都强一致，但<strong>跨站点复制是异步的</strong>——写完立刻从异地读可能读到旧值。要强一致就读写同站点，或显式等复制 lag 归零（3.2）。</li></ol>
+<ol><li><strong>分片未清理占用空间</strong>：失败的 multipart 留下未完成分片，持续吃磁盘且不计入对象数。必配 <code>AbortIncompleteMultipartUpload</code> 规则（4.5），失败时要么 Abort 要么持久化 uploadId 续传（4.3）。</li></ol>
+<ol><li><strong>版本控制开启后删除仍占空间</strong>：删除只加 delete marker，旧版本仍在。必须配 <code>NoncurrentVersionExpiration</code> 清理非当前版本，否则账单只增不减（4.5）。</li></ol>
+<ol><li><strong>跨区复制时钟/带宽</strong>：复制依赖节点时间一致与足够带宽——时钟漂移导致签名/证书校验失败，带宽不足让 lag 无限增长。配 NTP，为复制链路预留带宽并监控 lag（4.6）。</li></ol>
+<ol><li><strong>list 分页漏数据</strong>：<code>ListObjectsV2</code> 必须沿 <code>continuation-token</code> 翻到 <code>IsTruncated=false</code>。只取第一页、或分页中途换前缀/并发写致 token 失效，都会静默漏数据——迁移校验时尤其致命（3.1、3.6）。</li></ol>
+<ol><li><strong>把对象存储当文件系统用</strong>：对象不可变、无随机改写、无文件锁，高频小文件随机写是反模式。要 POSIX 就用 SeaweedFS filer 挂载或文件存储，数据库数据文件更不能放对象存储。</li></ol>
+<ol><li><strong>region/签名不匹配</strong>：自建实现 region 常默认 <code>us-east-1</code>，客户端 region 不一致会报 <code>SignatureDoesNotMatch</code>。先核对 region 再查密钥，别盲目换 SDK。</li></ol>
+<ol><li><strong>大对象直接 CopyObject</strong>：&gt;5GB 对象不能普通 <code>CopyObject</code>，必须走分片复制。迁移或回滚时（4.5）思路同 4.3，工具默认行为要确认，否则报 <code>EntityTooLarge</code>。</li></ol>
+<hr>
+
+</section>
+<section data-anchor="7-选型对比">
+<h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
+<p>把第 2 章维度收敛成选型表（方向性判断，<strong>具体支持以官方 release 为准</strong>）：</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>首选</th><th>理由</th><th>主要代价</th></tr></thead><tbody><tr><td>小团队/单机/边缘/地理分布</td><td>Garage</td><td>单二进制、低运维、原生多站点</td><td>企业特性少（无冷热分层、对象锁弱）</td></tr><tr><td>海量小文件/要 POSIX 挂载</td><td>SeaweedFS</td><td>needle 合并 + FUSE，元数据高效</td><td>三组件运维、版本语义较弱</td></tr><tr><td>已有 Ceph/PB 级/多站点强需求</td><td>Ceph RGW</td><td>multisite、配额、生命周期、WORM 齐全</td><td>重，需专职存储运维</td></tr><tr><td>纯云上/弹性爆发</td><td>直接用云厂商 S3</td><td>零运维、弹性、功能最全</td><td>单价与出口流量费、厂商锁定</td></tr><tr><td>存量 MinIO 集群</td><td>暂不动 + 备退路</td><td>归档版仍能跑，<code>mc mirror</code> 维持冷备</td><td>无安全补丁，常备迁移方案</td></tr></tbody></table></div>
+<p>决策树（从上到下问，命中即停）：</p>
+<pre><code class="lang-text">你的数据主要在哪？
+├─ 纯云上、按量付费、不想管运维 ──────────────► 直接用云厂商 S3
+├─ 自建 / 混合云 ─► 当前是否已有 Ceph 集群？
+│                   ├─ 是 ───────────────────► Ceph RGW
+│                   └─ 否 ─► 需要多站点强复制 + 合规(WORM)？
+│                             ├─ 是 ──────────► Ceph RGW（或 Garage 轻量替代）
+│                             └─ 否 ─► 对象特征？
+│                                       ├─ 海量小文件 / 要 POSIX ─► SeaweedFS
+│                                       ├─ 中小规模 / 边缘 / 多机房 ─► Garage
+│                                       └─ 大文件为主 / 通用 S3 ─► Garage（默认最省心）
+└─ 存量 MinIO ─► 新量不添，按 3.6 规划迁出，双写过渡</code></pre>
+<p>最后一句取舍：<strong>没有「最好的」对象存储，只有「匹配你运维能力与对象特征」的那个</strong>。默认从 Garage 起步（最省心、迁移成本最低），撞到「海量小文件」上 SeaweedFS，撞到「多站点 + 合规 + 已有 Ceph」上 Ceph RGW，云上直接买托管。按 3.1 清单做一次真实 SDK 验证再决定——比任何跑分都靠谱。</p>
+</section>
+<footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
+</main>
+</div>
+<script>
+(function(){
+  var goRe = /(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|`[^`]*`)|\b(package|import|func|return|if|else|for|range|defer|go|select|case|break|continue|type|struct|interface|map|chan|var|const|switch|default|nil|true|false)\b|\b(make|new|append|len|cap|panic|recover|error|string|int|int64|int32|uint|uint64|bool|byte|rune|float64|any)\b|\b(\d[\d_]*(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\()/g;
+  document.querySelectorAll('pre code.lang-go').forEach(function(b){
+    var src = b.textContent;
+    b.innerHTML = src.replace(goRe, function(m,c1,c2,s,kw,typ,num,fn){
+      if(c1||c2) return '<span class="cmt">'+m+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(typ) return '<span class="typ">'+m+'</span>';
+      if(num) return '<span class="num">'+m+'</span>';
+      if(fn) return '<span class="fn">'+m+'</span>';
+      return m;
+    });
+  });
+  var shellRe = /(^|\n)(\s*#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(echo|cd|export|go|docker|kubectl|python|pip|curl|sudo|make|git|cat|grep|chmod|systemctl)\b|\$[\w{][\w}]*/g;
+  document.querySelectorAll('pre code.lang-bash, pre code.lang-sh, pre code.lang-shell').forEach(function(b){
+    b.innerHTML = b.textContent.replace(shellRe, function(m,lead,c,s,kw,v){
+      if(c) return lead+'<span class="cmt">'+c+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(v) return '<span class="num">'+m+'</span>';
+      return m;
+    });
+  });
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
+    var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
+    var label = labels[lang] || lang.toUpperCase();
+    var s = document.createElement('span');
+    s.className = 'codelabel'; s.textContent = label;
+    b.closest('pre').appendChild(s);
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.sidebar a[href^="#"]'));
+  if(!('IntersectionObserver' in window) || !links.length) return;
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id); });
+    });
+  }, {rootMargin:'-10% 0px -80% 0px'});
+  document.querySelectorAll('h2[id], h3[id]').forEach(function(el){ obs.observe(el); });
+})();
+</script>
+</body>
+</html>
