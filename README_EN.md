@@ -6,8 +6,8 @@
 
 Manuals you can read, search, and copy working code from — not another Hello World.
 
-[![Docs](https://img.shields.io/badge/docs-70%20guides-16a34a?style=for-the-badge)](./README_EN.md)
-[![Lines](https://img.shields.io/badge/text-35%2C158%20lines-0ea5e9?style=for-the-badge)](./README_EN.md)
+[![Docs](https://img.shields.io/badge/docs-74%20guides-16a34a?style=for-the-badge)](./README_EN.md)
+[![Lines](https://img.shields.io/badge/text-39%2C651%20lines-0ea5e9?style=for-the-badge)](./README_EN.md)
 [![Format](https://img.shields.io/badge/format-Markdown%20%2B%20HTML-f59e0b?style=for-the-badge)](./README_EN.md)
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](./LICENSE)
@@ -29,7 +29,7 @@ Manuals you can read, search, and copy working code from — not another Hello W
 
 | 📚 Guides | 📝 Text | 📄 Offline manuals | 🖼️ Diagrams | ✅ Writing rules | ⚖️ License |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **70** | **≈ 35,158 lines** | **70 pages** | **123 SVG** | **7 required elements** | **MIT** |
+| **74** | **≈ 39,651 lines** | **74 pages** | **127 SVG** | **7 required elements** | **MIT** |
 
 </div>
 
@@ -57,7 +57,7 @@ Manuals you can read, search, and copy working code from — not another Hello W
 | --- | --- |
 | New to Go, or filling gaps | The 9 language-core guides: generics → reflection → concurrency → profiling → testing → time zones, each with runnable code |
 | Choosing a stack | A head-to-head comparison at the end of every guide, plus cross-guide tables for messaging, data stores and observability |
-| Debugging production | Jump straight to "Pitfalls"; the 6 observability guides explain the logs / metrics / traces split |
+| Debugging production | Jump straight to "Pitfalls"; the 9 observability guides explain the logs / metrics / traces / alerting split |
 | Writing internal standards | The 7-element template plus the build script — fork it, swap the topics, get your own handbook |
 
 > This repo contains **no third-party source code** — only curated explanation. All copyright belongs to the respective upstream projects. See [LICENSE](./LICENSE) and Section 8 below.
@@ -70,7 +70,7 @@ Manuals you can read, search, and copy working code from — not another Hello W
 
 | 🔤 Language | 🌐 Frameworks | 🗄️ Data & Search | 📨 Messaging | 🔭 Observability | 🐳 Deployment |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **14** | **14** | **22** | **8** | **7** | **5** |
+| **14** | **15** | **22** | **8** | **9** | **6** |
 
 </div>
 
@@ -95,7 +95,7 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | **Excelize** | OOXML layout, the shared-strings memory bill, plain API vs `StreamWriter`, style pooling, iterator reads, 100k-row exports and template filling | [MD](./excelize/excelize-guide.md) · [HTML](./excelize/excelize-guide.html) |
 | **Go Design Patterns** | Which GoF patterns disappear or morph in Go, functional options, middleware chains, strategy as func values, observer as channels, concurrency vs design patterns, when not to use them | [MD](./golang-design-pattern/golang-design-pattern-guide.md) · [HTML](./golang-design-pattern/golang-design-pattern-guide.html) |
 
-### 🌐 Web, Microservices & Governance <sub>14 guides</sub>
+### 🌐 Web, Microservices & Governance <sub>15 guides</sub>
 
 | Topic | What's covered | Files |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | **Casbin** | The PERM meta-model and evaluation flow, ACL / RBAC / ABAC / RESTful, `g` role inheritance and multi-tenant domains, adapters and watchers for policy sync, enforcer concurrency and caching, boundaries with OPA | [MD](./casbin/casbin-guide.md) · [HTML](./casbin/casbin-guide.html) |
 | **Authentication: JWT / OAuth2 / OIDC** | JWT structure and signing algorithms, the full validation checklist (alg allowlist / iss / aud / exp), JWKS rotation, OAuth2 flows and PKCE, OIDC, refresh rotation and revocation | [MD](./auth/auth-guide.md) · [HTML](./auth/auth-guide.html) |
 | **Service Governance** | Four rate-limiting algorithms, per-node vs cluster limits, circuit-breaker states and sliding windows, adaptive limits, retry budgets and idempotency, bulkheads and fallbacks | [MD](./service-governance/service-governance-guide.md) · [HTML](./service-governance/service-governance-guide.html) |
+| **Config Center & Dynamic Delivery** | Long polling / Watch / Streaming, versions and rollback, canary delivery with stable keys, local cache and disk fallback, secret isolation and audit, atomic hot reload, cross-service ack and version conflicts | [MD](./config-center/config-center-guide.md) · [HTML](./config-center/config-center-guide.html) |
 | **gorilla/websocket** | Handshake and Origin checks, frames vs messages, single reader / single writer model, deadlines and heartbeats, close handshake, read limits and backpressure, horizontal scaling | [MD](./websocket/websocket-guide.md) · [HTML](./websocket/websocket-guide.html) |
 | **Sentinel-Go** | Resource / Entry lifecycle, LeapArray sliding window, fail-fast / warm-up / queuing, slow-call and error-ratio breakers, hot-param limiting, rules pushed from etcd / Nacos, Gin / gRPC middleware | [MD](./sentinel/sentinel-guide.md) · [HTML](./sentinel/sentinel-guide.html) |
 | **Distributed Locks** | Mutex vs lease vs fencing token, Redis SETNX with Lua release, the Redlock debate, etcd Lease / Txn / revision, storage-side token validation, leader election and renewal, why reentrant locks are a trap, fault injection | [MD](./distributed-lock/distributed-lock-guide.md) · [HTML](./distributed-lock/distributed-lock-guide.html) |
@@ -125,15 +126,15 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | **GORM** | Chained API, associations & preloading, transactions and savepoints, hooks, migrator, soft delete, read/write-splitting plugin, generics-based interfaces | [MD](./gorm/gorm-guide.md) · [HTML](./gorm/gorm-guide.html) |
 | **go-redis** | Connection pool & `Cmdable`, Pipeline vs TxPipeline, `redis.Nil` semantics, Lua and distributed locks, Stream consumer groups, Cluster slots and hash tags, cache-stampede defences | [MD](./redis/redis-guide.md) · [HTML](./redis/redis-guide.html) |
 | **etcd** | Raft consensus, MVCC, the bbolt B+ tree, leases / watches / distributed locks, clientv3 in practice, what's new in v3.6 | [MD](./etcd/etcd-guide.md) · [HTML](./etcd/etcd-guide.html) |
-| **InfluxDB 2.x** | Bucket / token model, the TSM storage engine, Flux queries, tasks & alerting, writing and querying from Go | [MD](./influxdb-v2/influxdb-v2-guide.md) · [HTML](./influxdb-v2/influxdb-v2-guide.html) |
-| **InfluxDB 3** | The Rust rewrite: FDAP stack (Flight + DataFusion + Arrow + Parquet), SQL queries, object-storage-first design, infinite cardinality, Core vs. Enterprise | [MD](./influxdb-v3/influxdb-v3-guide.md) · [HTML](./influxdb-v3/influxdb-v3-guide.html) |
+| **InfluxDB 2.x** | Bucket / token model, the TSM engine and TSI index, shard groups and retention, Flux table-stream semantics, tasks & alerting, backup / restore, Flux → SQL migration | [MD](./influxdb-v2/influxdb-v2-guide.md) · [HTML](./influxdb-v2/influxdb-v2-guide.html) |
+| **InfluxDB 3** | The Rust rewrite: FDAP stack, catalog and Parquet tiers (gen1 → gen2 → gen3), last value cache, SQL / Flight SQL, processing-engine plugins, Core vs. Enterprise | [MD](./influxdb-v3/influxdb-v3-guide.md) · [HTML](./influxdb-v3/influxdb-v3-guide.html) |
 | **MinIO** | S3-compatible object storage, erasure coding, bucket / object model, multipart upload, presigned URLs, the 2025 product-line changes | [MD](./minio/minio-guide.md) · [HTML](./minio/minio-guide.html) |
 | **Elasticsearch** | Inverted index and `text`/`keyword` fields, analyzers and IK for Chinese, NRT refresh and segment merge, shard routing and BM25, Bool Query DSL and aggregations, `search_after` + PIT, Alias/Rollover/ILM for time-series indices | [MD](./elasticsearch/elasticsearch-guide.md) · [HTML](./elasticsearch/elasticsearch-guide.html) |
 | **MongoDB** | BSON document model and `bson.D` ordering, WiredTiger document-level concurrency, replica sets and oplog, shard-key rules and routing, aggregation pipelines and ESR indexes, transactions and Change Streams | [MD](./mongodb/mongodb-guide.md) · [HTML](./mongodb/mongodb-guide.html) |
 | **Object Storage Trio** | The S3 ecosystem after MinIO's archival, Garage / SeaweedFS / Ceph RGW architecture comparison, S3 semantics and consistency, which scale each fits, migrating off MinIO, unified Go SDK access, multipart upload and presigned URLs, lifecycle and capacity planning | [MD](./object-storage/object-storage-guide.md) · [HTML](./object-storage/object-storage-guide.html) |
 | **ClickHouse** | part / granule / mark layout, PRIMARY KEY vs ORDER BY, engine family and merge semantics, skip indexes and projections, column codecs and compression, write path with mutations and lightweight deletes, TTL tiering, shards and replicas with Keeper, schema anti-patterns, backpressured batch writer, AggregatingMergeTree combinators, refreshable materialized views, JOIN algorithms and dictionaries, idempotent Kafka ingestion, EXPLAIN and FINAL alternatives, resharding and backup, Prometheus long-term storage | [MD](./clickhouse/clickhouse-guide.md) · [HTML](./clickhouse/clickhouse-guide.html) |
 | **OpenSearch** | The ES 7.10 fork and Apache-2.0 licensing, Lucene inverted index and NRT, shard routing, k-NN vector search, ISM and Data Streams, the `opensearch-go` client, compatibility boundaries with Elasticsearch | [MD](./opensearch/opensearch-guide.md) · [HTML](./opensearch/opensearch-guide.html) |
-| **TimescaleDB** | Hypertables and automatic chunk partitioning, `time_bucket`, continuous aggregates, columnar compression with segmentby / orderby, retention and tiering, why unique indexes must include the time column, boundaries with InfluxDB / ClickHouse | [MD](./timescaledb/timescaledb-guide.md) · [HTML](./timescaledb/timescaledb-guide.html) |
+| **TimescaleDB** | Hypertables and chunk partitioning, chunk exclusion and planner behaviour, continuous aggregates, columnar compression, retention and tiering, write concurrency and chunk locks, JOIN boundaries with regular tables, backup and `pg_upgrade` | [MD](./timescaledb/timescaledb-guide.md) · [HTML](./timescaledb/timescaledb-guide.html) |
 | **Vector Databases** | Distance metrics and normalization, HNSW's M / efConstruction / efSearch, IVF / PQ, pre-filter vs post-filter, RRF hybrid search, pgvector / Milvus / Qdrant in practice | [MD](./vector-database/vector-database-guide.md) · [HTML](./vector-database/vector-database-guide.html) |
 | **golang-migrate** | Version table and dirty semantics, up / down / steps, `embed` + `iofs`, concurrency and advisory locks, irreversible migrations, vs goose / atlas | [MD](./migrate/migrate-guide.md) · [HTML](./migrate/migrate-guide.html) |
 | **CDC (Debezium / Canal)** | Row-based binlog, snapshot-to-stream handoff (GTID / file+pos), Debezium envelope, Canal as a fake replica, outbox routing, schema evolution, lag monitoring, large transactions | [MD](./cdc/cdc-guide.md) · [HTML](./cdc/cdc-guide.html) |
@@ -149,7 +150,7 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | --- | --- | --- |
 | **asynq** ⭐ | The flagship guide (1,300+ lines). Redis-backed distributed task queue: task lifecycle, delayed jobs, retries & dead letters, weighted / strict priority queues, deduplication, task aggregation, timeouts and deadlines, Prometheus metrics, deploying the Asynqmon web UI | [MD](./asynq/asynq技术文档与使用手册.md) · [HTML](./asynq/asynq技术文档与使用手册.html) |
 | **Apache Kafka** | Partitions and replicas, consumer groups and offsets, ISR and ack semantics, hands-on with `segmentio/kafka-go`, Kafka 4.x dropping ZooKeeper | [MD](./kafka/kafka-guide.md) · [HTML](./kafka/kafka-guide.html) |
-| **NATS / JetStream** | Subject-based addressing, pub/sub and request-reply, queue groups, JetStream streams and consumers, `nats.go` in practice | [MD](./nats/nats-guide.md) · [HTML](./nats/nats-guide.html) |
+| **NATS / JetStream** | Subject addressing and queue groups, JetStream streams and the three retention policies, ack semantics and redelivery control, consumer variants, dead letters and consumer-side idempotency, accounts / TLS, Kubernetes deployment | [MD](./nats/nats-guide.md) · [HTML](./nats/nats-guide.html) |
 | **MQTT / EMQX** | Packet and connection lifecycle, QoS 0/1/2 handshakes, sessions and Session Expiry, retained and will messages, shared subscriptions, paho in practice, EMQX 6.x and the BSL licence | [MD](./mqtt/mqtt-guide.md) · [HTML](./mqtt/mqtt-guide.html) |
 | **robfig/cron** | 5-field and 6-field cron expressions, parser extensions (`@every`, `@daily`, …), job wrappers (`SkipIfStillRunning`, …), time zones and concurrency, custom jobs | [MD](./robfig-cron/robfig-cron-guide.md) · [HTML](./robfig-cron/robfig-cron-guide.html) |
 | **RabbitMQ / RocketMQ** | Exchange/Queue routing, publisher confirms and manual ACKs, Quorum Queues and DLX, CommitLog sequential writes, ordered / transactional / scheduled messages, at-least-once idempotency, and the boundaries with Kafka / NATS / asynq | [MD](./rabbitmq/rabbitmq-guide.md) · [HTML](./rabbitmq/rabbitmq-guide.html) |
@@ -158,7 +159,7 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 
 > 💡 The five messaging / task guides (Kafka / NATS / asynq / RabbitMQ·RocketMQ / Temporal) each end with a **head-to-head comparison table** — start there if you're making a technology decision.
 
-### 🔭 Observability <sub>7 guides</sub>
+### 🔭 Observability <sub>9 guides</sub>
 
 | Topic | What's covered | Files |
 | --- | --- | --- |
@@ -169,10 +170,12 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | **Grafana Loki** | Label-only indexing cost model, chunks + TSDB index on object storage, Distributor/Ingester/Querier paths, two-stage LogQL and parsers, the high-cardinality trap, compactor and retention, Alloy collection | [MD](./loki/loki-guide.md) · [HTML](./loki/loki-guide.html) |
 | **VictoriaMetrics / Thanos** | Prometheus local-TSDB retention and single-node limits, VM single-binary vs. cluster (vminsert / vmselect / vmstorage), MetricsQL, Thanos Sidecar / Store / Query / Compactor, object-storage downsampling and replica dedup, how to choose | [MD](./victoriametrics/victoriametrics-guide.md) · [HTML](./victoriametrics/victoriametrics-guide.html) |
 | **Nightingale** | Alerting control plane, business group / target / label model, `rule_config` and `cron_pattern`, alert-engine sharding and heartbeat, mute / subscribe / notify chain, event pipelines, v9 embedded TSDB and AI / MCP | [MD](./nightingale/nightingale-guide.md) · [HTML](./nightingale/nightingale-guide.html) |
+| **Alerting Engineering** | State machine and `for`, fingerprint and `group_by` convergence, inhibition and silences, routing and escalation, idempotent notifications, resolution loop, SLO burn rate and alert quality | [MD](./alerting-engineering/alerting-engineering-guide.md) · [HTML](./alerting-engineering/alerting-engineering-guide.html) |
+| **OpenTelemetry Collector** | receivers / processors / exporters / connectors pipeline, agent vs gateway topology, consistent-hash tail sampling, spanmetrics and exemplar correlation, sending queues and self-observability | [MD](./otel-collector/otel-collector-guide.md) · [HTML](./otel-collector/otel-collector-guide.html) |
 
 > 💡 `Zap` / `slog` produce logs, `Loki` retrieves them, `Prometheus` handles metrics and `OpenTelemetry` traces — all linked by a shared `service.name` and `trace_id`.
 
-### 🐳 Deployment & Orchestration <sub>5 guides</sub>
+### 🐳 Deployment & Orchestration <sub>6 guides</sub>
 
 | Topic | What's covered | Files |
 | --- | --- | --- |
@@ -181,6 +184,7 @@ Every guide ships as `MD` (searchable, copyable, PR-friendly) and `HTML` (a depe
 | **Helm** | Chart layout, `.Values` / `.Release` / `.Capabilities` contexts, values merging and `--set` type traps, `_helpers.tpl`, hooks and ordering, dependency toggles, helm diff / rollback, helm-unittest | [MD](./helm/helm-guide.md) · [HTML](./helm/helm-guide.html) |
 | **ArgoCD** | GitOps reconciliation, Application / AppProject / ApplicationSet, selfHeal and prune, sync waves and hooks, multi-cluster, SOPS / Sealed Secrets, drift detection and rollback | [MD](./argocd/argocd-guide.md) · [HTML](./argocd/argocd-guide.html) |
 | **Release Strategy** | Blue-green / canary / A-B / traffic mirroring, Ingress annotations and APISIX traffic-split, Argo Rollouts analysis, traffic tagging, expand-contract schema changes, cache and MQ pitfalls | [MD](./release-strategy/release-strategy-guide.md) · [HTML](./release-strategy/release-strategy-guide.html) |
+| **Service Mesh (Istio / Envoy)** | Sidecar injection and iptables redirection, Envoy xDS objects, VirtualService and DestinationRule, mTLS and authorization, mesh telemetry into OTel, multi-cluster and Ambient, SDK governance vs mesh governance | [MD](./service-mesh/service-mesh-guide.md) · [HTML](./service-mesh/service-mesh-guide.html) |
 
 ---
 
@@ -196,7 +200,7 @@ flowchart TB
 
     subgraph S1["2. Three tracks"]
         direction LR
-        SVC["Services (14)<br/>Gin · gRPC · Kratos / go-zero<br/>GraphQL · Casbin · auth · WebSocket"]
+        SVC["Services (15)<br/>Gin · gRPC · Kratos / go-zero<br/>GraphQL · Casbin · config center · auth"]
         DATA["Data & search (22)<br/>MySQL / PG · Redis · ClickHouse<br/>ES / vectors · time series · object storage"]
         ASYNC["Messaging (8)<br/>Kafka · NATS · RabbitMQ<br/>asynq · Temporal · Watermill"]
     end
@@ -205,12 +209,12 @@ flowchart TB
         REL["Distributed transactions · CDC · sharding<br/>distributed locks · idempotency · IDs · local cache"]
     end
 
-    subgraph S3["4. Observability (7 guides)"]
-        OBS["Zap / slog · Prometheus · OTel<br/>Loki · VictoriaMetrics / Thanos · Nightingale"]
+    subgraph S3["4. Observability (9 guides)"]
+        OBS["Zap / slog · Prometheus · OTel<br/>Loki · VM / Thanos · Nightingale<br/>Alerting engineering · OTel Collector"]
     end
 
-    subgraph S4["5. Deployment & delivery (5 guides)"]
-        DEP["Docker / K8s · Operator<br/>Helm · ArgoCD · release strategies"]
+    subgraph S4["5. Deployment & delivery (6 guides)"]
+        DEP["Docker / K8s · Operator<br/>Helm · ArgoCD · release strategies · service mesh"]
     end
 
     BASE --> SVC
@@ -295,18 +299,22 @@ flowchart LR
 | Change brokers without rewriting | **Watermill** -> Router + middleware + outbox; idempotency is still yours |
 | Multi-day workflows | **Temporal** -> vs asynq for single async jobs |
 | Locks / leader election | [Distributed Locks](./distributed-lock/distributed-lock-guide.md) -> Redis single instance / etcd / fencing token |
+| Multi-service config and canaries | **Config Center** -> push/pull models -> stable canary keys and ack -> degradation when the center is down |
 | Sharding | **Sharding** -> shard key and gene method -> dual-write migration; **CDC** for sync |
 | Change data capture | **CDC** -> binlog format -> snapshot handoff -> Debezium / Canal envelope |
 | Unified alerting | **Nightingale** -> rules and notifications; escalate to PagerDuty / FlashDuty |
+| Alerting from detection to resolution | **Alerting Engineering** -> fingerprint / `group_by` -> inhibition and escalation -> resolution notices |
 
 ### Observability, deployment, and selection
 
 | Goal | Suggested order |
 | --- | --- |
 | Build observability | **Zap** -> **Prometheus** -> **OpenTelemetry** -> **Loki**, joined by `trace_id` |
+| Route and shape telemetry | **OTel Collector** -> pipeline assembly -> tail sampling -> spanmetrics / redaction -> self-observability |
 | Low-cost log search | **slog / Zap** -> **Loki** -> jump to OTel via `trace_id` |
 | Long-term metrics | **VictoriaMetrics / Thanos** -> single-node scale vs global multi-cluster query |
 | Ship and release | **Docker / K8s** -> stdout logs, probes, graceful shutdown |
+| Move governance to the infrastructure | **Service mesh** -> injection and redirection -> traffic routing -> mTLS / authorization -> telemetry into Collector |
 | Extend K8s API | **Kubernetes Operator** -> CRD + Reconcile; check if Helm is enough |
 | Manage env differences | **Helm** -> values merge -> `_helpers.tpl` -> hooks -> `helm diff` |
 | GitOps and progressive delivery | **ArgoCD** -> selfHeal / prune -> **Release strategies** canary and rollback |
@@ -352,7 +360,7 @@ The builder uses only the Python 3 standard library — no third-party packages.
 | File | Purpose |
 |---|---|
 | [`tools/themes.json`](./tools/themes.json) | Per-guide colours, hero subtitle and tags |
-| [`tools/fragments.json`](./tools/fragments.json) | SVG architecture diagrams, feature cards and callouts that have no Markdown equivalent, injected by chapter anchor (462 blocks / 123 diagrams) |
+| [`tools/fragments.json`](./tools/fragments.json) | SVG architecture diagrams, feature cards and callouts that have no Markdown equivalent, injected by chapter anchor (474 blocks / 127 diagrams) |
 | [`tools/anchor_map.json`](./tools/anchor_map.json) | Legacy semantic anchors -> heading slugs, so links inside those blocks keep working |
 
 A new topic needs no build configuration: the script auto-discovers `*/*.md` and assigns a stable palette from the directory name. CI ([`.github/workflows/check-html.yml`](./.github/workflows/check-html.yml)) runs `--check --audit` on every push / PR, which mechanically prevents MD/HTML drift.
@@ -387,7 +395,7 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 ## 6. Upstream Projects & Versions
 
 <details>
-<summary><b>Expand the full version table (70 entries)</b></summary>
+<summary><b>Expand the full version table (74 entries)</b></summary>
 
 | Guide | Upstream repo | Version documented |
 | --- | --- | --- |
@@ -396,7 +404,7 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 | Gin | [gin-gonic/gin](https://github.com/gin-gonic/gin) | v1.12.0 |
 | go-zero | [zeromicro/go-zero](https://github.com/zeromicro/go-zero) | v1.10.3 |
 | GORM | [go-gorm/gorm](https://github.com/go-gorm/gorm) | v1.31.2 |
-| InfluxDB | [influxdata/influxdb](https://github.com/influxdata/influxdb) | 2.9.1（2.x 维护线）/ 3 Core（3.12） |
+| InfluxDB | [influxdata/influxdb](https://github.com/influxdata/influxdb) | 2.10.1（2.x 维护线）/ 3.12 |
 | Kafka | [apache/kafka](https://github.com/apache/kafka) | 4.x |
 | Kratos | [go-kratos/kratos](https://github.com/go-kratos/kratos) | v3.0.0 |
 | MinIO | [minio/minio](https://github.com/minio/minio) | 社区版已归档（2026-04，最后 2025-10-15） |
@@ -409,6 +417,7 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 | MySQL | [mysql/mysql-server](https://github.com/mysql/mysql-server) | 9.7 LTS / 26.x Innovation · go-sql-driver v1.x |
 | Prometheus | [prometheus/prometheus](https://github.com/prometheus/prometheus) | 3.x · client_golang v1.x |
 | OpenTelemetry | [open-telemetry/opentelemetry-go](https://github.com/open-telemetry/opentelemetry-go) | Go SDK v1.x · OTLP |
+| OpenTelemetry Collector | [open-telemetry/opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-collector) | core / contrib v0.166.0 |
 | Elasticsearch | [elastic/elasticsearch](https://github.com/elastic/elasticsearch) | 9.x · go-elasticsearch v9 |
 | MongoDB | [mongodb/mongo](https://github.com/mongodb/mongo) | 9.0 · mongo-go-driver v2.x |
 | ClickHouse | [ClickHouse/ClickHouse](https://github.com/ClickHouse/ClickHouse) | 26.x · clickhouse-go v2 |
@@ -426,6 +435,7 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 | Go Testing & Testability | [pkg.go.dev/testing](https://pkg.go.dev/testing) | Go 1.27.4 · testify v1.x · testcontainers-go v0.4x |
 | Time Zones & Time Handling | [pkg.go.dev/time](https://pkg.go.dev/time) | Go 1.27.4 · IANA tzdata 2026 |
 | Service Governance | [alibaba/sentinel-golang](https://github.com/alibaba/sentinel-golang) · [sony/gobreaker](https://github.com/sony/gobreaker) | x/time/rate v0.16 · gobreaker v2.4 · sentinel v1.x |
+| Config Center | [alibaba/nacos](https://github.com/alibaba/nacos) · [etcd-io/etcd](https://github.com/etcd-io/etcd) | Nacos 3.3.x · Apollo 2.4.x · etcd v3.7 · Consul 2.0.x |
 | Vector Databases | [pgvector](https://github.com/pgvector/pgvector) · [milvus](https://github.com/milvus-io/milvus) · [qdrant](https://github.com/qdrant/qdrant) | pgvector 0.8 · Milvus 2.x · Qdrant 1.x |
 | Go Concurrency & Context | [pkg.go.dev/context](https://pkg.go.dev/context) | Go 1.21+ (examples on Go 1.27.4) |
 | Go Profiling | [runtime/pprof](https://pkg.go.dev/runtime/pprof) | Go 1.27.4 |
@@ -434,7 +444,8 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 | Viper | [spf13/viper](https://github.com/spf13/viper) | v1.21.0 |
 | OpenSearch | [opensearch-project/OpenSearch](https://github.com/opensearch-project/OpenSearch) | 3.9.0 (Apache-2.0) |
 | VictoriaMetrics / Thanos | [VictoriaMetrics](https://github.com/VictoriaMetrics/VictoriaMetrics) · [thanos-io/thanos](https://github.com/thanos-io/thanos) | v1.156.0 / v0.42.5 |
-| TimescaleDB | [timescale/timescaledb](https://github.com/timescale/timescaledb) | 2.31.0 (PG 16 / 17 / 18) |
+| TimescaleDB | [timescale/timescaledb](https://github.com/timescale/timescaledb) | 2.32.1 (PG 16 / 17 / 18) |
+| Alerting Engineering | [prometheus/alertmanager](https://github.com/prometheus/alertmanager) | v0.35.1 · compared with Grafana Alerting / Nightingale |
 | Casbin | [casbin/casbin](https://github.com/casbin/casbin) | v3.11.0 |
 | Nightingale | [ccfos/nightingale](https://github.com/ccfos/nightingale) | v9.3.0 · Apache-2.0 (donated to CCF ODC in 2022) |
 | gorilla/websocket | [gorilla/websocket](https://github.com/gorilla/websocket) | v1.5.3 (maintenance mode) · RFC 6455 |
@@ -448,6 +459,7 @@ The original convention was a strict "7-section" layout. In practice, a deep man
 | Helm | [helm/helm](https://github.com/helm/helm) | Helm 3.19 / 4.x |
 | ArgoCD | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) | v3.x |
 | Release Strategy | Ingress-NGINX / [apache/apisix](https://github.com/apache/apisix) / [argoproj/argo-rollouts](https://github.com/argoproj/argo-rollouts) | Ingress 1.11+ · APISIX 3.x · Rollouts 1.7+ |
+| Service Mesh | [istio/istio](https://github.com/istio/istio) · [envoyproxy/envoy](https://github.com/envoyproxy/envoy) | Istio 1.31.x · Envoy 1.40.x |
 | CDC | [debezium/debezium](https://github.com/debezium/debezium) · [alibaba/canal](https://github.com/alibaba/canal) | Debezium 3.x · Canal 1.1.8 |
 | Sharding | [apache/shardingsphere](https://github.com/apache/shardingsphere) · [vitessio/vitess](https://github.com/vitessio/vitess) | 5.5.x · 21.x |
 | Sentinel-Go | [alibaba/sentinel-golang](https://github.com/alibaba/sentinel-golang) | v1.0.4 |
@@ -472,7 +484,7 @@ Contributions are very welcome, especially:
 
 | Type | Details |
 | --- | --- |
-| 🆕 New topics | Config centers (Nacos / Apollo), supply-chain security (Trivy / SBOM), service mesh (Istio / Envoy), Apache Pulsar, OpenTelemetry Collector, Iceberg / Paimon, Zanzibar-style ReBAC, … |
+| 🆕 New topics | Supply-chain security (Trivy / SBOM), Apache Pulsar, Iceberg / Paimon, Zanzibar-style ReBAC, … |
 | 🔄 Version bumps | Sync a guide after an upstream release |
 | 🐛 Corrections | Wrong internals, broken code, outdated conclusions |
 | 🛠 Build script | Improve parsing/rendering in `tools/build_html.py` (never hand-edit HTML) |
@@ -552,6 +564,6 @@ You are free to use, copy, modify, merge, publish and distribute these documents
 
 [Guide Index](#2-guide-index) · [Reading Paths](#3-suggested-reading-paths) · [Contributing](#7-contributing) · [中文](./README.md)
 
-<sub>Markdown is the single source of truth · HTML is a build artifact · 70 guides / 35,158 lines · © 2026 Weisg1999</sub>
+<sub>Markdown is the single source of truth · HTML is a build artifact · 74 guides / 39,651 lines · © 2026 Weisg1999</sub>
 
 </div>

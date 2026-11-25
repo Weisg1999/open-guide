@@ -6,8 +6,8 @@
 
 能读、能查、能直接抄代码的「技术手册」，而不是又一份 Hello World。
 
-[![Docs](https://img.shields.io/badge/docs-70%20篇-16a34a?style=for-the-badge)](./README.md)
-[![Lines](https://img.shields.io/badge/正文-35%2C158%20行-0ea5e9?style=for-the-badge)](./README.md)
+[![Docs](https://img.shields.io/badge/docs-74%20篇-16a34a?style=for-the-badge)](./README.md)
+[![Lines](https://img.shields.io/badge/正文-39%2C651%20行-0ea5e9?style=for-the-badge)](./README.md)
 [![Format](https://img.shields.io/badge/format-Markdown%20%2B%20HTML-f59e0b?style=for-the-badge)](./README.md)
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](./LICENSE)
@@ -27,7 +27,7 @@
 
 | 📚 指南 | 📝 正文 | 📄 离线手册 | 🖼️ 架构图 | ✅ 写作规范 | ⚖️ 许可 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **70 篇** | **≈ 35,158 行** | **70 份** | **123 张 SVG** | **7 个必备要素** | **MIT** |
+| **74 篇** | **≈ 39,651 行** | **74 份** | **127 张 SVG** | **7 个必备要素** | **MIT** |
 
 </div>
 
@@ -55,7 +55,7 @@
 | --- | --- |
 | 刚转 Go、补语言基础 | 语言核心 14 篇：泛型 → 反射 → 并发 → GC / 性能 → 测试 → 时区 → 工程分层，每篇都有可运行代码 |
 | 正在做技术选型 | 每篇末尾的横向选型对比；消息、数据库、可观测三组还有跨篇对照 |
-| 线上排障、复盘 | 直接跳每篇的「常见坑」；可观测性 7 篇给出日志 / 指标 / 链路的分工 |
+| 线上排障、复盘 | 直接跳每篇的「常见坑」；可观测性 9 篇给出日志 / 指标 / 链路 / 告警的分工 |
 | 要写团队内部规范 | 7 要素模板 + 构建脚本，fork 后替换主题即可得到自己的手册 |
 
 > 仓库中**不包含任何第三方源码**，只做整理、讲解与二次组织；所有版权归各自上游项目所有（详见 [声明](#八许可证与声明)）。
@@ -68,7 +68,7 @@
 
 | 🔤 语言核心 | 🌐 服务与治理 | 🗄️ 数据存储与检索 | 📨 消息 / 任务 | 🔭 可观测性 | 🐳 部署 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **14** | **14** | **22** | **8** | **7** | **5** |
+| **14** | **15** | **22** | **8** | **9** | **6** |
 
 </div>
 
@@ -93,7 +93,7 @@
 | **Excelize** | OOXML 结构、共享字符串表的内存账、普通 API vs `StreamWriter`、样式共享池、迭代读取、十万行导出与模板填充 | [MD](./excelize/excelize-guide.md) · [HTML](./excelize/excelize-guide.html) |
 | **Go 设计模式** | 哪些 GoF 模式在 Go 里消失 / 变形、functional options、中间件链、策略 = 函数值、观察者 = channel、并发模式与设计模式的区别、何时不该用 | [MD](./golang-design-pattern/golang-design-pattern-guide.md) · [HTML](./golang-design-pattern/golang-design-pattern-guide.html) |
 
-### 🌐 Web、微服务与治理 <sub>14 篇</sub>
+### 🌐 Web、微服务与治理 <sub>15 篇</sub>
 
 | 主题 | 覆盖要点 | 文档 |
 | --- | --- | --- |
@@ -105,6 +105,7 @@
 | **Casbin** | PERM 元模型与求值过程、ACL / RBAC / ABAC / RESTful、`g` 角色继承与多租户 domain、Adapter 与 Watcher 策略同步、Enforcer 并发与缓存、与 OPA 的边界 | [MD](./casbin/casbin-guide.md) · [HTML](./casbin/casbin-guide.html) |
 | **认证：JWT / OAuth2 / OIDC** | JWT 结构与签名算法、校验清单（alg 白名单 / iss / aud / exp）、JWKS 轮换、OAuth2 四种模式与 PKCE、OIDC、refresh 轮换与撤销 | [MD](./auth/auth-guide.md) · [HTML](./auth/auth-guide.html) |
 | **服务治理** | 限流四算法、单机 vs 集群限流、熔断三态与滑动窗口、自适应限流、重试预算与幂等、舱壁隔离、降级形态 | [MD](./service-governance/service-governance-guide.md) · [HTML](./service-governance/service-governance-guide.html) |
+| **配置中心与动态下发** | 长轮询 / Watch / Streaming 三种感知机制、版本与回滚、灰度下发与固定灰度键、本地缓存与磁盘快照兜底、Secret 隔离与审计、客户端原子热更新、跨服务 ack 与版本冲突 | [MD](./config-center/config-center-guide.md) · [HTML](./config-center/config-center-guide.html) |
 | **gorilla/websocket** | 握手与 Origin 校验、帧与消息、单 reader / 单 writer 模型、deadline 与心跳、关闭握手、读上限与背压、水平扩展 | [MD](./websocket/websocket-guide.md) · [HTML](./websocket/websocket-guide.html) |
 | **Sentinel-Go** | 资源与 Entry 生命周期、LeapArray 滑动窗口、快速失败 / Warm Up / 匀速排队、慢调用与异常比例熔断、热点参数限流、规则推送到 etcd / Nacos、与 Gin / gRPC 中间件集成 | [MD](./sentinel/sentinel-guide.md) · [HTML](./sentinel/sentinel-guide.html) |
 | **分布式锁与协调** | 互斥锁 vs 租约 vs fencing token、Redis SETNX + Lua 原子释放、Redlock 争议、etcd Lease / Txn / revision、fencing token 写入侧校验、选主与续约、可重入锁的代价、故障注入测试 | [MD](./distributed-lock/distributed-lock-guide.md) · [HTML](./distributed-lock/distributed-lock-guide.html) |
@@ -123,15 +124,15 @@
 | **GORM** | 链式 API、关联与预加载、事务与 SavePoint、Hook、迁移器、软删除、读写分离插件、泛型接口 | [MD](./gorm/gorm-guide.md) · [HTML](./gorm/gorm-guide.html) |
 | **go-redis** | 连接池与 `Cmdable`、Pipeline vs TxPipeline、`redis.Nil` 语义、Lua 与分布式锁、Stream 消费组、Cluster slot 与 hash tag、缓存三件套 | [MD](./redis/redis-guide.md) · [HTML](./redis/redis-guide.html) |
 | **etcd** | Raft 共识、MVCC 多版本、bbolt B+ 树、Lease / Watch / 分布式锁、clientv3 实战、v3.6 要点 | [MD](./etcd/etcd-guide.md) · [HTML](./etcd/etcd-guide.html) |
-| **InfluxDB 2.x** | Bucket / Token 模型、TSM 存储引擎、Flux 查询、任务与告警、Go 客户端写入查询 | [MD](./influxdb-v2/influxdb-v2-guide.md) · [HTML](./influxdb-v2/influxdb-v2-guide.html) |
-| **InfluxDB 3** | Rust 重写的 FDAP 栈（Flight + DataFusion + Arrow + Parquet）、SQL 查询、对象存储优先、无限基数、Core vs Enterprise 选型 | [MD](./influxdb-v3/influxdb-v3-guide.md) · [HTML](./influxdb-v3/influxdb-v3-guide.html) |
+| **InfluxDB 2.x** | Bucket / Token 模型、TSM 存储引擎与 TSI 索引、shard group 与保留期、Flux 表流语义、Task 与 Alert、备份恢复、Flux → SQL 迁移 | [MD](./influxdb-v2/influxdb-v2-guide.md) · [HTML](./influxdb-v2/influxdb-v2-guide.html) |
+| **InfluxDB 3** | Rust 重写的 FDAP 栈、Catalog 与 Parquet 分层（gen1→gen2→gen3）、Last Value Cache、SQL / Flight SQL、Processing Engine 插件、Core vs Enterprise 选型 | [MD](./influxdb-v3/influxdb-v3-guide.md) · [HTML](./influxdb-v3/influxdb-v3-guide.html) |
 | **MinIO** | S3 兼容对象存储、纠删码、Bucket / Object 模型、分片上传、预签名 URL、2025 起产品线变化 | [MD](./minio/minio-guide.md) · [HTML](./minio/minio-guide.html) |
 | **Elasticsearch** | 倒排索引与 `text`/`keyword`、分析器与 IK 中文分词、NRT refresh 与 segment merge、分片路由与 BM25、Bool Query DSL 与聚合、`search_after` + PIT、Alias/Rollover/ILM 时序索引 | [MD](./elasticsearch/elasticsearch-guide.md) · [HTML](./elasticsearch/elasticsearch-guide.html) |
 | **MongoDB** | BSON 文档模型与 `bson.D` 顺序、WiredTiger 文档级并发、副本集与 oplog、片键三要素与分片路由、聚合管道与 ESR 索引、事务与 Change Streams | [MD](./mongodb/mongodb-guide.md) · [HTML](./mongodb/mongodb-guide.html) |
 | **对象存储新三件套** | MinIO 归档后的 S3 生态、Garage / SeaweedFS / Ceph RGW 架构对比、S3 语义与一致性、各家的适用规模、从 MinIO 迁移、Go SDK 统一访问、分片上传与预签名 URL、生命周期与容量规划 | [MD](./object-storage/object-storage-guide.md) · [HTML](./object-storage/object-storage-guide.html) |
 | **ClickHouse** | part / granule / mark 物理结构、PRIMARY KEY ≠ ORDER BY、表引擎家族与合并行为、跳数索引与 Projection、列级编码与压缩比、写入路径与 mutation / 轻量删除、TTL 冷热分层、分片副本与 Keeper 一致性、建表反例速查、带背压的批量写入器、AggregatingMergeTree 组合器、可刷新物化视图、JOIN 算法与字典、Kafka 幂等摄取、EXPLAIN 与 FINAL 替代写法、扩容与备份、当 Prometheus 长期存储 | [MD](./clickhouse/clickhouse-guide.md) · [HTML](./clickhouse/clickhouse-guide.html) |
 | **OpenSearch** | 从 ES 7.10 分叉与 Apache-2.0 许可、Lucene 倒排与 NRT、分片路由、k-NN 向量检索、ISM 与 Data Streams、opensearch-go 客户端、与 ES 的兼容边界 | [MD](./opensearch/opensearch-guide.md) · [HTML](./opensearch/opensearch-guide.html) |
-| **TimescaleDB** | hypertable 与 chunk 自动分区、`time_bucket`、连续聚合、列式压缩与 segmentby / orderby、retention 与数据分层、唯一索引必须含时间列、与 InfluxDB / ClickHouse 的边界 | [MD](./timescaledb/timescaledb-guide.md) · [HTML](./timescaledb/timescaledb-guide.html) |
+| **TimescaleDB** | hypertable 与 chunk 自动分区、chunk 排除与规划器行为、连续聚合、列式压缩与 segmentby / orderby、retention 与分层、写入并发与 chunk 锁、与业务表 JOIN 的边界、备份与 `pg_upgrade` | [MD](./timescaledb/timescaledb-guide.md) · [HTML](./timescaledb/timescaledb-guide.html) |
 | **向量数据库** | 距离度量与归一化、HNSW 的 M / efConstruction / efSearch、IVF / PQ、pre-filter vs post-filter、RRF 混合检索、pgvector / Milvus / Qdrant 实战 | [MD](./vector-database/vector-database-guide.md) · [HTML](./vector-database/vector-database-guide.html) |
 | **golang-migrate** | 版本表与 dirty 语义、up / down / steps、`embed` + `iofs`、并发与 advisory lock、不可逆迁移、与 goose / atlas 的分工 | [MD](./migrate/migrate-guide.md) · [HTML](./migrate/migrate-guide.html) |
 | **CDC（Debezium / Canal）** | binlog row 模式、快照与增量衔接（GTID / file+pos）、Debezium 事件信封、Canal 伪装从库、outbox 路由、schema 演进、延迟与积压监控、大事务与位点失效 | [MD](./cdc/cdc-guide.md) · [HTML](./cdc/cdc-guide.html) |
@@ -147,7 +148,7 @@
 | --- | --- | --- |
 | **asynq** ⭐ | 本仓库最完整的一篇（1300+ 行）。Redis 分布式任务队列：任务生命周期、延时/重试/死信、优先级与加权队列、任务去重、任务聚合、超时与截止、Prometheus 指标、Asynqmon Web UI 部署 | [MD](./asynq/asynq技术文档与使用手册.md) · [HTML](./asynq/asynq技术文档与使用手册.html) |
 | **Apache Kafka** | 分区与副本、消费者组与 offset、ISR 与 ACK 语义、Go 客户端（segmentio/kafka-go）实战、Kafka 4.x 移除 ZooKeeper | [MD](./kafka/kafka-guide.md) · [HTML](./kafka/kafka-guide.html) |
-| **NATS / JetStream** | Subject 寻址、发布订阅与请求响应、队列组、JetStream 持久化流与消费者、nats.go 实战 | [MD](./nats/nats-guide.md) · [HTML](./nats/nats-guide.html) |
+| **NATS / JetStream** | Subject 寻址与队列组、JetStream 流与三种 Retention、Ack 与重投递控制、消费者形态全谱、死信与消费侧幂等、账户鉴权与 TLS、K8s 部署 | [MD](./nats/nats-guide.md) · [HTML](./nats/nats-guide.html) |
 | **MQTT / EMQX** | 报文与连接生命周期、QoS 0/1/2 握手、会话与 Session Expiry、retained 与遗嘱、共享订阅、paho 实战、EMQX 6.x 与 BSL 许可 | [MD](./mqtt/mqtt-guide.md) · [HTML](./mqtt/mqtt-guide.html) |
 | **robfig/cron** | 标准 5 字段 / 6 字段 cron 表达式、标准解析器扩展（`@every` / `@daily`）、Job 包装器（`SkipIfStillRunning` 等）、时区与并发、自定义 Job | [MD](./robfig-cron/robfig-cron-guide.md) · [HTML](./robfig-cron/robfig-cron-guide.html) |
 | **RabbitMQ / RocketMQ** | Exchange/Queue 路由模型、Publisher Confirm 与手动 ACK、Quorum Queue 与 DLX、CommitLog 顺序写、顺序/事务/定时消息、at-least-once 幂等消费、与 Kafka / NATS / asynq 的边界 | [MD](./rabbitmq/rabbitmq-guide.md) · [HTML](./rabbitmq/rabbitmq-guide.html) |
@@ -156,7 +157,7 @@
 
 > 💡 五篇消息 / 任务文档（Kafka / NATS / asynq / RabbitMQ·RocketMQ / Temporal）末尾都有**横向选型对比表**，可直接用来做技术选型。
 
-### 🔭 可观测性 <sub>7 篇</sub>
+### 🔭 可观测性 <sub>9 篇</sub>
 
 | 主题 | 覆盖要点 | 文档 |
 | --- | --- | --- |
@@ -167,10 +168,12 @@
 | **Grafana Loki** | 只索引标签、不索引正文的成本模型、chunk + TSDB 索引与对象存储、Distributor/Ingester/Querier 路径、LogQL 两段式与解析器、高基数禁忌、compactor 与 retention、Alloy 采集 | [MD](./loki/loki-guide.md) · [HTML](./loki/loki-guide.html) |
 | **VictoriaMetrics / Thanos** | Prometheus 本地 TSDB 的保留期与单机瓶颈、VM 单机与集群版（vminsert / vmselect / vmstorage）、MetricsQL、Thanos Sidecar / Store / Query / Compactor、对象存储降采样与副本去重、两条路线怎么选 | [MD](./victoriametrics/victoriametrics-guide.md) · [HTML](./victoriametrics/victoriametrics-guide.html) |
 | **Nightingale（夜莺）** | 告警控制面定位、业务组 / 机器 / 标签模型、`rule_config` 与 `cron_pattern`、告警引擎分片与心跳、屏蔽 / 订阅 / 通知链、事件管道、v9 内置 TSDB 与 AI / MCP | [MD](./nightingale/nightingale-guide.md) · [HTML](./nightingale/nightingale-guide.html) |
+| **告警系统工程** | 判定状态机与 `for`、fingerprint 与 `group_by` 收敛、抑制与静默、路由升级、幂等通知、恢复闭环、SLO burn rate 与告警质量治理 | [MD](./alerting-engineering/alerting-engineering-guide.md) · [HTML](./alerting-engineering/alerting-engineering-guide.html) |
+| **OpenTelemetry Collector** | receivers / processors / exporters / connectors 的 pipeline 组装、agent 与 gateway 拓扑、tail sampling 的一致性哈希、spanmetrics 与 Exemplar 关联、发送队列与自监控 | [MD](./otel-collector/otel-collector-guide.md) · [HTML](./otel-collector/otel-collector-guide.html) |
 
 > 💡 `Zap` / `slog` 管日志输出、`Loki` 管日志检索、`Prometheus` 管指标、`OpenTelemetry` 管链路，靠统一的 `service.name` 与 `trace_id` 串成完整排障链路。
 
-### 🐳 部署与编排 <sub>5 篇</sub>
+### 🐳 部署与编排 <sub>6 篇</sub>
 
 | 主题 | 覆盖要点 | 文档 |
 | --- | --- | --- |
@@ -179,6 +182,7 @@
 | **Helm** | Chart 目录与四类文件、`.Values` / `.Release` / `.Capabilities` 上下文、values 合并与 `--set` 类型陷阱、`_helpers.tpl`、Hooks 与执行时机、依赖开关、helm diff / rollback、helm-unittest | [MD](./helm/helm-guide.md) · [HTML](./helm/helm-guide.html) |
 | **ArgoCD** | GitOps 控制循环、Application / AppProject / ApplicationSet、selfHeal 与 prune、Sync Waves 与钩子、多集群、SOPS / Sealed Secrets、漂移检测与回滚 | [MD](./argocd/argocd-guide.md) · [HTML](./argocd/argocd-guide.html) |
 | **发布策略** | 蓝绿 / 金丝雀 / A-B / 流量镜像、Ingress 注解与 APISIX traffic-split、Argo Rollouts 自动判定、流量染色透传、数据库 expand-contract、灰度期缓存与 MQ 的坑 | [MD](./release-strategy/release-strategy-guide.md) · [HTML](./release-strategy/release-strategy-guide.html) |
+| **服务网格 Istio / Envoy** | Sidecar 注入与 iptables 劫持、Envoy xDS 四层对象、VirtualService 与 DestinationRule、mTLS 与授权策略、网格遥测接 OTel、多集群与 Ambient 模式、SDK 治理 vs 网格治理的边界 | [MD](./service-mesh/service-mesh-guide.md) · [HTML](./service-mesh/service-mesh-guide.html) |
 
 ---
 
@@ -194,7 +198,7 @@ flowchart TB
 
     subgraph S1["② 三条主线"]
         direction LR
-        SVC["服务开发（14）<br/>Gin · gRPC · Kratos / go-zero<br/>GraphQL · Casbin · 认证 · WebSocket"]
+        SVC["服务开发（15）<br/>Gin · gRPC · Kratos / go-zero<br/>GraphQL · Casbin · 配置中心 · 认证"]
         DATA["数据与检索（22）<br/>MySQL / PG · Redis · ClickHouse<br/>ES / 向量 · 时序 · 对象存储"]
         ASYNC["消息与调度（8）<br/>Kafka · NATS · RabbitMQ<br/>asynq · Temporal · Watermill"]
     end
@@ -203,12 +207,12 @@ flowchart TB
         REL["分布式事务 · CDC · 分库分表<br/>分布式锁 · 幂等 · 分布式 ID · 本地缓存"]
     end
 
-    subgraph S3["④ 可观测性（7 篇）"]
-        OBS["Zap / slog · Prometheus · OTel<br/>Loki · VictoriaMetrics / Thanos · Nightingale"]
+    subgraph S3["④ 可观测性（9 篇）"]
+        OBS["Zap / slog · Prometheus · OTel<br/>Loki · VM / Thanos · Nightingale<br/>告警系统工程 · OTel Collector"]
     end
 
-    subgraph S4["⑤ 部署与交付（5 篇）"]
-        DEP["Docker / K8s · Operator<br/>Helm · ArgoCD · 发布策略"]
+    subgraph S4["⑤ 部署与交付（6 篇）"]
+        DEP["Docker / K8s · Operator<br/>Helm · ArgoCD · 发布策略 · 服务网格"]
     end
 
     BASE --> SVC
@@ -293,18 +297,22 @@ flowchart LR
 | 换 broker 不想改业务 | **Watermill** → Router + 中间件 + Outbox；幂等仍是自己的事 |
 | 编排长周期业务流程 | **Temporal** → 与 asynq（单个异步作业）划清边界 |
 | 需要分布式锁 / 选主 | [分布式锁与协调](./distributed-lock/distributed-lock-guide.md) → Redis 单实例 / etcd / fencing token |
+| 多服务配置与灰度下发 | **配置中心** → 推拉模型 → 固定灰度键与 ack → 配置中心不可用时的降级 |
 | 数据库要拆 | **分库分表** → 分片键与基因法 → 双写迁移；配合 **CDC** 做同步 |
 | CDC 捕获变更 | **CDC** → binlog 格式 → 快照衔接 → Debezium / Canal 信封 |
 | 多时序库统一告警 | **Nightingale** → 规则与通知收口，值班升级另接 PagerDuty / FlashDuty |
+| 告警从判定到闭环 | **告警系统工程** → fingerprint / `group_by` 收敛 → 抑制与升级 → 恢复通知 |
 
 ### 可观测、部署与选型
 
 | 你的目标 | 建议顺序 |
 | --- | --- |
 | 建立可观测性 | **Zap** → **Prometheus** → **OpenTelemetry**（日志 / 指标 / 链路，用 `trace_id` 串联）→ **Loki** |
+| 遥测数据要加工与路由 | **OTel Collector** → pipeline 组装 → tail sampling → spanmetrics / 脱敏 → 自监控 |
 | 搭低成本日志检索 | **slog / Zap**（输出）→ **Loki**（检索）→ 用 `trace_id` 跳到 OpenTelemetry 链路 |
 | Prometheus 指标要长期保留 | **VictoriaMetrics / Thanos** → 先判断是「单机扩容」还是「多集群全局查询」 |
 | 上线部署与发布 | **Docker / K8s** → 配合 Zap stdout 日志、Prometheus 探针与优雅关闭 |
+| 服务间治理要下沉 | **服务网格** → 注入与劫持 → 流量路由 → mTLS / 授权 → 遥测接 Collector |
 | 要扩展 K8s API | **Kubernetes Operator** → CRD + Reconcile，先确认 Helm 是否够用 |
 | 用 Helm 管理环境差异 | **Helm** → values 合并 → `_helpers.tpl` → Hooks → `helm diff` |
 | 做 GitOps 与渐进式发布 | **ArgoCD** → selfHeal / prune → **发布策略** 做灰度判定与回滚 |
@@ -345,14 +353,14 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 
 > ⚠️ HTML 是**构建产物**，由 `tools/build_html.py` 从同名 Markdown 生成，**请勿直接编辑**；若发现不一致，一律以 **Markdown 为准**。
 
-> 🌐 **在线版**：<https://weisg1999.github.io/open-guide/> —— 带搜索与分类筛选的入口页，70 篇单文件 HTML 都可直接阅读。GitHub 网页上点 `.html` 文件只会显示源码，这是平台限制；要看渲染后的页面，用在线版或本地打开。
+> 🌐 **在线版**：<https://weisg1999.github.io/open-guide/> —— 带搜索与分类筛选的入口页，74 篇单文件 HTML 都可直接阅读。GitHub 网页上点 `.html` 文件只会显示源码，这是平台限制；要看渲染后的页面，用在线版或本地打开。
 
 生成脚本只用 Python 3 标准库，零第三方依赖。**正文 100% 来自 Markdown**；下面三份文件只承载展示层数据，全部纳入版本控制，因此 HTML 可完整复现：
 
 | 文件 | 作用 |
 |---|---|
 | [`tools/themes.json`](./tools/themes.json) | 每篇的配色、Hero 副标题与标签 |
-| [`tools/fragments.json`](./tools/fragments.json) | SVG 架构图、要点卡片、提示框等视觉增强（Markdown 无对应源），按章节锚点注入，共 462 块 / 123 张图 |
+| [`tools/fragments.json`](./tools/fragments.json) | SVG 架构图、要点卡片、提示框等视觉增强（Markdown 无对应源），按章节锚点注入，共 474 块 / 127 张图 |
 | [`tools/anchor_map.json`](./tools/anchor_map.json) | 旧版手工 HTML 的语义锚点 → 标题 slug 映射，保证增强块内的跳转不断链 |
 
 新增主题无需改构建配置：脚本自动发现 `*/*.md`，未配置配色时按目录名分配稳定色板。CI（[`.github/workflows/check-html.yml`](./.github/workflows/check-html.yml)）在每次 push / PR 执行 `--check --audit`，从机制上杜绝漂移。
@@ -387,7 +395,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 ## 六、上游项目与版本对照
 
 <details>
-<summary><b>展开完整对照表（70 项）</b></summary>
+<summary><b>展开完整对照表（74 项）</b></summary>
 
 | 文档 | 上游仓库 | 文档对应版本 |
 | --- | --- | --- |
@@ -396,7 +404,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 | Gin | [gin-gonic/gin](https://github.com/gin-gonic/gin) | v1.12.0 |
 | go-zero | [zeromicro/go-zero](https://github.com/zeromicro/go-zero) | v1.10.3 |
 | GORM | [go-gorm/gorm](https://github.com/go-gorm/gorm) | v1.31.2 |
-| InfluxDB | [influxdata/influxdb](https://github.com/influxdata/influxdb) | 2.9.1（2.x 维护线）/ 3 Core（3.12） |
+| InfluxDB | [influxdata/influxdb](https://github.com/influxdata/influxdb) | 2.10.1（2.x 维护线）/ 3.12 |
 | Kafka | [apache/kafka](https://github.com/apache/kafka) | 4.x |
 | Kratos | [go-kratos/kratos](https://github.com/go-kratos/kratos) | v3.0.0 |
 | MinIO | [minio/minio](https://github.com/minio/minio) | 社区版已归档（2026-04，最后 2025-10-15） |
@@ -409,6 +417,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 | MySQL | [mysql/mysql-server](https://github.com/mysql/mysql-server) | 9.7 LTS / 26.x Innovation · go-sql-driver v1.x |
 | Prometheus | [prometheus/prometheus](https://github.com/prometheus/prometheus) | 3.x · client_golang v1.x |
 | OpenTelemetry | [open-telemetry/opentelemetry-go](https://github.com/open-telemetry/opentelemetry-go) | Go SDK v1.x · OTLP |
+| OpenTelemetry Collector | [open-telemetry/opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-collector) | core / contrib v0.166.0 |
 | Elasticsearch | [elastic/elasticsearch](https://github.com/elastic/elasticsearch) | 9.x · go-elasticsearch v9 |
 | MongoDB | [mongodb/mongo](https://github.com/mongodb/mongo) | 9.0 · mongo-go-driver v2.x |
 | ClickHouse | [ClickHouse/ClickHouse](https://github.com/ClickHouse/ClickHouse) | 26.x · clickhouse-go v2 |
@@ -426,6 +435,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 | Go 测试与可测性 | [pkg.go.dev/testing](https://pkg.go.dev/testing) | Go 1.27.4 · testify v1.x · testcontainers-go v0.4x |
 | 时区与时间处理 | [pkg.go.dev/time](https://pkg.go.dev/time) | Go 1.27.4 · IANA tzdata 2026 |
 | 服务治理 | [alibaba/sentinel-golang](https://github.com/alibaba/sentinel-golang) · [sony/gobreaker](https://github.com/sony/gobreaker) | x/time/rate v0.16 · gobreaker v2.4 · sentinel v1.x |
+| 配置中心 | [alibaba/nacos](https://github.com/alibaba/nacos) · [etcd-io/etcd](https://github.com/etcd-io/etcd) | Nacos 3.3.x · Apollo 2.4.x · etcd v3.7 · Consul 2.0.x |
 | 向量数据库 | [pgvector](https://github.com/pgvector/pgvector) · [milvus](https://github.com/milvus-io/milvus) · [qdrant](https://github.com/qdrant/qdrant) | pgvector 0.8 · Milvus 2.x · Qdrant 1.x |
 | Go 并发与 Context | [pkg.go.dev/context](https://pkg.go.dev/context) | Go 1.21+（示例 Go 1.27.4） |
 | Go 性能剖析 | [runtime/pprof](https://pkg.go.dev/runtime/pprof) | Go 1.27.4 |
@@ -434,7 +444,8 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 | Viper | [spf13/viper](https://github.com/spf13/viper) | v1.21.0 |
 | OpenSearch | [opensearch-project/OpenSearch](https://github.com/opensearch-project/OpenSearch) | 3.9.0（Apache-2.0） |
 | VictoriaMetrics / Thanos | [VictoriaMetrics](https://github.com/VictoriaMetrics/VictoriaMetrics) · [thanos-io/thanos](https://github.com/thanos-io/thanos) | v1.156.0 / v0.42.5 |
-| TimescaleDB | [timescale/timescaledb](https://github.com/timescale/timescaledb) | 2.31.0（PG 16 / 17 / 18） |
+| TimescaleDB | [timescale/timescaledb](https://github.com/timescale/timescaledb) | 2.32.1（PG 16 / 17 / 18） |
+| 告警系统工程 | [prometheus/alertmanager](https://github.com/prometheus/alertmanager) | v0.35.1 · Grafana Alerting / Nightingale 对照 |
 | Casbin | [casbin/casbin](https://github.com/casbin/casbin) | v3.11.0 |
 | Nightingale | [ccfos/nightingale](https://github.com/ccfos/nightingale) | v9.3.0 · Apache-2.0（2022 年捐赠 CCF ODC） |
 | gorilla/websocket | [gorilla/websocket](https://github.com/gorilla/websocket) | v1.5.3（维护模式）· RFC 6455 |
@@ -448,6 +459,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 | Helm | [helm/helm](https://github.com/helm/helm) | Helm 3.19 / 4.x |
 | ArgoCD | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) | v3.x |
 | 发布策略 | Ingress-NGINX / [apache/apisix](https://github.com/apache/apisix) / [argoproj/argo-rollouts](https://github.com/argoproj/argo-rollouts) | Ingress 1.11+ · APISIX 3.x · Rollouts 1.7+ |
+| 服务网格 | [istio/istio](https://github.com/istio/istio) · [envoyproxy/envoy](https://github.com/envoyproxy/envoy) | Istio 1.31.x · Envoy 1.40.x |
 | CDC | [debezium/debezium](https://github.com/debezium/debezium) · [alibaba/canal](https://github.com/alibaba/canal) | Debezium 3.x · Canal 1.1.8 |
 | 分库分表 | [apache/shardingsphere](https://github.com/apache/shardingsphere) · [vitessio/vitess](https://github.com/vitessio/vitess) | 5.5.x · 21.x |
 | Sentinel-Go | [alibaba/sentinel-golang](https://github.com/alibaba/sentinel-golang) | v1.0.4 |
@@ -472,7 +484,7 @@ python tools/build_index.py --check           # 校验首页是否漂移（CI �
 
 | 类型 | 说明 |
 | --- | --- |
-| 🆕 新增主题 | 配置中心（Nacos / Apollo）、供应链安全（Trivy / SBOM）、服务网格（Istio / Envoy）、Apache Pulsar、OpenTelemetry Collector、Iceberg / Paimon、Zanzibar 风格 ReBAC…… |
+| 🆕 新增主题 | 供应链安全（Trivy / SBOM）、Apache Pulsar、Iceberg / Paimon、Zanzibar 风格 ReBAC…… |
 | 🔄 版本更新 | 上游发布新版本后同步文档 |
 | 🐛 纠错 | 原理描述、代码错误、过期结论 |
 | 🛠 构建脚本 | 改进 `tools/build_html.py` 的解析与渲染（请勿直接手改 HTML） |
@@ -552,6 +564,6 @@ Copyright (c) 2026 Weisg1999
 
 [文档目录](#二文档目录) · [阅读路径](#三推荐的阅读路径) · [参与贡献](#七贡献) · [English](./README_EN.md)
 
-<sub>Markdown 是唯一真源 · HTML 由构建脚本生成 · 70 篇 / 35,158 行 · © 2026 Weisg1999</sub>
+<sub>Markdown 是唯一真源 · HTML 由构建脚本生成 · 74 篇 / 39,651 行 · © 2026 Weisg1999</sub>
 
 </div>

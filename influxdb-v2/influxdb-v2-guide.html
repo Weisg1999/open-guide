@@ -95,19 +95,34 @@
   <div class="logo">InfluxDB 2.x<span class="ver">v2.9</span></div>
   <div class="sub">时序数据库 · TSM + Flux</div>
   <a href="#1-项目简介">1. 项目简介</a>
-  <a class="sub-link" href="#启动">启动</a>
+  <a class="sub-link" href="#11-启动">1.1 启动</a>
+  <a class="sub-link" href="#12-部署形态矩阵">1.2 部署形态矩阵</a>
+  <a class="sub-link" href="#13-三代坐标">1.3 三代坐标</a>
+  <a class="sub-link" href="#14-单进程内组件图">1.4 单进程内组件图</a>
   <a href="#2-数据模型">2. 数据模型</a>
   <a class="sub-link" href="#21-line-protocol行协议">2.1 Line Protocol（行协议）</a>
   <a class="sub-link" href="#22-series-与基数cardinality-v2-的命门">2.2 Series 与基数（Cardinality）—— v2 的命门</a>
   <a class="sub-link" href="#23-bucket-organization-token">2.3 Bucket / Organization / Token</a>
+  <a class="sub-link" href="#24-时间戳精度与重复点">2.4 时间戳、精度与重复点</a>
+  <a class="sub-link" href="#25-shard-group-与-retention-policy-的物理含义">2.5 Shard group 与 retention policy 的物理含义</a>
+  <a class="sub-link" href="#26-field-类型与-schema-演化">2.6 field 类型与 schema 演化</a>
   <a href="#3-存储与查询原理">3. 存储与查询原理</a>
   <a class="sub-link" href="#31-tsm-引擎time-structured-merge-tree">3.1 TSM 引擎（Time-Structured Merge Tree）</a>
   <a class="sub-link" href="#32-flux-查询语言">3.2 Flux 查询语言</a>
   <a class="sub-link" href="#33-tasks内置任务调度">3.3 Tasks：内置任务调度</a>
+  <a class="sub-link" href="#34-flux-的表流语义">3.4 Flux 的表流语义</a>
+  <a class="sub-link" href="#35-alertchecks-notification-rules-endpoints">3.5 Alert：checks + notification rules + endpoints</a>
+  <a class="sub-link" href="#36-influxql-兼容层">3.6 InfluxQL 兼容层</a>
+  <a class="sub-link" href="#37-tsi-索引结构与运维">3.7 TSI 索引结构与运维</a>
+  <a class="sub-link" href="#38-一次查询的完整执行路径">3.8 一次查询的完整执行路径</a>
   <a href="#4-使用实战go">4. 使用实战（Go）</a>
   <a class="sub-link" href="#41-写入">4.1 写入</a>
   <a class="sub-link" href="#42-查询flux">4.2 查询（Flux）</a>
   <a class="sub-link" href="#43-生态工具">4.3 生态工具</a>
+  <a class="sub-link" href="#44-参数化查询与注入防护">4.4 参数化查询与注入防护</a>
+  <a class="sub-link" href="#45-管理-apibucket-task-authorization">4.5 管理 API：bucket / task / authorization</a>
+  <a class="sub-link" href="#46-备份恢复与迁移导出">4.6 备份、恢复与迁移导出</a>
+  <a class="sub-link" href="#47-flux-sql-迁移手册">4.7 Flux → SQL 迁移手册</a>
   <a href="#5-运维要点">5. 运维要点</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-v2-v3-演进对照">7. v2 → v3 演进对照</a>
@@ -120,18 +135,35 @@
 <p style="opacity:.8;font-size:13.5px">时序数据库 · TSM + Flux</p>
 <div class="meta"><span>v2.9（维护线）</span><span>TSM 引擎</span><span>Flux 语言</span><span>Line Protocol</span><span>Org / Bucket / Token</span></div>
 </div>
-<blockquote><p>面向时序数据的开源数据库 v2 世代：TSM 存储引擎 + Flux 查询语言 + Bucket/Token 模型。 仓库：<a href="https://github.com/influxdata/influxdb">https://github.com/influxdata/influxdb</a>　|　主线：2.9.1（2.x 维护线；官方主线已转向 3.x，见姊妹篇）</p></blockquote>
+<blockquote><p>面向时序数据的开源数据库 v2 世代：TSM 存储引擎 + Flux 查询语言 + Bucket/Token 模型。 仓库：<a href="https://github.com/influxdata/influxdb">https://github.com/influxdata/influxdb</a>　|　主线：2.10.1（2026-11 的 2.x 维护线；2.9.1 为前一条维护线，2.7 存量最多）</p></blockquote>
 <section data-anchor="1-项目简介">
 <h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2><div class="danger"><b>⚠️ 版本现状（重要）：</b><span>InfluxData 的开发重心已转向 <b>v3</b>（Rust 重写）。2.7 处于<b>维护状态</b>（安全与缺陷修复），Flux 语言在新版本中不再支持。存量 2.x 集群仍大量运行于生产（含云厂商托管版本），学习价值在于运维存量系统与理解时序模型；<b>新项目建议评估 v3</b>（见第 7 章对照）。</span></div>
 <p>InfluxDB 是专门为<strong>时序数据</strong>（时间戳 + 指标 + 事件）设计的数据库，是 DevOps 监控、IoT 传感、金融tick 数据领域的老牌王者。v2（2020）相对 v1 的革新在于：</p>
 <ul><li><strong>一体化平台</strong>：数据库 + Web UI + 任务调度 + 告警（Alert）+ Dashboard 全部内置，单二进制；</li><li><strong>Flux 查询语言</strong>：函数式数据脚本语言，支持跨源 join、复杂转换；</li><li><strong>Bucket / Org / Token 模型</strong>：取代 v1 的 database/retention policy，权限以 API Token 精细化发放；</li><li>统一了 v1 时代 "influxdb + kapacitor + chronograf" 三件套的职责。</li></ul>
-<p>⚠️ <strong>版本现状（重要）</strong>：InfluxData 的开发重心已转向 v3（Rust 重写，见姊妹篇）。2.x 维护线已到 <strong>2.9.1</strong>（2.7 仍是存量部署最多的版本），仅做安全与缺陷修复；Flux 在 3.x 中不再支持。<strong>存量 2.x 集群仍大量运行于生产</strong>（含云厂商托管版本），学习价值在于运维存量系统与理解时序模型；新项目建议评估 v3。</p>
-<h3 id="启动">启动</h3>
+<p>⚠️ <strong>版本现状（重要）</strong>：InfluxData 的开发重心已转向 v3（Rust 重写，见姊妹篇）。2.x 维护线已到 <strong>2.10.1</strong>（2026-11；2.9.1 为前一条维护线，2.7 仍是存量部署最多的版本），仅做安全与缺陷修复；Flux 在 3.x 中不再支持。<strong>存量 2.x 集群仍大量运行于生产</strong>（含云厂商托管版本），学习价值在于运维存量系统与理解时序模型；新项目建议评估 v3。</p>
+<h3 id="11-启动">1.1 启动</h3>
 <pre><code class="lang-bash">docker run -d -p 8086:8086 \
   -v influxdb-data:/var/lib/influxdb2 \
   influxdb:2.7
 # 打开 http://localhost:8086 完成初始化（org/bucket/admin token）</code></pre>
 <p>Go 客户端：<code>go get github.com/influxdata/influxdb-client-go/v2</code></p>
+<h3 id="12-部署形态矩阵">1.2 部署形态矩阵</h3>
+<p>四种形态的能力边界差一个数量级，选型先看「能否接受单点」。</p>
+<div class="table-wrap"><table><thead><tr><th>形态</th><th>组成</th><th>能力边界</th><th>典型场景</th></tr></thead><tbody><tr><td>OSS 单节点</td><td><code>influxd</code> 单进程 + 本地磁盘</td><td>无副本、无水平扩展；故障恢复依赖备份</td><td>中小规模监控、边缘节点、开发环境</td></tr><tr><td>Enterprise 1.x</td><td>meta 节点（Raft）+ data 节点</td><td>有分片与副本，但产品线停在 1.x（InfluxQL + database/RP）</td><td>需要 HA 的 v1 存量集群</td></tr><tr><td>Cloud（托管）</td><td>服务端托管，暴露 v2 API</td><td>免运维，有配额与保留期上限；产品线细节以官网为准（截至 2026-11）</td><td>不愿自建、数据量可预期</td></tr><tr><td>K8s Helm</td><td><code>influxdata/influxdb2</code> chart（StatefulSet + PVC）</td><td>本质仍是单节点 OSS，Pod 重建依赖 PVC 与备份</td><td>已在 K8s 上的统一交付</td></tr></tbody></table></div>
+<ul><li>OSS 2.x 没有官方集群方案：横向扩展只能靠上层分片（按 host/region 拆多个实例）或双写。</li><li>Helm chart 不改变存储语义：单副本、单 PVC，滚动升级仍有停机窗口。</li></ul>
+<h3 id="13-三代坐标">1.3 三代坐标</h3>
+<div class="table-wrap"><table><thead><tr><th>世代</th><th>起始</th><th>查询语言</th><th>数据模型</th><th>集群能力</th></tr></thead><tbody><tr><td>v1</td><td>2016</td><td>InfluxQL</td><td>database + retention policy</td><td>仅 Enterprise 提供</td></tr><tr><td>v2</td><td>2020</td><td>Flux（+ InfluxQL 兼容层）</td><td>org + bucket + token</td><td>OSS 单节点</td></tr><tr><td>v3</td><td>2023 起（Beta 起步）</td><td>SQL（DataFusion）+ InfluxQL</td><td>database/table，Parquet 落对象存储</td><td>Core 单进程 / Enterprise 多节点</td></tr></tbody></table></div>
+<p>一句话坐标：<strong>v2 是「能力最全的单机时序平台」，v1 是「集群化的老模型」，v3 是「对象存储 + SQL 的分析底座」</strong>。</p>
+<h3 id="14-单进程内组件图">1.4 单进程内组件图</h3>
+<pre><code class="lang-text">influxd（单进程，默认 :8086）
+├── HTTP API        /api/v2/write   /api/v2/query   /api/v2/tasks   /api/v2/checks
+│                   /write /query（1.x 兼容，需 DBRP 映射）
+├── 查询引擎        Flux 编译与执行 · InfluxQL 解析（DBRP 路由到 bucket）
+├── 存储引擎        WAL → cache → TSM 文件（分层 compaction） + TSI 索引
+├── 任务调度        task scheduler：Flux 定时任务、checks、notification rules
+├── 告警链路        check → status(_level) → notification rule → endpoint
+└── 元数据          influxd.bolt：org / bucket / token / dashboard / task 定义</code></pre>
+<ul><li>组件共享进程内存：查询高峰与 TSI 索引争抢同一份 RAM，这是单机容量规划的核心矛盾。</li><li>任务与告警走同一条调度器，task 堆积会推迟 check 执行，表现为告警延迟。</li></ul>
 <hr>
 
 </section>
@@ -302,6 +334,39 @@
     <figcaption>图 3 · 权限模型：Org 隔离租户，Bucket = 数据库 + 保留策略，Token 按 org / bucket / 读写粒度最小化授权</figcaption>
   </div>
 <ul><li><strong>Organization</strong>：多租户顶层隔离；</li><li><strong>Bucket</strong>：数据库 + 保留策略合体（<code>my-bucket</code> 保留 30 天）；</li><li><strong>Token</strong>：按 org/bucket/读写粒度授权的 API 凭证，替代 v1 的用户名密码。</li></ul>
+<h3 id="24-时间戳精度与重复点">2.4 时间戳、精度与重复点</h3>
+<p>写入端通过 <code>precision</code> 声明时间戳单位，服务端不再猜。</p>
+<div class="table-wrap"><table><thead><tr><th><code>precision</code></th><th>单位</th><th>典型来源</th></tr></thead><tbody><tr><td><code>ns</code>（默认）</td><td>纳秒</td><td>Go <code>time.Time</code>、Telegraf 默认</td></tr><tr><td><code>us</code></td><td>微秒</td><td>部分 Java/JS SDK</td></tr><tr><td><code>ms</code></td><td>毫秒</td><td>浏览器 <code>Date.now()</code>、日志系统</td></tr><tr><td><code>s</code></td><td>秒</td><td>脚本、SNMP 采集、Unix 时间戳直出</td></tr></tbody></table></div>
+<pre><code class="lang-bash"># 秒级时间戳必须显式声明 precision，否则被当作 1970 年前后的纳秒值
+curl -XPOST 'http://localhost:8086/api/v2/write?org=my-org&amp;bucket=raw&amp;precision=s' \
+  --data-binary 'cpu,host=node1 usage_idle=91.2 1735689600'</code></pre>
+<ul><li><strong>省略时间戳</strong>：服务端取接收时刻（UTC）。批量补数据时省略时间戳 = 全量挤在同一秒，后续无法按事件时间查询。</li><li><strong>重复点判定</strong>：<code>measurement + tag set + timestamp</code> 三要素相同即为同一点。官方语义是「field set 取并集，冲突以新写入为准」——即<strong>逐 field 的 last write wins</strong>，不报错、不累加。</li><li><strong>跨精度截断陷阱</strong>：先以 <code>ms</code> 写入、再以 <code>ns</code> 写入同一逻辑时刻，会得到两个不同纳秒值的点 → 存储翻倍、<code>mean()</code> 重复计入；反向（ns 写入后用 s 精度覆盖）则被截断成整秒，可能覆盖相邻数据。</li><li>规避：整条写入链路统一一种精度；SDK 侧显式设 <code>time.Time</code>，不要依赖「服务器时间」。</li></ul>
+<h3 id="25-shard-group-与-retention-policy-的物理含义">2.5 Shard group 与 retention policy 的物理含义</h3>
+<p>bucket 的 <code>retention period</code> 决定数据保留多久，<code>shard group duration</code> 决定<strong>按多大时间块落盘</strong>，两者共同决定目录结构与 compaction 范围。</p>
+<pre><code class="lang-text">~/.influxdbv2/
+├── influxd.bolt                            # 元数据（org/bucket/token/task/check）
+└── engine/
+    ├── wal/&lt;bucketID&gt;/autogen/&lt;shardID&gt;/   # 写前日志
+    └── data/&lt;bucketID&gt;/autogen/&lt;shardID&gt;/  # TSM 文件 + index/（tsi1 分区索引）</code></pre>
+<ul><li>bucket 在存储层映射为「database + 默认 retention policy（<code>autogen</code>）」，所以路径里多一层，属正常现象。</li></ul>
+<ul><li>一个 shard group 覆盖一个时间窗；OSS 里一个 shard group 通常只含一个 shard。</li><li>compaction 以 shard 为单位：冷 shard 全量合并，热 shard 只做分层合并。</li><li>保留期删除同样以 shard group 为粒度——<strong>只删冷 shard</strong>，回填进过期区间的数据会滞留到下次冷化。</li></ul>
+<p>默认值与选择建议（官方按保留期分档）：</p>
+<div class="table-wrap"><table><thead><tr><th>保留期</th><th>默认 shard group duration</th><th>说明</th></tr></thead><tbody><tr><td>小于 2 天</td><td><code>1h</code></td><td>短保留、高频删，块小便于快速过期</td></tr><tr><td>2 天 ~ 6 个月</td><td><code>1d</code></td><td>主流监控桶的默认档</td></tr><tr><td>大于 6 个月</td><td><code>7d</code></td><td>大块利于压缩比，代价是删除粒度粗</td></tr></tbody></table></div>
+<ul><li>自定义：<code>influx bucket create --shard-group-duration 2d</code>，<strong>必须短于保留期</strong>（OSS 独有参数，Cloud 不生效）。</li><li>shard 过多：文件句柄与 compaction 并发压力上升，启动扫描变慢，索引文件碎片化。</li><li>shard 过少：单 shard 体积巨大，compaction 一次搬运数十 GB，回填会长时间占用 IO；删除粒度粗，过期数据多留数天。</li><li>经验档位：保留 1~3 天用 <code>1h</code>；30 天用 <code>1d</code>；90 天以上用 <code>7d</code>。改 shard 跨度只影响<strong>新建</strong>的 shard group。</li></ul>
+<h3 id="26-field-类型与-schema-演化">2.6 field 类型与 schema 演化</h3>
+<p>field 类型是 <strong>measurement 级</strong> 的隐式 schema，写入时自动推断，推断后不可变。</p>
+<pre><code class="lang-text"># 先写 float，再写 string：整批被拒，返回 400
+partial write: field type conflict: input field "value" on measurement "cpu"
+is type string, already exists as type float dropped=1</code></pre>
+<ul><li><strong>类型冲突</strong>：同 measurement 下同 field key 只允许一种类型（float / integer / unsigned / string / boolean）。冲突导致<strong>整批失败</strong>，不是跳过单点。</li><li><strong>tag 与 field 同名</strong>：同一个 key 不能既是 tag 又是 field，写入报错。改名的代价是重建 series，必须在建模阶段定稿。</li><li><strong>新增 field 是免费的</strong>：新 key 只增加列，不改已有 series；同一 measurement 下不同点可只带部分 field（稀疏列）。</li><li><strong>改类型不是免费的</strong>：只能新建 field key（如 <code>value_str</code>）或新建 measurement，双写过渡 + 查询侧 UNION。</li><li><strong>命名空间</strong>：<code>_</code> 前缀被系统保留（<code>_time</code>、<code>_value</code>、<code>_field</code>、<code>_measurement</code>），measurement / tag key / field key 都不能以 <code>_</code> 开头。</li></ul>
+<p>schema 体检（上线前后各跑一次，比对差异）：</p>
+<pre><code class="lang-flux">import "influxdata/influxdb/schema"
+
+schema.measurements(bucket: "raw")
+schema.measurementFieldKeys(bucket: "raw", measurement: "cpu")
+schema.tagValues(bucket: "raw", tag: "host")</code></pre>
+<p>基数体检用离线工具，避免大桶上跑查询拖垮实例：</p>
+<pre><code class="lang-bash">influxd inspect report-tsi -b &lt;bucketID&gt; --data-path ~/.influxdbv2/engine/data -t 20</code></pre>
 <hr>
 
 </section>
@@ -382,7 +447,7 @@
               .tsm 文件（按时间分块、列式压缩，Level 层级 compaction）</code></pre>
 <ul><li><strong>写路径</strong>：先进 WAL（顺序写保证持久性），随后 flush 成只读 <code>.tsm</code> 文件，后台按 level 合并压缩；</li><li><strong>压缩算法</strong>（时序数据的红利）：时间戳用 delta-of-delta、浮点用 Gorilla XOR 编码、字符串用 snappy——监控类数据常见 10x+ 压缩比；</li><li><strong>TSI 索引</strong>：倒排索引（tag → series），v2 内存占用的主要来源，也是基数敏感的根源；</li><li>查询：Flux/InfluxQL 编译为逻辑计划 → 按 series 定位 tsm 块 → 解压 → 聚合。</li></ul>
 <h3 id="32-flux-查询语言">3.2 Flux 查询语言</h3>
-<pre><code class="lang-js">from(bucket: "metrics")
+<pre><code class="lang-flux">from(bucket: "metrics")
   |&gt; range(start: -1h)                          // 时间范围必须显式指定
   |&gt; filter(fn: (r) =&gt; r._measurement == "cpu")
   |&gt; filter(fn: (r) =&gt; r._field == "usage_idle")
@@ -430,13 +495,81 @@
     </svg>
     <figcaption>图 5 · 降采样管道：Task 每 5m 把 raw 桶聚合成均值写入 agg-5m 桶——短保留 + 长保留组合控制存储成本</figcaption>
   </div>
-<pre><code class="lang-js">option task = {name: "downsample-5m", every: 5m}
+<pre><code class="lang-flux">option task = {name: "downsample-5m", every: 5m}
 
 from(bucket: "raw")
   |&gt; range(start: -task.every)
   |&gt; aggregateWindow(every: 5m, fn: mean)
   |&gt; to(bucket: "agg-5m", org: "my-org")        // 原始桶保留 1d，聚合桶保留 90d</code></pre>
 <p>典型的<strong>降采样（downsampling）管道</strong>：raw bucket 短保留 + 聚合 bucket 长保留，控制存储成本。任务也用于告警（to() 到 notification endpoint）与数据修整。</p>
+<h3 id="34-flux-的表流语义">3.4 Flux 的表流语义</h3>
+<p>Flux 的执行模型是「表的流」：一个查询返回 <code>stream[table]</code>，表内按 group key 分区，算子逐表作用。</p>
+<ul><li><strong>四列约定</strong>：<code>_time</code>（时间）、<code>_value</code>（值）、<code>_field</code>（field key）、<code>_measurement</code>（measurement）；<code>range()</code> 额外注入 <code>_start</code>、<code>_stop</code>，并进入 group key。</li><li><strong>group key 决定表的切分</strong>：<code>from()</code> 后默认按 <code>_measurement</code>、<code>_field</code> 与全部 tag 切表，一个 tag 组合 = 一张表。</li><li><strong>pivot</strong>：行转列，把 <code>_field</code> 或某个 tag 的取值变成列名；<strong>必须先 <code>group()</code> 清空 group key</strong>，否则每张表只有一个取值，转出来还是单列。</li><li><strong>join</strong>：按 <code>on</code> 列等值连接两张表，默认 inner；<code>join()</code> 已弃用，新代码用 <code>join.inner()</code>。</li><li><strong>union</strong>：垂直拼接多个流，不改行内容，输出 schema 是各输入的并集。</li><li><strong>group</strong>：只重设 group key，不搬数据；<code>mode: "by"</code> / <code>"except"</code> 决定按列分组还是排除列。</li><li><strong>yield 多次输出</strong>：一个脚本内多个 <code>yield()</code> → 多个结果集，客户端按 <code>result</code> 区分；<code>to()</code> 不能挂在多 yield 之后。</li><li><strong>createEmpty</strong>：<code>aggregateWindow</code> 默认 <code>true</code>，空窗口产出空表（用于对齐时间轴）；selector 类函数（<code>first</code>/<code>last</code>/<code>max</code>）会丢弃空表。</li></ul>
+<p>三个真实例子说明「为什么 Flux 写起来别扭」：</p>
+<pre><code class="lang-flux">// 例 1：想要宽表（host 作为列），必须先清空 group key
+from(bucket: "metrics")
+  |&gt; range(start: -1h)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu" and r._field == "usage_idle")
+  |&gt; group()                                    // 关键：否则每张表只有一个 host
+  |&gt; pivot(rowKey: ["_time"], columnKey: ["host"], valueColumn: "_value")</code></pre>
+<pre><code class="lang-flux">// 例 2：两个 measurement 对比，join 前必须把 group key 对齐
+cpu = from(bucket: "metrics") |&gt; range(start: -1h)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu" and r._field == "usage_idle")
+  |&gt; group(columns: ["host"]) |&gt; mean()
+
+mem = from(bucket: "metrics") |&gt; range(start: -1h)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "mem" and r._field == "used_percent")
+  |&gt; group(columns: ["host"]) |&gt; mean()
+
+join(tables: {c: cpu, m: mem}, on: ["host"])    // 只支持 inner，且不自动对齐时间戳</code></pre>
+<pre><code class="lang-flux">// 例 3：多次 yield = 多个结果集，下游消费方必须区分 result
+data = from(bucket: "metrics") |&gt; range(start: -1h)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu")
+
+data |&gt; mean() |&gt; yield(name: "mean")
+data |&gt; max()  |&gt; yield(name: "max")</code></pre>
+<ul><li>别扭的根源：<strong>SQL 的心智模型是「行 × 列」，Flux 是「表 × group key」</strong>。过滤、聚合、透视都要先问「当前表的 group key 是什么」。</li><li>常见事故：<code>pivot</code> 后列名冲突、<code>join</code> 返回空、<code>aggregateWindow</code> 后 tag 列消失——全部源于 group key 与列集不匹配。</li></ul>
+<h3 id="35-alertchecks-notification-rules-endpoints">3.5 Alert：checks + notification rules + endpoints</h3>
+<p>告警是三个对象的组合：check 产出状态，notification rule 决定发不发，endpoint 决定发到哪。</p>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>判定逻辑</th><th>关键参数</th></tr></thead><tbody><tr><td>threshold</td><td>值高于/低于/区间内/区间外</td><td><code>every</code>、<code>offset</code>、<code>thresholds</code>、<code>statusMessageTemplate</code></td></tr><tr><td>deadman</td><td>超过时长无数据即触发</td><td><code>timeSince</code>、<code>staleTime</code>、<code>reportZero</code>、<code>level</code></td></tr><tr><td>custom</td><td>查询自行产出 <code>_level</code> 列</td><td><code>every</code>、<code>offset</code>、查询脚本</td></tr></tbody></table></div>
+<ul><li>状态取值为 <code>ok</code> / <code>info</code> / <code>warn</code> / <code>crit</code>，写在 <code>_level</code> 列；API 枚举里另有 <code>UNKNOWN</code>。</li><li><code>every</code> 是检查周期，<code>offset</code> 是<strong>延迟执行</strong>（等迟到数据），只推迟执行、不改变查询窗口；<code>offset</code> 必须小于 <code>every</code>。</li><li>notification rule 的核心是 <code>statusRules</code>（<code>currentLevel</code> / <code>previousLevel</code> / <code>count</code> / <code>period</code>）与 <code>tagRules</code>（<code>equal</code> / <code>notequal</code> / <code>equalregex</code> / <code>notequalregex</code>），可配 <code>limit</code> / <code>limitEvery</code> 限流。</li><li>常见误配一：<strong>flapping</strong>。未设 <code>count</code> / <code>period</code>，指标在阈值附近抖动就反复通知。对策：要求连续 N 个周期满足条件。</li><li>常见误配二：<strong>恢复通知缺失</strong>。<code>statusRules</code> 只写 <code>crit</code>、未写 <code>currentLevel: ok</code>，故障恢复后收不到「已恢复」。</li><li>常见误配三：<strong>deadman 的 <code>staleTime</code> 过短</strong>。序列停止上报超过 <code>staleTime</code> 后不再检查，反而永远不告警。</li></ul>
+<h3 id="36-influxql-兼容层">3.6 InfluxQL 兼容层</h3>
+<p>InfluxQL 是 v1 语法的子集，跑在 Flux 引擎之上，需要 DBRP 映射做路由。</p>
+<pre><code class="lang-bash"># bucket 不会自动可查，必须先建 database/retention policy 映射
+influx v1 dbrp create \
+  --db metrics --rp autogen --bucket-id &lt;bucketID&gt; --default</code></pre>
+<ul><li>能力边界：<strong>无 JOIN</strong>、SELECT 无 <code>INTO</code>、<code>GROUP BY</code> 只接受 tag 与 <code>time()</code>、函数集有限（<code>mean</code>/<code>sum</code>/<code>count</code>/<code>min</code>/<code>max</code>/<code>percentile</code>/<code>derivative</code> 等）。</li><li>正则限制：<code>=~</code> 面向字符串类标识（measurement、tag key/value、字符串 field），不要用在 database 名与 retention policy 名上。</li><li><code>SHOW</code> 系列可用：<code>SHOW DATABASES</code>、<code>SHOW MEASUREMENTS</code>、<code>SHOW FIELD KEYS</code>、<code>SHOW TAG KEYS</code>、<code>SHOW TAG VALUES</code>、<code>SHOW SERIES</code>、<code>SHOW RETENTION POLICIES</code>。</li><li>退回 InfluxQL 的场景：Grafana 旧面板、只支持 InfluxQL 的 BI 驱动、v1 迁移过渡期、简单的 <code>SHOW</code> 类元数据查询。</li><li>风险：DBRP 是虚拟映射，bucket 改名或删除后映射失效；<code>fill()</code> 等语义与 Flux 不完全一致，迁移要重跑基线对比。</li><li>CLI 验证：<code>influx v1 shell</code> 进入 InfluxQL REPL，<code>influx v1 dbrp list</code> 查看映射。</li></ul>
+<h3 id="37-tsi-索引结构与运维">3.7 TSI 索引结构与运维</h3>
+<p>TSI 是「tag → series id」的倒排索引，按 series key 哈希分区落盘。</p>
+<ul><li><strong>分区结构</strong>：默认 8 个分区（<code>DefaultPartitionN = 8</code>），每个分区独立一组 <code>.tsi</code> 文件与 log 文件；分区数必须是 2 的幂，<strong>建库后不可修改</strong>（实验性环境变量 <code>INFLUXDB_EXP_TSI_PARTITIONS</code> 可在初始化前覆盖）。</li><li>写入先落 index log，超过 <code>max-index-log-file-size</code>（默认 1 MiB 量级）后 compact 成 <code>.tsi</code>。</li><li><strong><code>inmem</code> 索引</strong>的边界：全部倒排结构常驻内存，启动需扫描全部 TSM；只适合小基数（万级 series 以内）与内存充裕的场景。v2 默认使用 <code>tsi1</code>。</li><li>索引膨胀的典型信号：启动时间随 series 数线性增长、<code>influxd</code> RSS 长期高于数据量、写入 P99 抖动。</li></ul>
+<p>索引重建与体检：</p>
+<pre><code class="lang-bash"># 重建：要求 index 目录不存在，先移走旧目录
+mv ~/.influxdbv2/engine/data/&lt;bucketID&gt;/autogen/&lt;shardID&gt;/index /tmp/index.bak
+influxd inspect build-tsi \
+  --data-path ~/.influxdbv2/engine/data \
+  --wal-path ~/.influxdbv2/engine/wal \
+  --max-cache-size 4294967296 \
+  --max-log-file-size 1048576</code></pre>
+<ul><li><code>build-tsi</code> 会重放 WAL 与全部 TSM 索引：<code>--max-cache-size</code> 必须大于 WAL 体积，否则中途失败。</li><li>耗时与 series 数近似线性；磁盘峰值约为原索引的 2 倍（新旧目录并存），先预留空间再动手。</li><li><code>--max-log-file-size</code> 调小可降内存峰值，代价是重建更慢；<code>--batch-size</code> 默认 10000。</li></ul>
+<h3 id="38-一次查询的完整执行路径">3.8 一次查询的完整执行路径</h3>
+<pre><code class="lang-text">Flux 源码
+  → 解析 + 类型检查（编译期确定 params 与 schema）
+  → 逻辑计划（from/range/filter/aggregateWindow…）
+  → 物理计划（StorageRead 下推谓词与聚合）
+  → TSI 查 series id → 按 shard 裁剪时间范围
+  → 读 TSM block → 解压（Gorilla / delta-of-delta）
+  → 内存聚合 → 返回 Arrow/CSV 表流</code></pre>
+<ul><li><strong>能下推的</strong>：<code>range()</code> 转成 shard 时间裁剪；<code>_measurement</code>、<code>_field</code>、tag 等值比较转成 series 谓词；部分聚合（<code>count</code>/<code>sum</code>/<code>min</code>/<code>max</code> 等，具体以版本实现为准）可下推到存储层。</li><li><strong>不能下推的</strong>：<code>pivot</code>、<code>join</code>、<code>union</code>、自定义函数、tag 正则、跨 measurement 运算——这些会把候选数据整体拉到查询层。</li><li><code>aggregateWindow</code> 的下推依赖其前的 filter：<strong>先 filter 后聚合</strong>才只读目标 series。</li></ul>
+<pre><code class="lang-flux">// 慢：先对全部 field 聚合，再筛掉 99% 的结果
+from(bucket: "metrics") |&gt; range(start: -7d)
+  |&gt; aggregateWindow(every: 5m, fn: mean)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu" and r._field == "usage_idle")
+
+// 快：谓词前置，存储层只扫一条 series
+from(bucket: "metrics") |&gt; range(start: -7d)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu" and r._field == "usage_idle")
+  |&gt; aggregateWindow(every: 5m, fn: mean)</code></pre>
+<ul><li>经验：<code>range</code> 尽量窄；等值条件放第一个 <code>filter</code>；正则与函数运算放最后；宽表需求尽量在写入侧解决（多 field 而非 pivot）。</li></ul>
 <hr>
 
 </section>
@@ -478,24 +611,122 @@ for result.Next() {
 if result.Err() != nil { log.Fatal(result.Err()) }</code></pre>
 <h3 id="43-生态工具">4.3 生态工具</h3>
 <ul><li><strong>Telegraf</strong>：300+ 插件的采集代理（Prometheus/MySQL/Redis/网卡/自定义脚本 → InfluxDB），是 v2 事实上的标准数据入口；</li><li><strong>v1 兼容 API</strong>：<code>/write</code>、<code>/query</code> 支持 v1 协议与用户名密码——老代码无痛接入；</li><li><strong>Grafana</strong>：InfluxQL/Flux 双数据源；</li><li><strong>influx CLI</strong>：<code>influx bucket create -n raw -r 1d -o my-org</code>、<code>influx query '...'</code>。</li></ul>
+<h3 id="44-参数化查询与注入防护">4.4 参数化查询与注入防护</h3>
+<p>字符串拼接查询有两个问题：注入面（用户输入进入 Flux 源码）与编译期类型推断失效（数字被当字符串）。</p>
+<pre><code class="lang-go">type params struct {
+    Bucket string    `json:"bucket"`
+    Host   string    `json:"host"`
+    Start  time.Time `json:"start"`
+}
+
+q := `
+from(bucket: params.bucket)
+  |&gt; range(start: params.start)
+  |&gt; filter(fn: (r) =&gt; r._measurement == "cpu" and r.host == params.host)`
+
+res, err := client.QueryAPI("my-org").
+    QueryWithParams(ctx, q, params{Bucket: "metrics", Host: "node1", Start: time.Now().Add(-time.Hour)})</code></pre>
+<ul><li><code>QueryWithParams(ctx, query, params)</code> 的 <code>params</code> 支持 struct（按字段名或 json tag）与 <code>map[string]interface{}</code>（key 必须为 string）。</li><li>值只支持简单类型（string / bool / 整数 / 浮点）与 <code>time.Time</code>；不支持嵌套对象与数组。</li><li>Flux 侧统一用 <code>params.x</code> 引用；参数在编译期绑定，不参与字符串解析，天然免疫注入。</li><li>需要原始 CSV 输出时用 <code>QueryRawWithParams(ctx, query, dialect, params)</code>。</li></ul>
+<h3 id="45-管理-apibucket-task-authorization">4.5 管理 API：bucket / task / authorization</h3>
+<pre><code class="lang-go">// 1) 建 bucket：90 天保留（秒），不传 rules 即永久保留
+bucket, err := client.BucketsAPI().CreateBucketWithNameWithID(
+    ctx, orgID, "agg-5m",
+    domain.RetentionRule{EverySeconds: 90 * 24 * 3600},
+)
+
+// 2) 建 task：Flux 里的 option task 决定调度
+task, err := client.TasksAPI().CreateTaskByFlux(ctx, taskFlux, orgID)
+
+// 3) 发放只读 token，限定到单个 bucket
+auth, err := client.AuthorizationsAPI().CreateAuthorizationWithOrgID(ctx, orgID,
+    []domain.Permission{{
+        Action:   domain.PermissionActionRead,
+        Resource: domain.Resource{Type: domain.ResourceTypeBuckets, Id: &amp;bucket.Id},
+    }})
+fmt.Println(*auth.Token) // 明文只在此刻返回一次</code></pre>
+<ul><li><code>CreateBucketWithNameWithID(ctx, orgID, name, rules...)</code> 走 org ID；<code>CreateBucketWithName</code> 需要 <code>*domain.Organization</code> 对象。</li><li>保留期最小 1 小时，<code>EverySeconds: 0</code> 表示永久；CLI 等价命令 <code>influx bucket create -n agg-5m -r 90d</code>。</li><li>2.9.0 起 token 默认哈希落盘，<strong>明文 token 只在创建响应中出现一次</strong>，必须当场落库。</li><li>task 的 <code>every</code> / <code>cron</code> 写在 Flux <code>option task</code> 里；CLI 的 <code>--every</code> / <code>--name</code> 仅 Cloud 生效。</li></ul>
+<h3 id="46-备份恢复与迁移导出">4.6 备份、恢复与迁移导出</h3>
+<pre><code class="lang-bash"># 全量备份（v2 OSS 只有全量，无增量）
+influx backup /backups/2026-11-25
+
+# 全量恢复：覆盖元数据与全部数据，2.9+ 需显式给 operator token
+influx restore /backups/2026-11-25 --full --operator-token "$INFLUX_TOKEN"
+
+# 单 bucket 恢复：目标 bucket 不能已存在
+influx restore /backups/2026-11-25 --bucket raw --new-bucket raw-restore
+
+# 导出为行协议，用于迁 v3 或喂给其它系统
+influxd inspect export-lp \
+  --bucket-id &lt;bucketID&gt; \
+  --engine-path ~/.influxdbv2/engine \
+  --start 2026-01-01T00:00:00Z \
+  --output-path raw.lp --compress</code></pre>
+<ul><li><code>influx backup</code> 依赖运行中的 <code>influxd</code>（走 API）；<code>export-lp</code> 直接读 engine 目录，建议停机或在快照副本上执行。</li><li><code>restore</code> <strong>不能写回已存在的 bucket</strong>：同名冲突时用 <code>--new-bucket</code>，或先删旧桶再恢复。</li><li><code>--full</code> 会替换整个 KV（token、dashboard、task 定义），恢复到新实例时必须先用源实例的 admin token 执行 <code>influx setup --token &lt;token&gt;</code>，否则第二次调用认证失败。</li><li>2.9.0+ 的备份不含明文 operator token；<code>--operator-token</code> 缺失会导致全量恢复失败。</li><li>异地副本三条路：定期 <code>influx backup</code> 传对象存储；<code>export-lp</code> + 批量重写；2.7+ 的 remote replication API（能力有限，投产前验证）。</li><li>恢复演练要点：在独立实例恢复 → 校验 bucket 数量、最新点时间、task/check 是否 active；只备份不演练等于没有备份。</li></ul>
+<h3 id="47-flux-sql-迁移手册">4.7 Flux → SQL 迁移手册</h3>
+<p>v3 的数据模型是「measurement = table，field 与 tag 都是列」，多数 Flux 管道能一行对一行翻译。</p>
+<div class="table-wrap"><table><thead><tr><th>Flux</th><th>v3 SQL</th><th>说明</th></tr></thead><tbody><tr><td><code>from(bucket:"m") |&gt; range(start:-1h)</code></td><td><code>SELECT * FROM m WHERE time &gt;= now() - INTERVAL '1 hour'</code></td><td>时间条件进 WHERE</td></tr><tr><td><code>filter(r._field == "usage_idle")</code></td><td><code>SELECT usage_idle FROM cpu</code></td><td>field 已是列，不用过滤</td></tr><tr><td><code>aggregateWindow(every:5m, fn:mean)</code></td><td><code>DATE_BIN(INTERVAL '5 minutes', time, ...)</code> + <code>GROUP BY 1</code></td><td>窗口聚合</td></tr><tr><td><code>group(columns:["host"]) |&gt; mean()</code></td><td><code>GROUP BY host</code></td><td>分组即 GROUP BY</td></tr><tr><td><code>join(tables:{...}, on:["host"])</code></td><td><code>JOIN ... ON</code></td><td>支持多种 join 类型</td></tr><tr><td><code>pivot(...)</code></td><td>无需转换</td><td>field 天然是列</td></tr><tr><td>多个 <code>yield()</code></td><td>多条 <code>SELECT</code></td><td>结果集变成语句</td></tr><tr><td><code>createEmpty: true</code></td><td><code>date_bin_gapfill()</code> + <code>interpolate</code> / <code>locf</code></td><td>空桶需显式补齐</td></tr></tbody></table></div>
+<p>四组对照：</p>
+<pre><code class="lang-sql">-- 1) 降采样：Flux aggregateWindow(every: 5m, fn: mean)
+SELECT DATE_BIN(INTERVAL '5 minutes', time, '1970-01-01T00:00:00Z'::TIMESTAMP) AS time,
+       mean(usage_idle) AS usage_idle,
+       host
+FROM cpu
+WHERE time &gt;= now() - INTERVAL '1 hour'
+GROUP BY 1, host
+ORDER BY 1;</code></pre>
+<pre><code class="lang-sql">-- 2) 多 field 同表聚合：Flux 需要 pivot 才能一行出多列
+SELECT DATE_BIN(INTERVAL '1 minute', time, '1970-01-01T00:00:00Z'::TIMESTAMP) AS time,
+       mean(usage_idle) AS idle,
+       mean(usage_user) AS user
+FROM cpu
+WHERE time &gt;= now() - INTERVAL '1 hour'
+GROUP BY 1;</code></pre>
+<pre><code class="lang-sql">-- 3) 跨 measurement 关联：Flux join() 对应 SQL JOIN
+SELECT c.time, c.host, c.usage_idle, m.used_percent
+FROM cpu c
+JOIN mem m ON c.time = m.time AND c.host = m.host
+WHERE c.time &gt;= now() - INTERVAL '15 minutes';</code></pre>
+<pre><code class="lang-sql">-- 4) 空桶补齐：Flux createEmpty: true 对应 date_bin_gapfill
+SELECT date_bin_gapfill(INTERVAL '5 minutes', time) AS time,
+       host,
+       interpolate(mean(usage_idle)) AS usage_idle
+FROM cpu
+WHERE time &gt;= now() - INTERVAL '1 hour'
+GROUP BY 1, host;</code></pre>
+<p>语义不等价的四处：</p>
+<ul><li><strong>空桶</strong>：SQL 的 <code>GROUP BY</code> 不产生无数据窗口；要连续时间轴必须 <code>date_bin_gapfill</code>。</li><li><strong>时间边界</strong>：Flux <code>range</code> 是 <code>[start, stop)</code>；SQL 用 <code>&gt;=</code> / <code>&lt;=</code> 自行控制开闭，边界重复计数是常见偏差。</li><li><strong><code>yield</code> 多次输出</strong>：SQL 一条语句一个结果集，聚合逻辑需拆成多条语句，客户端改造量大于查询改造量。</li><li><strong>列语义</strong>：Flux 的 <code>_value</code> / <code>_field</code> 在 v3 消失，字段名直接成为列名；按 <code>_field</code> 分流的模板化查询全部要重写。</li></ul>
 <hr>
 
 </section>
 <section data-anchor="5-运维要点">
 <h2 id="5-运维要点">5. 运维要点<span class="lvl b">版本</span></h2>
-<div class="table-wrap"><table><thead><tr><th>主题</th><th>实践</th></tr></thead><tbody><tr><td>保留策略</td><td>raw 桶 1~7d + 聚合桶 30~90d，用 Task 落盘</td></tr><tr><td>基数监控</td><td>UI/<code>influx query</code> 观察 <code>cardinality</code>，超十万级就要治理</td></tr><tr><td>备份</td><td><code>influx backup</code>（全量/增量，目录可加时间戳），定期 + 异地</td></tr><tr><td>资源</td><td>写入高峰看 WAL flush 压力；内存大头是 TSI 索引</td></tr><tr><td>升级</td><td>2.0→2.7 可原地升；<strong>v2→v3 无原生迁移</strong>，需按 bucket 导出/重写</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>主题</th><th>实践</th><th>观测信号</th></tr></thead><tbody><tr><td>保留策略</td><td>raw 桶 1~7d + 聚合桶 30~90d，用 Task 落盘</td><td>bucket 数、各桶磁盘占比</td></tr><tr><td>基数监控</td><td>超十万级就治理；用 <code>report-tsi</code> 离线看 top measurement</td><td>series 增速、TSI 索引体积</td></tr><tr><td>备份</td><td><code>influx backup</code> 仅全量，定期 + 异地 + 演练</td><td>备份耗时、恢复演练通过率</td></tr><tr><td>资源</td><td>写入高峰看 WAL flush 压力；内存大头是 TSI 索引</td><td>RSS、GC 停顿、cache 命中</td></tr><tr><td>升级</td><td>2.0→2.7→2.9→2.10 可原地升；v2→v3 无原生迁移</td><td>版本差异清单、token 明文留存</td></tr><tr><td>compaction 压力</td><td>避开写入高峰；冷 shard 全量合并会吃满 IO</td><td>IOPS、compaction 队列深度</td></tr><tr><td>TSI 内存</td><td>高基数实例预留 2~3 倍索引体积；重建前留 2 倍磁盘</td><td>索引目录大小、启动耗时</td></tr><tr><td>证书与反代</td><td>反代透传 <code>Authorization</code> 与长连接；<code>influxd</code> 自身可挂 TLS</td><td>502/504、TLS 握手错误</td></tr><tr><td>写入限流</td><td>客户端批 5000 点 / flush 1s 起步，按 P99 调</td><td>写入 QPS、4xx/5xx 比例</td></tr><tr><td>查询保护</td><td>限制时间窗与返回点数；<code>range</code> 过大是最常见事故</td><td>慢查询数、查询超时数</td></tr></tbody></table></div>
+<p>容量估算（数量级，用于立项而非验收）：</p>
+<pre><code class="lang-text">磁盘 ≈ 每秒点数 P × 每点压缩后字节 B × 保留秒数 T
+     B 取 1~3 字节（监控类数据 10x+ 压缩）；字符串 field 按实际长度估
+shard 数 ≈ bucket 数 × ceil(T / shard_group_duration)
+内存 ≈ TSI 索引（series 数 × 数百字节）+ cache（默认上限约 1 GiB，以 influxd config 为准）</code></pre>
+<ul><li>例：P = 50,000 点/秒、B = 2 字节、T = 30 天 → 约 260 GB 原始占用，加 WAL 与 compaction 峰值按 1.5~2 倍预留。</li><li>series 数决定内存下限：10 万 series 量级通常需 4~8 GB 常驻，百万级必须先降基数。</li><li>查询并发与写入共享 CPU：按「写入峰值 + 一个中等查询」预留核数，不要按平均值规划。</li></ul>
 <hr>
 
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>tag 与 field 混淆</strong>：要过滤的维度用 tag（索引），要算的数值用 field；把高基数值（userId、traceId）放 tag 是 v2 头号事故来源；</li><li><strong>field 类型不可变</strong>：同一 field 先写 float 再写 string 会报 field type conflict——上线前定好 schema；</li><li><strong>重复时间戳静默覆盖</strong>：同 series 同 field 同时刻的写入后到者覆盖先到者；</li><li><strong>批量写</strong>：单条 HTTP 写入既慢又费——用客户端攒批（默认 5000 点/批）；</li><li><strong>range 必写</strong>：Flux 查询不写 range 会报错（防全表扫描，是保护不是缺陷）；</li><li><strong>单点风险</strong>：OSS 2.x 无副本，机器挂了数据从最近 backup 恢复——重要监控建议双写（v1 兼容 API + Prometheus 远程写双通道）；</li><li><strong>Flux 的长期风险</strong>：新代码尽量用 InfluxQL 子集或考虑直接上 v3，减少 Flux 资产沉淀。</li></ol>
+<p>按「建模 / 写入 / 查询 / 运维」分组，每条给症状、根因、对策。</p>
+<p><strong>建模</strong></p>
+<ol><li><strong>高基数 tag</strong>：症状是写入变慢、RSS 持续上涨、查询超时；根因是把 <code>userId</code>、<code>traceId</code>、原始 URL 当 tag，每个取值一条 series；对策是降维（哈希分桶）、移入 field、或写入前预聚合。</li><li><strong>tag 与 field 混淆</strong>：症状是过滤查询扫描全表；根因是把要过滤的维度写成 field（field 不建索引）；对策是「过滤用 tag、计算用 field」，上线前固定命名规范。</li><li><strong>field 类型漂移</strong>：症状是写入返回 <code>partial write: field type conflict</code>，整批失败；根因是同一 field 先后写入 string 与 float；对策是采集端统一类型，必要时新建 <code>value_str</code> 双写过渡。</li><li><strong>动态 measurement 名</strong>：症状是 measurement 数量爆炸、schema 失控；根因是把变量（订单号、容器 ID）拼进 measurement；对策是固定 measurement，变量降级为 tag 或 field。</li></ol>
+<p><strong>写入</strong></p>
+<ol><li><strong>静默丢数据</strong>：症状是数据缺口但无报错；根因是未消费 <code>wb.Errors()</code>，异步批失败被丢弃；对策是消费错误 channel + 落盘重试 + 监控写入 4xx/5xx。</li><li><strong>时间戳精度混用</strong>：症状是同一点重复出现、存储翻倍；根因是 ms 与 ns 混写；对策是全链路统一精度，显式传 <code>time.Time</code>。</li><li><strong>单条同步写</strong>：症状是写入吞吐上不去、P99 高；根因是每条一个 HTTP 请求；对策是异步 WriteAPI（默认 5000 点/批、1s flush）或批量行协议。</li><li><strong>大规模回填</strong>：症状是 compaction 打满 IO、查询变慢；根因是往历史 shard 写数据触发反合并；对策是限速回填、错峰执行、必要时先扩 shard 跨度。</li></ol>
+<p><strong>查询</strong></p>
+<ol><li><strong><code>range</code> 过大</strong>：症状是查询 OOM 或超时；根因是扫全保留期数据；对策是收窄时间窗、加等值过滤、把重查询挪到聚合桶。</li><li><strong>聚合后再过滤</strong>：症状是 5 分钟查询跑几十秒；根因是 <code>aggregateWindow</code> 在 <code>filter</code> 之前，全量 series 参与聚合；对策是谓词前置到第一个 <code>filter</code>。</li><li><strong><code>pivot</code> / <code>join</code> 结果异常</strong>：症状是宽表只有一列或 join 返回空；根因是 group key 未对齐；对策是 <code>pivot</code> 前 <code>group()</code>、<code>join</code> 前把两侧 group 到相同列。</li></ol>
+<p><strong>运维</strong></p>
+<ol><li><strong>磁盘写满</strong>：症状是实例转只读或崩溃；根因是 WAL + compaction 临时文件峰值被忽略；对策是按 1.5~2 倍预留、监控磁盘水位、限制单批写入体积。</li><li><strong>TSI 重建时间不可控</strong>：症状是升级/迁移窗口超时；根因是 <code>build-tsi</code> 耗时随 series 线性增长；对策是先 <code>report-tsi</code> 估算、备好 2 倍磁盘、在只读副本上演练。</li><li><strong>备份不可用</strong>：症状是恢复时报 bucket 已存在或缺 operator token；根因是只做备份没做恢复演练；对策是每季度在独立实例跑一次 <code>--full</code> 恢复并校验最新点时间。</li><li><strong>Flux 资产沉淀</strong>：症状是迁移 v3 时改造成本失控；根因是业务逻辑写进大量 task 与 dashboard 变量；对策是停止新增 Flux 资产、把计算下沉到采集端或 SQL 兼容层。</li></ol>
 <hr>
 
 </section>
 <section data-anchor="7-v2-v3-演进对照">
 <h2 id="7-v2-v3-演进对照">7. v2 → v3 演进对照<span class="lvl a">决策</span></h2><div class="tip"><b>✅ 一句话：</b><span>存量 2.x 继续运维、逐步治理 Flux 资产；<b>新时序项目从 v3 起步</b>。</span></div>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>v2.7 OSS</th><th>v3 Core/Enterprise</th></tr></thead><tbody><tr><td>语言实现</td><td>Go</td><td>Rust</td></tr><tr><td>存储引擎</td><td>TSM（行式，自研）</td><td>列式：WAL→内存→<strong>Parquet</strong>（对象存储）</td></tr><tr><td>查询语言</td><td>Flux + InfluxQL</td><td><strong>SQL</strong>（DataFusion）+ InfluxQL；<strong>Flux 已弃用</strong></td></tr><tr><td>基数</td><td>受 TSI 限制</td><td>设计目标"无限基数"</td></tr><tr><td>组织模型</td><td>Org/Bucket/Token</td><td>Database（bucket 概念合并）</td></tr><tr><td>部署</td><td>单二进制（OSS 单节点）</td><td>单进程 Core + 多节点 Enterprise，S3 优先</td></tr><tr><td>定位</td><td>监控一体化平台</td><td>时序分析 + 事件数据平台</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>v2.7 OSS</th><th>v3 Core/Enterprise</th></tr></thead><tbody><tr><td>语言实现</td><td>Go</td><td>Rust</td></tr><tr><td>存储引擎</td><td>TSM（行式，自研）</td><td>列式：WAL→内存→<strong>Parquet</strong>（对象存储）</td></tr><tr><td>查询语言</td><td>Flux + InfluxQL</td><td><strong>SQL</strong>（DataFusion）+ InfluxQL；<strong>Flux 已弃用</strong></td></tr><tr><td>基数</td><td>受 TSI 限制</td><td>设计目标"无限基数"</td></tr><tr><td>组织模型</td><td>Org/Bucket/Token</td><td>Database（bucket 概念合并）</td></tr><tr><td>部署</td><td>单二进制（OSS 单节点）</td><td>单进程 Core + 多节点 Enterprise，S3 优先</td></tr><tr><td>备份恢复</td><td><code>influx backup</code>（仅全量）+ <code>restore --full</code></td><td>以对象存储快照为主，迁移靠行协议导出/重写</td></tr><tr><td>告警</td><td>checks + notification rules 内置</td><td>Core 无内置告警；Enterprise 走 processing engine 或外部栈</td></tr><tr><td>定位</td><td>监控一体化平台</td><td>时序分析 + 事件数据平台</td></tr></tbody></table></div>
 <p>一句话：<strong>存量 2.x 继续运维、逐步治理 Flux 资产；新时序项目从 v3 起步</strong>。</p>
 <hr>
 
@@ -503,7 +734,7 @@ if result.Err() != nil { log.Fatal(result.Err()) }</code></pre>
 <section data-anchor="8-选型对比">
 <h2 id="8-选型对比">8. 选型对比</h2>
 <p>v2 与 v3 的取舍已在上一节给出，这里把视角放宽到整个时序/监控数据选型。关键判断不是「谁更快」，而是<strong>查询形态（标签过滤 + 时间窗口聚合 vs 通用分析）、基数规模、以及是否已有 Flux 资产</strong>。</p>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>InfluxDB 2.7 OSS</th><th>InfluxDB 3 Core</th><th>Prometheus / VictoriaMetrics</th><th>TimescaleDB</th><th>ClickHouse</th></tr></thead><tbody><tr><td>数据模型</td><td>Measurement + tag/field</td><td>Database + 列式表</td><td>指标 + label</td><td>关系表 + hypertable</td><td>列式大宽表</td></tr><tr><td>查询语言</td><td><strong>Flux</strong>（+ InfluxQL）</td><td><strong>SQL</strong>（+ InfluxQL）</td><td>PromQL / MetricsQL</td><td>完整 SQL</td><td>完整 SQL</td></tr><tr><td>写入协议</td><td>Line Protocol / HTTP</td><td>Line Protocol v2 + Flight</td><td>拉取（scrape）/ remote write</td><td>SQL INSERT</td><td>批量 INSERT</td></tr><tr><td>高基数（tag/label）</td><td>受 TSI 限制，易膨胀</td><td>设计目标「无限基数」</td><td>同样怕高基数</td><td>较好（B-tree 索引）</td><td><strong>强项</strong></td></tr><tr><td>长期存储</td><td>本地 TSM，单机</td><td>Parquet + 对象存储</td><td>本地 + 可选远程</td><td>本地/分布式</td><td>本地/对象存储</td></tr><tr><td>集群与高可用</td><td><strong>OSS 单节点</strong></td><td>Core 单进程 / Enterprise 多节点</td><td>Prometheus 单机，VM 可集群</td><td>依赖 PG 生态</td><td>原生分布式</td></tr><tr><td>生态定位</td><td>监控一体化（含 Task/告警/UI）</td><td>时序分析平台</td><td>云原生监控告警事实标准</td><td>已有 PG 栈的时序扩展</td><td>通用 OLAP / 日志分析</td></tr><tr><td>学习成本</td><td>Flux 较陡且已弃用</td><td>SQL 低</td><td>PromQL 中等</td><td>SQL 低</td><td>SQL 低</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>InfluxDB 2.7 OSS</th><th>InfluxDB 3 Core</th><th>Prometheus / VictoriaMetrics</th><th>TimescaleDB</th><th>ClickHouse</th></tr></thead><tbody><tr><td>数据模型</td><td>Measurement + tag/field</td><td>Database + 列式表</td><td>指标 + label</td><td>关系表 + hypertable</td><td>列式大宽表</td></tr><tr><td>查询语言</td><td><strong>Flux</strong>（+ InfluxQL）</td><td><strong>SQL</strong>（+ InfluxQL）</td><td>PromQL / MetricsQL</td><td>完整 SQL</td><td>完整 SQL</td></tr><tr><td>写入协议</td><td>Line Protocol / HTTP</td><td>Line Protocol v2 + Flight</td><td>拉取（scrape）/ remote write</td><td>SQL INSERT</td><td>批量 INSERT</td></tr><tr><td>高基数（tag/label）</td><td>受 TSI 限制，易膨胀</td><td>设计目标「无限基数」</td><td>同样怕高基数</td><td>较好（B-tree 索引）</td><td><strong>强项</strong></td></tr><tr><td>长期存储</td><td>本地 TSM，单机</td><td>Parquet + 对象存储</td><td>本地 + 可选远程</td><td>本地/分布式</td><td>本地/对象存储</td></tr><tr><td>集群与高可用</td><td><strong>OSS 单节点</strong></td><td>Core 单进程 / Enterprise 多节点</td><td>Prometheus 单机，VM 可集群</td><td>依赖 PG 生态</td><td>原生分布式</td></tr><tr><td>内置告警</td><td>有（checks/rules/endpoints）</td><td>无，需外部栈</td><td>有（Alertmanager）</td><td>无</td><td>无</td></tr><tr><td>生态定位</td><td>监控一体化（含 Task/告警/UI）</td><td>时序分析平台</td><td>云原生监控告警事实标准</td><td>已有 PG 栈的时序扩展</td><td>通用 OLAP / 日志分析</td></tr><tr><td>学习成本</td><td>Flux 较陡且已弃用</td><td>SQL 低</td><td>PromQL 中等</td><td>SQL 低</td><td>SQL 低</td></tr></tbody></table></div>
 <p>一句话决策：</p>
 <ul><li><strong>已有 2.x 存量且 Flux 任务/看板很多</strong> → 继续运维 2.7，但<strong>停止新增 Flux 资产</strong>，按第 7 节规划迁移；</li><li><strong>新项目、时序 + 高基数 + 对象存储优先</strong> → <a href="../influxdb-v3/influxdb-v3-guide.html">InfluxDB 3</a>；</li><li><strong>纯 K8s 指标监控与告警</strong> → Prometheus / VictoriaMetrics，不要拿 InfluxDB 去替代 scrape 生态；</li><li><strong>团队已在 PostgreSQL 上、需要时序与业务表 JOIN</strong> → TimescaleDB；</li><li><strong>日志、用户行为、超大规模即席分析</strong> → ClickHouse（它是 OLAP，不是时序数据库，但常被拿来兜底）。</li></ul>
 <blockquote><p>选型时最容易踩的一条：把 InfluxDB 2.x 当「带 UI 的通用数据库」用。它是为「时间戳 + 标签过滤 + 窗口聚合」特化的；一旦出现多表 JOIN、事务、复杂关联查询，应尽早换关系型/OLAP 方案。</p></blockquote>
@@ -536,7 +767,7 @@ if result.Err() != nil { log.Fatal(result.Err()) }</code></pre>
       return m;
     });
   });
-  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
   document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
     var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
     var label = labels[lang] || lang.toUpperCase();

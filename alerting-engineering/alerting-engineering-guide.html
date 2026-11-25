@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>告警系统工程 · 技术指南 | open-guide</title>
+<meta name="generator" content="open-guide/tools/build_html.py">
+<style>
+  :root{
+    --accent:#9f1239; --accent-light:#ffe4e6; --accent-dark:#701a36;
+    --bg:#fff8f9; --card:#ffffff; --border:#e3e9f2; --text:#1e293b; --muted:#64748b;
+    --ok:#059669; --warn:#d97706; --danger:#dc2626;
+    --code-bg:#2a0d18; --kw:#93c5fd; --str:#86efac; --cmt:#64748b; --num:#fbbf24; --fn:#f472b6; --typ:#67e8f9;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;font-size:15.5px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .layout{display:flex;max-width:1280px;margin:0 auto}
+  nav.sidebar{width:255px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 14px 40px 22px;border-right:1px solid var(--border)}
+  nav.sidebar .logo{font-weight:800;font-size:19px;margin-bottom:4px;color:var(--accent-dark)}
+  nav.sidebar .logo .ver{font-size:11px;background:var(--accent-light);color:var(--accent);border-radius:10px;padding:2px 8px;vertical-align:2px;margin-left:6px}
+  nav.sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  nav.sidebar a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--muted)}
+  nav.sidebar a:hover{background:var(--accent-light);color:var(--accent-dark);text-decoration:none}
+  nav.sidebar a.sub-link{padding-left:24px;font-size:12.5px}
+  nav.sidebar a.active{background:var(--accent-light);color:var(--accent-dark);font-weight:600}
+  main{flex:1;min-width:0;padding:36px 44px 90px;max-width:960px}
+  .hero{background:linear-gradient(135deg,#701a36 0%,#9f1239 58%,#701a36 100%);color:#fff;border-radius:18px;padding:42px 40px;margin-bottom:34px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .hero h1{font-size:30px;margin-bottom:10px}
+  .hero p{opacity:.94;font-size:15px;max-width:680px}
+  .hero a{color:#fff;text-decoration:underline}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .hero .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:20px;font-size:12.5px}
+  section{margin-bottom:46px}
+  h2{font-size:22px;margin-bottom:18px;padding-left:12px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+  h3{font-size:17px;margin:24px 0 12px;color:var(--accent-dark);scroll-margin-top:20px}
+  h4{font-size:15px;margin:16px 0 8px;color:var(--text)}
+  p{margin-bottom:12px}
+  ul,ol{padding-left:24px;margin-bottom:12px}
+  li{margin-bottom:6px}
+  blockquote{border-left:4px solid var(--accent);background:var(--card);border-radius:0 10px 10px 0;padding:10px 18px;margin:14px 0;color:var(--muted);font-size:14.2px}
+  blockquote.warn{border-left-color:var(--warn);background:#fffbeb;color:#92400e}
+  blockquote.tip{border-left-color:var(--ok);background:#ecfdf5;color:#065f46}
+  blockquote p{margin:4px 0}
+  hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+  pre{background:var(--code-bg);color:#e2e8f0;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:13.2px;line-height:1.65;margin:14px 0;position:relative}
+  pre .codelabel{position:absolute;top:0;right:0;font-size:11px;color:#8fa8cf;background:rgba(255,255,255,.09);padding:2px 12px;border-radius:0 12px 0 10px;user-select:none}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace}
+  p code,li code,td code,blockquote code{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border);padding:1px 6px;border-radius:6px;font-size:.88em}
+  .kw{color:var(--kw)} .str{color:var(--str)} .cmt{color:var(--cmt);font-style:italic} .num{color:var(--num)} .fn{color:var(--fn)} .typ{color:var(--typ)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  th{background:var(--accent-light);color:var(--accent-dark);text-align:left;padding:10px 14px;font-size:13px}
+  td{padding:9px 14px;border-top:1px solid var(--border);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+  img{max-width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin:18px 0}
+  .figure{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin:18px 0}
+  .figure svg{width:100%;height:auto;display:block}
+  .figure figcaption{text-align:center;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .feature .ft,.feature .fh{font-size:14.5px;font-weight:700;color:var(--accent-dark);margin-bottom:8px}
+  .feature .fic{font-size:21px}
+  .feature p{font-size:12.6px;color:var(--muted);margin:0;line-height:1.62}
+  .timeline{position:relative;margin:18px 0;padding-left:32px}
+  .timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--accent-light)}
+  .tl{position:relative;margin-bottom:13px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 16px}
+  .tl::before{content:"";position:absolute;left:-30px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 0 0 2px var(--accent-light)}
+  .tl b{color:var(--accent-dark)}
+  .tip,.warn,.danger,.callout{border-radius:12px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .tip,.callout.info{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .warn,.callout.warning{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .danger,.callout.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .callout.ok{background:#e6f4ec;border-left:5px solid var(--ok);color:#065f46}
+  .callout p{margin:4px 0}
+  @media (max-width:760px){ .features{grid-template-columns:1fr} }
+  .lvl{display:inline-block;font-size:11px;border-radius:6px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  .lvl.b{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border)}
+  .lvl.m{background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+  .lvl.a{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+  footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:900px){
+    nav.sidebar{display:none}
+    main{padding:24px 18px 60px}
+    .hero{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">告警系统工程<span class="ver">Alertmanager v0.35.1</span></div>
+  <div class="sub">判定 · 收敛 · 抑制 · 闭环</div>
+  <a href="#1-项目简介">1. 项目简介</a>
+  <a class="sub-link" href="#11-告警-监控">1.1 告警 ≠ 监控</a>
+  <a class="sub-link" href="#12-控制面与数据面">1.2 控制面与数据面</a>
+  <a class="sub-link" href="#13-与相邻篇目的分工">1.3 与相邻篇目的分工</a>
+  <a class="sub-link" href="#14-什么时候该自研判定层">1.4 什么时候该自研判定层</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
+  <a class="sub-link" href="#21-六个必备状态">2.1 六个必备状态</a>
+  <a href="#3-核心概念与原理">3. 核心概念与原理</a>
+  <a class="sub-link" href="#31-告警生命周期状态机与滞后">3.1 告警生命周期：状态机与滞后</a>
+  <a class="sub-link" href="#32-判定引擎四类条件与一次评估的语义">3.2 判定引擎：四类条件与一次评估的语义</a>
+  <a class="sub-link" href="#33-告警指纹与标签规范化">3.3 告警指纹与标签规范化</a>
+  <a class="sub-link" href="#34-去重与分组fingerprintgroup_by-与时序窗口">3.4 去重与分组：fingerprint、group_by 与时序窗口</a>
+  <a class="sub-link" href="#35-抑制与静默两种不要发的差别">3.5 抑制与静默：两种「不要发」的差别</a>
+  <a class="sub-link" href="#36-路由与升级从标签到值班人">3.6 路由与升级：从标签到值班人</a>
+  <a class="sub-link" href="#37-通知渠道与幂等发送">3.7 通知渠道与幂等发送</a>
+  <a class="sub-link" href="#38-恢复闭环resolved-的语义">3.8 恢复闭环：resolved 的语义</a>
+  <a class="sub-link" href="#39-告警质量治理信号噪声与评审">3.9 告警质量治理：信号、噪声与评审</a>
+  <a href="#4-使用实战go">4. 使用实战（Go）</a>
+  <a class="sub-link" href="#41-prometheus-规则-alertmanager-完整配置">4.1 Prometheus 规则 + Alertmanager 完整配置</a>
+  <a class="sub-link" href="#42-go带状态机的判定器">4.2 Go：带状态机的判定器</a>
+  <a class="sub-link" href="#43-webhook-接收端幂等落库与-ack">4.3 webhook 接收端：幂等落库与 ack</a>
+  <a class="sub-link" href="#44-静默-维护窗口-api-操作">4.4 静默 / 维护窗口 API 操作</a>
+  <a class="sub-link" href="#45-告警风暴演练1000-条告警验证收敛">4.5 告警风暴演练：1000 条告警验证收敛</a>
+  <a class="sub-link" href="#46-映射到-nightingale-grafana-alerting">4.6 映射到 Nightingale / Grafana Alerting</a>
+  <a class="sub-link" href="#47-告警系统的自监控">4.7 告警系统的自监控</a>
+  <a href="#5-版本与生态">5. 版本与生态</a>
+  <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a class="sub-link" href="#判定">判定</a>
+  <a class="sub-link" href="#收敛">收敛</a>
+  <a class="sub-link" href="#通知">通知</a>
+  <a class="sub-link" href="#治理">治理</a>
+  <a href="#7-选型对比">7. 选型对比</a>
+</nav>
+<main>
+<div class="hero">
+  <h1>告警系统工程指南</h1>
+<p>告警系统工程讲的不是某个工具，而是从判定、去重收敛、抑制、升级、通知到恢复闭环的通用方法论。</p>
+<p style="opacity:.8;font-size:13.5px">判定 · 收敛 · 抑制 · 闭环</p>
+<div class="meta"><span>状态机</span><span>fingerprint</span><span>group_by</span><span>inhibition</span><span>escalation</span><span>SLO burn rate</span></div>
+</div>
+<blockquote><p>告警系统的通用工程方法论：判定、去重收敛、抑制、升级、通知、恢复闭环。 仓库：<a href="https://github.com/prometheus/alertmanager">https://github.com/prometheus/alertmanager</a>　|　当前主线：v0.35.1（2026-11；Apache-2.0）</p></blockquote>
+<section data-anchor="1-项目简介">
+<h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
+<p>一句话：<strong>告警系统是把「指标异常」翻译成「有人处理的动作」的中间层</strong>。它不生产指标，也不修复故障；它决定什么时候算异常、合并成几条、压掉哪些、发给谁、多久再发、什么时候宣布恢复。</p>
+<p>链路六个环节：判定 → 去重收敛 → 抑制 → 升级 → 通知 → 恢复闭环。任一环缺失，结果不是漏报就是骚扰。本篇讲通用模式与工程实现，不是某个工具的配置手册。</p>
+<h3 id="11-告警-监控">1.1 告警 ≠ 监控</h3>
+<p>监控回答「系统现在怎么样」：采集、存储、可视化、排障。告警回答「现在要不要叫人」：判定、收敛、路由、通知、闭环。</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>监控</th><th>告警</th></tr></thead><tbody><tr><td>核心问题</td><td>系统现在怎么样</td><td>现在要不要叫人</td></tr><tr><td>主要输入</td><td>指标、日志、链路</td><td>查询结果与标签集合</td></tr><tr><td>主要输出</td><td>看板、查询、排障证据</td><td>通知、静默、工单、恢复记录</td></tr><tr><td>时效要求</td><td>秒级查询，分钟级看板</td><td>分钟级判定，秒级送达</td></tr><tr><td>失败代价</td><td>看不见</td><td>漏报或骚扰</td></tr></tbody></table></div>
+<h3 id="12-控制面与数据面">1.2 控制面与数据面</h3>
+<p>数据面负责事实：采集完整、查询不超时、连续几次满足、状态何时迁移；贴近指标，代码量小，要求高可靠。控制面负责策略：谁该收到、什么时候不发、多久重复、如何升级；贴近组织，配置量大，变更频繁。链路是 <code>exporter → TSDB → 规则评估 → firing / resolved → 去重 → 分组 → 抑制 → 静默 → 路由 → 通知 → 人 / 工单 / 复盘</code>。</p>
+<p>Prometheus 同时承担采集与规则评估，Alertmanager 只做控制面。Nightingale 把控制面做成带权限与审计的平台，数据面仍交给外部 TSDB。自研判定层通常是「自己写数据面，复用现成控制面」。</p>
+<h3 id="13-与相邻篇目的分工">1.3 与相邻篇目的分工</h3>
+<ul><li><a href="../prometheus/prometheus-guide.html">Prometheus 篇</a>：规则语法、PromQL、Alertmanager 基础配置。本篇不重复。</li><li><a href="../nightingale/nightingale-guide.html">Nightingale 篇</a>：控制面产品形态、业务组、事件管道、边缘告警。概念映射见 4.6。</li><li>本篇：判定状态机、指纹与收敛模型、抑制与静默边界、通知幂等、恢复闭环、质量治理。</li></ul>
+<h3 id="14-什么时候该自研判定层">1.4 什么时候该自研判定层</h3>
+<p>默认答案是不要。Prometheus 规则评估 + Alertmanager 覆盖大多数场景。以下情形才值得自己写数据面：</p>
+<ul><li>判定逻辑不是简单阈值：同比环比、跨数据源关联、业务日历、anomaly 分数；</li><li>规模大到单实例评估扛不住，需要按租户分片、按优先级调度；</li><li>判定嵌进业务进程，例如支付服务直接判定成功率跌破基线；</li><li>多租户隔离与计费，规则与通知策略按客户切分；</li><li>已有事件总线，希望告警与变更、发布事件做因果关联。</li></ul>
+<p>自研的代价是补齐状态持久化、HA、去重与恢复语义。只写「查一下大于阈值就发 HTTP」不算判定层，那是噪声源。</p>
+<hr>
+
+</section>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<p>按「输入—处理—输出」拆成九类能力。缺哪一类，就在对应环节漏一次。</p>
+<div class="table-wrap"><table><thead><tr><th>能力</th><th>输入</th><th>处理</th><th>输出</th></tr></thead><tbody><tr><td>判定</td><td>查询样本、阈值、持续时间</td><td>连续 N 次比较，状态迁移</td><td>pending / firing / resolved 事件</td></tr><tr><td>去重</td><td>事件与标签集合</td><td>标签规范化，指纹计算</td><td>唯一 fingerprint</td></tr><tr><td>收敛</td><td>firing 事件流</td><td>group_by 分桶，时间窗合并</td><td>聚合组与组序号</td></tr><tr><td>抑制</td><td>源告警与目标告警</td><td>equal 匹配，源存在即压制</td><td>被抑制的目标告警</td></tr><tr><td>静默</td><td>matcher 与时间窗</td><td>窗口内命中即丢弃通知</td><td>静默记录与状态</td></tr><tr><td>路由升级</td><td>告警标签、时间段</td><td>路由树匹配、接收人轮值</td><td>通知目标列表</td></tr><tr><td>通知</td><td>聚合组与模板</td><td>渲染、幂等发送、限流重试</td><td>送达回执与失败原因</td></tr><tr><td>恢复闭环</td><td>resolved 事件</td><td>关联工单、留存通知历史</td><td>可复盘的事件链</td></tr><tr><td>质量治理</td><td>历史告警与响应数据</td><td>噪声统计、可行动性评审</td><td>规则归档与 SLO 关联</td></tr></tbody></table></div>
+<h3 id="21-六个必备状态">2.1 六个必备状态</h3>
+<div class="table-wrap"><table><thead><tr><th>状态</th><th>含义</th><th>发通知</th><th>关键字段</th></tr></thead><tbody><tr><td>inactive</td><td>查询无结果或条件不满足</td><td>否</td><td>无</td></tr><tr><td>pending</td><td>条件已满足，等待 for 或连续次数</td><td>否</td><td>pendingAt、streak</td></tr><tr><td>firing</td><td>条件持续满足，进入通知流程</td><td>是</td><td>fingerprint、startedAt、seq</td></tr><tr><td>silenced</td><td>命中静默，通知被丢弃</td><td>否</td><td>silenceID、endsAt</td></tr><tr><td>inhibited</td><td>被源告警压制</td><td>否</td><td>sourceFingerprint</td></tr><tr><td>resolved</td><td>条件消失，进入恢复流程</td><td>取决于 send_resolved</td><td>endedAt、seq</td></tr></tbody></table></div>
+<hr>
+
+<div class="features">
+  <div class="feature"><div class="fh"><h4>状态机判定</h4></div><p>inactive → pending → firing → resolved，for 持续时间挡住抖动。</p></div>
+  <div class="feature"><div class="fh"><h4>指纹与分组</h4></div><p>fingerprint 由 labels 决定，group_by 决定哪些告警合并成一条通知。</p></div>
+  <div class="feature"><div class="fh"><h4>抑制与静默</h4></div><p>inhibition 用告警压告警，silence 用时间窗压通知，两者都不改状态机。</p></div>
+  <div class="feature"><div class="fh"><h4>路由与升级</h4></div><p>按 label 匹配 receiver，按时间段与轮值表升级到人。</p></div>
+  <div class="feature"><div class="fh"><h4>幂等通知</h4></div><p>同一个 group + seq 只发一次；重试必须带同一个通知 key。</p></div>
+  <div class="feature"><div class="fh"><h4>恢复闭环</h4></div><p>resolved 独立发送，留存「谁在什么时候收到」供复盘。</p></div>
+</div>
+</section>
+<section data-anchor="3-核心概念与原理">
+<h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
+<h3 id="31-告警生命周期状态机与滞后">3.1 告警生命周期：状态机与滞后</h3>
+<p>Prometheus 规则实例有 inactive → pending → firing 三态；resolved 是通知侧对事件结束的表达，由 endsAt 落在当前时刻之前表示。条件满足进入 pending，连续满足且超过 for 才 firing；条件短暂消失退回 inactive，持续消失才 resolved。</p>
+<ul><li>for：首次命中到 firing 的等待期，期间为 pending，不发通知，用于过滤瞬时毛刺。</li><li>keep_firing_for：for 的镜像，条件最后一次满足后继续保持 firing，对抗 flapping 与缺数据导致的假恢复。</li><li>连续次数与持续时间必须同时表达：只看「持续 5 分钟」而评估周期 5 分钟，中间抖动一次就重新计时；只看「连续 3 次」则与采样节奏强耦合。</li></ul>
+<p>经验取值：for 至少覆盖 2 个评估周期；keep_firing_for 取 for 的 1～2 倍。两者均为经验值，以业务容忍度为准。</p>
+<p>状态持久化是刚需。进程重启后 streak 与 pendingAt 从零开始，等待期重新计时；更糟的是丢失 firing 状态，恢复通知永远发不出去。最小字段：fingerprint、state、pendingAt、firingAt、streak、seq。多副本时按 fingerprint 做 CAS 更新或分片独占。</p>
+<h3 id="32-判定引擎四类条件与一次评估的语义">3.2 判定引擎：四类条件与一次评估的语义</h3>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>表达式形态</th><th>典型陷阱</th></tr></thead><tbody><tr><td>阈值</td><td>metric &gt; N、up == 0</td><td>没有 for，单次采样即告警</td></tr><tr><td>缺票</td><td>absent(metric)、absent_over_time(metric[10m])</td><td>端点下线时指标消失，反而风暴</td></tr><tr><td>同比环比</td><td>rate(x[5m]) / rate(x[1h] offset 1d) &gt; 2</td><td>基线跨发布或促销，误判</td></tr><tr><td>多条件组合</td><td>A 与 B 做算术或逻辑与</td><td>一侧无数据导致结果为空，静默漏报</td></tr></tbody></table></div>
+<p>一次评估的严格语义：查询成功 → 逐 series 比较 → 满足则 streak 加一 → 未满足则归零 → 只在「连续次数达标且等待期届满」时迁移状态。查询失败不能当作「没有异常」，应保留上一状态并记录判定延迟。把 err 吞成空结果是漏报主要来源。</p>
+<p>评估周期与查询超时必须匹配：超时大于周期时两次评估重叠，慢查询返回后覆盖状态。约束是查询超时小于评估周期，同一 fingerprint 串行处理。社区常设超时为周期一半，属经验值。</p>
+<p>HA 两模式：主备由单实例评估，靠租约接管，无重复但接管窗口可能漏评估；分片按哈希分配规则 owner，可扩展但 owner 切换后必须继承状态，否则 streak 归零。切换瞬间的重复告警由通知层 fingerprint + seq 幂等兜底。</p>
+<h3 id="33-告警指纹与标签规范化">3.3 告警指纹与标签规范化</h3>
+<p>labels 是唯一身份，annotations 只用于展示。</p>
+<div class="table-wrap"><table><thead><tr><th>字段</th><th>参与指纹</th><th>理由</th></tr></thead><tbody><tr><td>labels 键值对</td><td>是</td><td>决定是不是同一条告警</td></tr><tr><td>annotations</td><td>否</td><td>文案变化不应改变身份</td></tr><tr><td>generatorURL</td><td>否</td><td>链接是展示信息</td></tr><tr><td>startsAt / endsAt</td><td>否</td><td>只表示本次实例生命周期</td></tr><tr><td><code>__</code> 前缀内部标签</td><td>否</td><td>relabel 中间产物，发送前移除</td></tr></tbody></table></div>
+<p>指纹计算：标签名排序，按「名 + 分隔符 + 值 + 分隔符」写入字节流再做哈希。排序保证输入顺序无关。哈希实现随版本演进（早期 FNV 系列，较新代码路径出现 xxhash），属内部细节，业务侧不应依赖其字节表示。</p>
+<p>三个推论：改一个 label 就产生新告警，把 version 放进 labels 会让每次发版生成全新指纹，旧告警等不到 resolved；空值与缺标签在匹配语义上常等价，在指纹上未必，规范化必须统一；label 爆炸导致基数问题，trace_id 塞进 labels 会让告警数随请求量线性增长，高基数信息应放 annotations。</p>
+<h3 id="34-去重与分组fingerprintgroup_by-与时序窗口">3.4 去重与分组：fingerprint、group_by 与时序窗口</h3><div class="figure">
+  <svg viewBox="0 0 880 272" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs><marker id="m-alerting-engineering" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9f1239"/></marker></defs>
+    <text x="440" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#701a36">一次 firing 的收敛时间轴</text>
+    <text x="440" y="57" text-anchor="middle" font-size="12.5" fill="#64748b">同一 group 的多条告警合并成一条通知，重复通知由 repeat_interval 控制</text>
+    <rect x="36" y="82" width="175" height="88" rx="12" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.5"/>
+    <text x="123" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#701a36">首次命中</text>
+    <text x="123" y="137" text-anchor="middle" font-size="10.5" fill="#701a36">fingerprint 相同</text>
+    <rect x="247" y="82" width="175" height="88" rx="12" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.5"/>
+    <text x="334" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#701a36">group_wait 30s</text>
+    <text x="334" y="137" text-anchor="middle" font-size="10.5" fill="#701a36">等同组其他告警</text>
+    <rect x="458" y="82" width="175" height="88" rx="12" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.5"/>
+    <text x="545" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#701a36">group_interval 5m</text>
+    <text x="545" y="137" text-anchor="middle" font-size="10.5" fill="#701a36">新告警追加通知</text>
+    <rect x="669" y="82" width="175" height="88" rx="12" fill="#ffe4e6" stroke="#9f1239" stroke-width="1.5"/>
+    <text x="756" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#701a36">repeat_interval 4h</text>
+    <text x="756" y="137" text-anchor="middle" font-size="10.5" fill="#701a36">未恢复则重复</text>
+    <line x1="215" y1="126" x2="241" y2="126" stroke="#9f1239" stroke-width="2" marker-end="url(#m-alerting-engineering)"/>
+    <line x1="426" y1="126" x2="452" y2="126" stroke="#9f1239" stroke-width="2" marker-end="url(#m-alerting-engineering)"/>
+    <line x1="637" y1="126" x2="663" y2="126" stroke="#9f1239" stroke-width="2" marker-end="url(#m-alerting-engineering)"/>
+    <rect x="40" y="196" width="800" height="58" rx="10" fill="#f8fafc" stroke="#e3e9f2" stroke-width="1"/>
+    <text x="60" y="218" font-size="12" fill="#1e293b">resolved 独立发一条恢复通知；抑制与静默只影响「是否发送」，不影响状态机推进。</text>
+    <text x="60" y="236" font-size="12" fill="#1e293b">fingerprint 只由 labels 决定——往 labels 里塞 trace_id 会把同一故障裂成上千条告警。</text>
+  </svg>
+  <figcaption>从首次 firing 到重复通知的四个时间参数</figcaption>
+</div>
+<p>四个参数共同回答：何时发、发几条、多久重复。</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>默认值</th><th>决定什么</th></tr></thead><tbody><tr><td>group_by</td><td>无显式默认，未设置时继承父路由</td><td>按哪些标签分桶，桶内合并成一条通知</td></tr><tr><td>group_wait</td><td>30s</td><td>首次 firing 后等多久发第一条</td></tr><tr><td>group_interval</td><td>5m</td><td>组内变化时两次通知的最小间隔</td></tr><tr><td>repeat_interval</td><td>4h</td><td>组内容不变且仍 firing 时的重发周期</td></tr></tbody></table></div>
+<p>默认值来自官方配置文档，截至 2026-11。match / match_re 在 route 与 inhibit 规则中已弃用，统一用 matchers。group_by: ['...'] 表示按全部标签分组，等价于不收敛。</p>
+<pre><code class="lang-text">t0              首个成员 firing，进入组，启动 group_wait
+t0 + 30s        到期，发送第 1 条通知（seq = 1）
+t0+30s 之后     同组新成员到达，只更新组内容，不单独发通知
+t0+30s + 5m     group_interval 到期，组内确有变化才发第 2 条
+t0 + 4h         repeat_interval 到期，组仍 firing，发重复通知
+t_end           全部成员 resolved，send_resolved 为真时发恢复通知</code></pre>
+<p>group_wait 决定延迟，值越大越能等到同一波故障的其他告警一起到达；group_interval 决定抖动上限，组内变化频率不会高于此值；repeat_interval 决定提醒强度，必须显著大于 group_interval。三者都从属于某个 group，改变 group_by 会重新分桶，旧桶与新桶无继承关系，同一告警可能在新桶里被当作首次 firing。</p>
+<p>跨实例去重依赖共享状态。Alertmanager 集群通过 gossip 同步通知日志与静默，避免多副本重复发送；自研通知层需把「group + seq 是否已发送」写入共享存储并用唯一键兜底。仅靠进程内 map，扩副本瞬间必然重复。</p>
+<h3 id="35-抑制与静默两种不要发的差别">3.5 抑制与静默：两种「不要发」的差别</h3>
+<p>抑制是关系，静默是时间窗。前者表达「上游故障导致下游告警无意义」，后者表达「这段时间不要打扰我」。</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>inhibition rule</th><th>silence</th></tr></thead><tbody><tr><td>触发条件</td><td>存在匹配的源告警</td><td>当前时间落在 matcher 命中的窗口内</td></tr><tr><td>作用对象</td><td>target_matchers 命中的告警</td><td>所有匹配 matcher 的告警</td></tr><tr><td>标签约束</td><td>equal 列表要求源与目标值相等</td><td>无</td></tr><tr><td>生命周期</td><td>随源告警出现与消失</td><td>到 endsAt 自动失效，可提前删除</td></tr><tr><td>典型用途</td><td>集群宕机压掉实例告警</td><td>发布、备份、演练维护窗口</td></tr></tbody></table></div>
+<p>matcher 语法：name = value、name != value、name =~ regex、name !~ regex。后两者按正则匹配，整条表达式要求所有 matcher 同时成立。YAML 引号与 matcher 内部引号是两层，复杂正则建议用单引号包裹整个字符串。</p>
+<p>维护窗口设计：matcher 必须比告警更窄，最窄应带 cluster、service 与环境标签；一条通配静默等于关掉告警系统。startsAt 留提前量，endsAt 留回收量，结束后主动删除。createdBy 与 comment 必填并写清变更单号，这是事后追溯「谁压掉了告警」的唯一线索。</p>
+<p>抑制成环的风险：A 抑制 B，B 又抑制 A，两条都不送达，排查时界面显示都正常。抑制图必须是有向无环图，评审新规则时沿 equal 标签追溯上游。</p>
+<h3 id="36-路由与升级从标签到值班人">3.6 路由与升级：从标签到值班人</h3>
+<p>路由是按 label matcher 匹配的树，根路由兜底、子路由细化：severity = critical 进电话通道，team = db 进 IM 群，15 分钟未 ack 升级给值班主管。matcher 决定进哪个分支；continue: true 允许一条告警进入多个接收端实现扇出，扇出放大重复通知，需接收端幂等。时间段分两类：mute_time_intervals 静默某些时段，active_time_intervals 只在时段内发送；两者都不从父路由继承，必须逐条声明。升级由值班系统承担：Alertmanager 把事件送到 on-call 平台，平台按轮值表找人，超时未 ack 升级；Alertmanager 本身不提供值班表与升级链。兜底通道必须独立于主通道，同一供应商的多个渠道不算兜底。升级策略要写清「什么算 ack」，通知送达不等于 ack，只有接收端显式确认才停止计时。</p>
+<h3 id="37-通知渠道与幂等发送">3.7 通知渠道与幂等发送</h3>
+<p>通知是唯一有外部副作用的环节，也是唯一必须幂等的环节。</p>
+<div class="table-wrap"><table><thead><tr><th>渠道</th><th>幂等键</th><th>主要风险</th></tr></thead><tbody><tr><td>webhook</td><td>group key + seq</td><td>接收端重复处理，落库重复</td></tr><tr><td>邮件</td><td>消息 ID + seq</td><td>重试造成同一事件多封邮件</td></tr><tr><td>IM 群机器人</td><td>group key + seq</td><td>频率限制导致整批丢弃</td></tr><tr><td>PagerDuty / Opsgenie</td><td>dedup key</td><td>反复触发电话，值班人麻木</td></tr></tbody></table></div>
+<p>模板只引用 labels 与 annotations，不引用易变字段；渲染失败视为发送失败并计入指标。重试用指数退避加抖动，避免一批告警同时重试形成二次风暴。限流分两层：按接收人限制单位时间条数，超出聚合成摘要；按渠道限制并发发送数，防止打爆 IM 或耗尽短信额度。被限流丢弃的通知必须记录为「被限流」，不能静默消失。</p>
+<h3 id="38-恢复闭环resolved-的语义">3.8 恢复闭环：resolved 的语义</h3>
+<p>resolved 表示判定条件不再成立，不表示故障已修复，两者之间往往隔着人工确认。</p>
+<ol><li>resolved 通知携带与 firing 相同的 fingerprint 与 startedAt，接收端据此归并到同一事件。关闭 send_resolved 会让事件永远处于未恢复状态。</li><li>自动建工单用 fingerprint + 首次 firing 时间做关联键，重复通知更新同一工单。</li><li>复盘数据至少保存：谁在何时被通知、渠道、是否被静默或抑制、是否 ack、失败原因、升级路径。只保留当前告警列表无法满足复盘。</li></ol>
+<p>常见反例是恢复消息被抑制误伤：恢复告警 labels 与源告警不完全一致，equal 失配导致恢复被压制，界面显示源告警已消失但下游收不到恢复。抑制规则应显式排除恢复事件，或保证恢复事件继承相同身份标签。</p>
+<h3 id="39-告警质量治理信号噪声与评审">3.9 告警质量治理：信号、噪声与评审</h3>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>含义</th><th>参考目标</th></tr></thead><tbody><tr><td>可行动率</td><td>需要人工行动的告警占比</td><td>越高越好，低于 50% 应治理</td></tr><tr><td>静默率</td><td>被静默或抑制的告警占比</td><td>高值说明规则或拓扑有问题</td></tr><tr><td>重复率</td><td>同一 fingerprint 重发次数</td><td>由 repeat_interval 与故障时长决定</td></tr><tr><td>MTTA</td><td>firing 到 ack 的时间</td><td>按业务 SLO 设定</td></tr><tr><td>误报率</td><td>无需行动且无法复盘原因的告警占比</td><td>越低越好</td></tr></tbody></table></div>
+<p>SLO-based alerting 用错误预算燃烧率代替固定阈值：燃烧率高说明预算消耗快，才值得叫人；慢速燃烧用工单，快速燃烧用电话。这把「阈值多少合适」转化为「预算还剩多少」。</p>
+<p>可行动性检查清单：收到告警能否在 5 分钟内说出第一步操作；是否有 runbook 链接且不是空页；告警对应哪个用户可见症状而非内部计数器；上次触发采取了什么动作、是否仍有效；长期不触发是否需要保留。</p>
+<p>评审流程：每月统计触发次数为零和异常高的规则，前者归档，后者拆分或加 for；连续两个评审周期无人认领的规则下线；归档留墓碑记录，避免反复重建。</p>
+<hr>
+
+</section>
+<section data-anchor="4-使用实战go">
+<h2 id="4-使用实战go">4. 使用实战（Go）<span class="lvl m">实战</span></h2>
+<h3 id="41-prometheus-规则-alertmanager-完整配置">4.1 Prometheus 规则 + Alertmanager 完整配置</h3>
+<p>规则片段演示 for、keep_firing_for 与标签设计：</p>
+<pre><code class="lang-yaml">groups:
+  - name: slo
+    rules:
+      - alert: APIHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="api",code=~"5.."}[5m]))
+          / sum(rate(http_requests_total{job="api"}[5m])) &gt; 0.05
+        for: 10m
+        keep_firing_for: 15m
+        labels: {severity: critical, team: sre, service: api}
+        annotations:
+          summary: "API 5xx 错误率超过 5%"
+          runbook: "https://wiki.example.com/runbook/api-5xx"</code></pre>
+<p>Alertmanager 配置，默认值在 3.4 已列出，这里显式写出便于审阅：</p>
+<pre><code class="lang-yaml">global:
+  resolve_timeout: 5m
+  smtp_from: 'alert@example.com'
+  smtp_smarthost: 'smtp.example.com:587'
+route:
+  receiver: 'default-webhook'
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - receiver: 'pagerduty-critical'
+      matchers:
+        - severity = "critical"
+      group_by: ['alertname', 'service']
+      group_wait: 10s
+      repeat_interval: 30m
+    - receiver: 'email-warning'
+      matchers:
+        - severity = "warning"
+      repeat_interval: 12h
+      active_time_intervals:
+        - workhours
+inhibit_rules:
+  - source_matchers:
+      - alertname = "ClusterDown"
+      - severity = "critical"
+    target_matchers:
+      - severity = "warning"
+    equal: ['cluster', 'service']
+receivers:
+  - name: 'default-webhook'
+    webhook_configs:
+      - url: 'http://alert-gateway:8080/webhook'
+        send_resolved: true
+  - name: 'pagerduty-critical'
+    pagerduty_configs:
+      - routing_key: 'REPLACE_ME'
+        send_resolved: true
+  - name: 'email-warning'
+    email_configs:
+      - to: 'sre@example.com'
+        send_resolved: true
+time_intervals:
+  - name: workhours
+    time_intervals:
+      - times: [{start_time: '09:00', end_time: '19:00'}]
+        weekdays: ['monday:friday']</code></pre>
+<p>注意：matchers 是推荐写法，match / match_re 已弃用；active_time_intervals 不从父路由继承；equal 要求源与目标告警的 cluster、service 值相等。</p>
+<h3 id="42-go带状态机的判定器">4.2 Go：带状态机的判定器</h3>
+<p>自洽的最小实现：查询 → 连续 N 次判定 → 状态迁移 → 生成带 fingerprint 的事件。状态按 fingerprint 独占，配合 3.2 的分片模式。</p>
+<pre><code class="lang-go">package main
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"sort"
+	"strings"
+	"time"
+)
+type Labels map[string]string
+// Fingerprint 排序标签名后写入 分隔符、名、分隔符、值，再哈希；规范化须与接收端一致。
+func (l Labels) Fingerprint() string {
+	keys := make([]string, 0, len(l))
+	for k, v := range l {
+		if v == "" || strings.HasPrefix(k, "__") {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		b.WriteString(k)
+		b.WriteByte(0xff)
+		b.WriteString(l[k])
+		b.WriteByte(0xff)
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:8])
+}
+type Alert struct {
+	Labels      Labels
+	Value       float64
+	Fingerprint string
+	State       string
+	StartedAt   time.Time
+	Seq         uint64
+}
+type QueryFunc func(context.Context, string) ([]Alert, error)
+type seriesState struct {
+	state     string
+	streak    int
+	pendingAt time.Time
+	firingAt  time.Time
+	seq       uint64
+	last      Labels
+	value     float64
+}
+type Rule struct {
+	Expr    string
+	For     time.Duration
+	KeepFor time.Duration
+	Need    int
+	states  map[string]*seriesState
+}
+func NewRule(expr string, forDur, keepFor time.Duration, need int) *Rule {
+	if need &lt; 1 {
+		need = 1
+	}
+	return &amp;Rule{Expr: expr, For: forDur, KeepFor: keepFor, Need: need, states: make(map[string]*seriesState)}
+}
+// Evaluate 执行一轮评估，返回状态变化的事件。
+func (r *Rule) Evaluate(ctx context.Context, q QueryFunc, now time.Time) ([]Alert, error) {
+	rows, err := q(ctx, r.Expr)
+	if err != nil {
+		return nil, err // 查询失败不等于无异常，保留上一状态
+	}
+	seen := make(map[string]Alert, len(rows))
+	for _, s := range rows {
+		seen[s.Labels.Fingerprint()] = s
+	}
+	var out []Alert
+	for fp, s := range seen {
+		st, ok := r.states[fp]
+		if !ok {
+			st = &amp;seriesState{state: "inactive"}
+			r.states[fp] = st
+		}
+		st.last, st.value = s.Labels, s.Value
+		st.streak++
+		if st.state == "inactive" || st.state == "resolved" {
+			st.state, st.pendingAt = "pending", now
+		}
+		if st.streak &gt;= r.Need &amp;&amp; now.Sub(st.pendingAt) &gt;= r.For &amp;&amp; st.state != "firing" {
+			st.state, st.firingAt = "firing", now
+		}
+		if st.state == "firing" {
+			st.seq++
+			out = append(out, Alert{s.Labels, s.Value, fp, "firing", st.firingAt, st.seq})
+		}
+	}
+	for fp, st := range r.states {
+		_, present := seen[fp]
+		if present || st.state == "inactive" || st.state == "resolved" {
+			continue
+		}
+		if st.state == "firing" &amp;&amp; r.KeepFor &gt; 0 &amp;&amp; now.Before(st.firingAt.Add(r.KeepFor)) {
+			continue
+		}
+		st.streak, st.state = 0, "resolved"
+		st.seq++
+		out = append(out, Alert{st.last, st.value, fp, "resolved", st.firingAt, st.seq})
+	}
+	return out, nil
+}</code></pre>
+<p>工程补充：states 换成共享存储记录，键为 ruleName + fingerprint；每次评估先 CAS 读取再写回。seq 单调递增，通知层用它做幂等。</p>
+<h3 id="43-webhook-接收端幂等落库与-ack">4.3 webhook 接收端：幂等落库与 ack</h3>
+<p>唯一键 fingerprint + state + seq，同一事件重放不会生成第二条记录。</p>
+<pre><code class="lang-sql">CREATE TABLE notified (
+  fingerprint TEXT        NOT NULL,
+  state       TEXT        NOT NULL,
+  seq         BIGINT      NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (fingerprint, state, seq)
+);</code></pre>
+<p>以 PostgreSQL 为例：</p>
+<pre><code class="lang-go">package main
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+)
+type payload struct {
+	Alerts []struct {
+		Fingerprint string `json:"fingerprint"`
+		Status      string `json:"status"`
+		Seq         uint64 `json:"seq"`
+	} `json:"alerts"`
+}
+func webhook(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in payload
+		if err := json.NewDecoder(r.Body).Decode(&amp;in); err != nil {
+			http.Error(w, "bad json", http.StatusBadRequest)
+			return
+		}
+		for _, a := range in.Alerts {
+			_, err := db.ExecContext(r.Context(),
+				`INSERT INTO notified(fingerprint, state, seq) VALUES($1,$2,$3)
+				 ON CONFLICT(fingerprint, state, seq) DO NOTHING`,
+				a.Fingerprint, a.Status, a.Seq)
+			if err != nil {
+				http.Error(w, "db error", http.StatusInternalServerError)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}
+}</code></pre>
+<p>ack 语义：2xx 表示接收端已持久化，发送方停止重试；非 2xx 触发重试，退避由发送方配置决定。重试安全的前提是落库与业务动作同事务，或在业务动作侧再做幂等。只把 webhook 当转发器、落库与发消息分两步，重试就会造成重复电话。</p>
+<h3 id="44-静默-维护窗口-api-操作">4.4 静默 / 维护窗口 API 操作</h3>
+<p>创建静默，matcher 字段与官方 /api/v2/silences 契约一致：</p>
+<pre><code class="lang-bash">curl -XPOST http://alertmanager:9093/api/v2/silences \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "matchers": [
+      {"name": "alertname", "value": "DeployInProgress", "isRegex": false, "isEqual": true},
+      {"name": "cluster", "value": "prod", "isRegex": false, "isEqual": true}
+    ],
+    "startsAt": "2026-11-25T10:00:00Z",
+    "endsAt": "2026-11-25T11:00:00Z",
+    "createdBy": "release-bot",
+    "comment": "prod 发布维护窗口 CHG-1024"
+  }'</code></pre>
+<p>查询、核对状态与撤销：</p>
+<pre><code class="lang-bash">curl -s 'http://alertmanager:9093/api/v2/silences?filter=createdBy%3D%22release-bot%22' | jq '.[].id'
+SID="9f1c0e6a-1b2c-4d3e-8f40-112233445566"
+curl -s "http://alertmanager:9093/api/v2/silence/$SID" | jq '.status.state'
+curl -s -XDELETE "http://alertmanager:9093/api/v2/silence/$SID"</code></pre>
+<p>Go 客户端封装：</p>
+<pre><code class="lang-go">package main
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"time"
+)
+type Matcher struct {
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	IsRegex bool   `json:"isRegex"`
+	IsEqual bool   `json:"isEqual"`
+}
+type Silence struct {
+	ID        string    `json:"id,omitempty"`
+	Matchers  []Matcher `json:"matchers"`
+	StartsAt  time.Time `json:"startsAt"`
+	EndsAt    time.Time `json:"endsAt"`
+	CreatedBy string    `json:"createdBy"`
+	Comment   string    `json:"comment"`
+}
+func createSilence(ctx context.Context, cli *http.Client, base string, s Silence) (string, error) {
+	body, err := json.Marshal(s)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v2/silences", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := cli.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("create silence: %s", resp.Status)
+	}
+	var out struct {
+		SilenceID string `json:"silenceID"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&amp;out); err != nil {
+		return "", err
+	}
+	return out.SilenceID, nil
+}</code></pre>
+<p>API 路径以官方 openapi 定义为准：GET/POST /api/v2/silences、GET/DELETE /api/v2/silence/{id}、GET /api/v2/status。发布系统保存返回的 silenceID，维护结束后调用 DELETE，避免静默过期无人清理。</p>
+<h3 id="45-告警风暴演练1000-条告警验证收敛">4.5 告警风暴演练：1000 条告警验证收敛</h3>
+<p>用 /api/v2/alerts 批量灌入不同 fingerprint 的告警；每条 labels 必须不同，否则会被去重成一条。</p>
+<pre><code class="lang-python">import json, urllib.request
+alerts = [{"labels": {"alertname": "StormTest", "instance": f"node-{i}",
+          "severity": "warning", "cluster": "drill", "service": "demo"},
+          "annotations": {"summary": "storm drill"}} for i in range(1000)]
+req = urllib.request.Request("http://alertmanager:9093/api/v2/alerts",
+      data=json.dumps(alerts).encode(), headers={"Content-Type": "application/json"}, method="POST")
+print(urllib.request.urlopen(req).status)</code></pre>
+<p>观察组数、通知条数与失败次数：</p>
+<pre><code class="lang-bash">curl -s http://alertmanager:9093/api/v2/alerts/groups | jq 'length'
+curl -s http://alertmanager:9093/metrics | grep 'alertmanager_notifications_total'
+curl -s http://alertmanager:9093/metrics | grep 'alertmanager_notifications_failed_total'</code></pre>
+<p>预期：组数远小于 1000（由 group_by 决定），通知条数等于组数乘以重发次数。若接近 1000，检查 group_by 是否包含 instance 这类高基数字段。演练后撤销测试告警与静默，否则污染历史质量指标。</p>
+<h3 id="46-映射到-nightingale-grafana-alerting">4.6 映射到 Nightingale / Grafana Alerting</h3>
+<div class="table-wrap"><table><thead><tr><th>通用概念</th><th>Alertmanager / Prometheus</th><th>Nightingale v9.x</th><th>Grafana Alerting</th></tr></thead><tbody><tr><td>规则</td><td>alerting rule</td><td>规则（rule_config）</td><td>alert rule</td></tr><tr><td>判定实例</td><td>告警样本</td><td>事件</td><td>alert instance</td></tr><tr><td>指纹</td><td>fingerprint</td><td>事件哈希</td><td>labels 哈希</td></tr><tr><td>分组</td><td>group_by + 时序窗口</td><td>聚合规则</td><td>notification grouping</td></tr><tr><td>抑制</td><td>inhibit_rules</td><td>事件管道 + 规则间屏蔽</td><td>无直接对应</td></tr><tr><td>静默</td><td>silence API</td><td>屏蔽（mute）</td><td>silence</td></tr><tr><td>周期静默</td><td>mute_time_intervals</td><td>生效时间段</td><td>mute timing</td></tr><tr><td>路由</td><td>route tree</td><td>通知规则</td><td>notification policy</td></tr><tr><td>通知端</td><td>receiver</td><td>通知渠道</td><td>contact point</td></tr><tr><td>升级</td><td>外部 on-call</td><td>外部 on-call</td><td>外部 IRM</td></tr></tbody></table></div>
+<p>版本基准截至 2026-11，以各项目发布说明为准。最大语义差异是抑制：Grafana Alerting 没有等价于 inhibit_rules 的原语，需用业务标签与 silence 组合模拟。</p>
+<h3 id="47-告警系统的自监控">4.7 告警系统的自监控</h3>
+<div class="table-wrap"><table><thead><tr><th>失效模式</th><th>观测信号</th><th>检测方式</th></tr></thead><tbody><tr><td>丢通知</td><td>发送失败计数上升、ack 率下降</td><td>成功率按 receiver 分组</td></tr><tr><td>判定延迟</td><td>评估开始到结束的耗时</td><td>直方图 P99 超过评估周期</td></tr><tr><td>静默泄漏</td><td>活跃静默数量单调增长</td><td>按 createdBy 与 age 统计</td></tr><tr><td>状态丢失</td><td>重启后大量 firing 变 pending</td><td>状态持久化成功率</td></tr></tbody></table></div>
+<pre><code class="lang-promql">sum by (receiver) (rate(alertmanager_notifications_failed_total[5m])) &gt; 0
+histogram_quantile(0.99, sum by (le, rule) (rate(alert_evaluation_duration_seconds_bucket[5m]))) &gt; 60</code></pre>
+<p>自监控告警走独立通道：主通道故障时至少通知到外部邮箱或另一家供应商。把「告警系统挂了」仍交给告警系统通知，等于没有自监控。</p>
+<hr>
+
+<div class="callout info"><p><b>实战要点：</b>先把「收得到、能收敛、能恢复」跑通，再接 IM 和电话；通知渠道越多，越需要幂等 key 与风暴限流。</p></div>
+</section>
+<section data-anchor="5-版本与生态">
+<h2 id="5-版本与生态">5. 版本与生态<span class="lvl b">版本</span></h2>
+<p>以下基准整理于 2026-11，以各项目官方发布说明为准。</p>
+<div class="table-wrap"><table><thead><tr><th>组件</th><th>版本基准（截至 2026-11）</th><th>定位</th></tr></thead><tbody><tr><td>Alertmanager</td><td>v0.35.1（2026-11 发布）</td><td>控制面参考实现，协议 Apache-2.0</td></tr><tr><td>Prometheus</td><td>3.x 主线</td><td>规则评估与 TSDB，内置推送</td></tr><tr><td>Nightingale</td><td>v9.3.x</td><td>组织级告警治理，多数据源与权限</td></tr><tr><td>Grafana Alerting</td><td>随 Grafana 主版本</td><td>与看板一体的统一告警</td></tr><tr><td>PagerDuty / Opsgenie</td><td>SaaS</td><td>轮值、升级、事件响应与 MTTA 统计</td></tr><tr><td>VictoriaMetrics vmalert</td><td>随 VM 主线</td><td>配置文件或 CRD 形式的评估器</td></tr></tbody></table></div>
+<p>生态演进两个方向：统一告警以 Grafana Alerting 或 Nightingale 为单一入口，治理一致但与平台绑定；多套并存由业务线各跑 Prometheus + Alertmanager，中心再用事件总线汇聚，自治与隔离换来规则重复与口径不一。选择取决于组织规模：小团队统一，大组织分层。</p>
+<hr>
+
+</section>
+<section data-anchor="6-常见坑与最佳实践">
+<h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
+<p>按判定 / 收敛 / 通知 / 治理分组，每条给症状、根因、对策。</p>
+<h3 id="判定">判定</h3>
+<ol><li>for 太短导致抖动：症状是同一服务反复触发与恢复，IM 被刷屏。根因是 for 小于评估周期或只覆盖一次采样。对策是 for 至少覆盖 2 个评估周期，并配 keep_firing_for 做滞后。</li><li>查询超时大于评估周期：症状是状态偶发回退、恢复通知错乱。根因是两次评估重叠，慢查询覆盖后写。对策是超时小于周期，同一 fingerprint 串行处理。</li><li>查询失败被当成无异常：症状是数据源抖动期间告警沉默。根因是把 err 吞成空结果。对策是保留上一状态并上报判定失败指标。</li><li>缺票告警在采集下线时风暴：症状是端点批量失联，告警暴涨。根因是 absent() 对每个消失 series 都成立。对策是按服务或集群聚合，不按实例。</li><li>判定器单点：症状是重启后状态归零、漏发恢复。根因是状态只在内存。对策是状态持久化 + 分片独占，见 3.1。</li></ol>
+<h3 id="收敛">收敛</h3>
+<ol><li>label 里塞 trace_id 造成指纹爆炸：症状是告警条数与请求量同阶。根因是高基数字段进入 labels。对策是高基数信息放 annotations。</li><li>改 label 导致老告警永不恢复：症状是发版后出现新告警，旧告警一直 firing。根因是 version 这类易变字段进了 labels。对策是易变字段移出身份集合。</li><li>group_by 过粗导致无关服务被合并：症状是一条通知混着十几个服务的告警，无人认领。根因是分组键缺少 service 或 team。对策是至少包含 alertname 与业务归属维度。</li><li>group_by 包含 instance 等于没分组：症状是演练后通知数接近告警数。根因是实例标签基数太高。对策是移除实例维度，改用 cluster 与 service。</li><li>repeat_interval 小于 group_interval：症状是组内每次微调都重发。根因是窗口关系颠倒。对策是 repeat_interval 至少为 group_interval 的数倍。</li></ol>
+<h3 id="通知">通知</h3>
+<ol><li>静默过期无人清理：症状是告警消失数周后才发现。根因是维护窗口只创建不删除，createdBy 留空无法追溯。对策是保存 silenceID，结束即 DELETE，定期清点。</li><li>抑制关系成环：症状是两条告警互相压制，界面显示都正常。根因是抑制图存在环。对策是沿 equal 标签追溯上游，保持有向无环。</li><li>通知重试造成重复电话：症状是同一事件叫醒三次。根因是首次已发送但非 2xx 触发重试。对策是唯一键 fingerprint + state + seq 幂等落库，落库与发送同事务。</li><li>恢复消息被抑制：症状是故障结束后仍显示未恢复。根因是恢复告警 labels 与源告警不完全相等，equal 失配。对策是抑制规则显式排除 resolved，或让恢复事件继承相同身份标签。</li><li>一次风暴打爆 IM：症状是渠道被限流，后续真实告警全丢。根因是没有接收端与系统级限流。对策是按接收人聚合摘要，渠道并发设上限，记录被限流条数。</li></ol>
+<h3 id="治理">治理</h3>
+<ol><li>只告警不自监控：症状是告警系统故障期间无人察觉。根因是通知链路没有独立出口与失败指标。对策是自建成功率、判定延迟、静默泄漏三类告警，走独立通道。</li></ol>
+<hr>
+
+</section>
+<section data-anchor="7-选型对比">
+<h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
+<div class="table-wrap"><table><thead><tr><th>方案</th><th>部署形态</th><th>规则表达力</th><th>收敛模型</th><th>抑制</th><th>升级</th><th>生态集成</th><th>运维成本</th><th>适用规模</th></tr></thead><tbody><tr><td>Alertmanager</td><td>二进制 / 容器，集群 gossip</td><td>依赖 Prometheus 规则，PromQL 强</td><td>group_by + 三窗口</td><td>原生 inhibit_rules</td><td>无，需外部 on-call</td><td>Prometheus 生态最紧</td><td>低</td><td>中小到中大规模</td></tr><tr><td>Nightingale</td><td>中心 + 边缘，依赖 MySQL / Redis</td><td>多数据源，UI 与 JSON 双形态</td><td>聚合规则 + 事件管道</td><td>屏蔽 + 管道</td><td>无，接 PagerDuty 等</td><td>国内 IM 与信创友好</td><td>中</td><td>中大规模、多团队</td></tr><tr><td>Grafana Alerting</td><td>Grafana 内置，无额外组件</td><td>多数据源，查询加表达式</td><td>通知策略分组</td><td>无直接对应</td><td>接 IRM</td><td>与看板一体</td><td>低</td><td>已有 Grafana 的团队</td></tr><tr><td>自研判定层</td><td>服务化，按规则分片</td><td>完全自定义</td><td>自行实现</td><td>自行实现</td><td>自行实现</td><td>取决于对接</td><td>高</td><td>超大规模或特殊判定</td></tr><tr><td>PagerDuty 托管</td><td>SaaS</td><td>不负责判定</td><td>事件去重</td><td>事件规则</td><td>原生轮值与升级</td><td>广泛</td><td>低但按量计费</td><td>需要专业响应流程</td></tr></tbody></table></div>
+<p>一句话决策：判定用 Prometheus 或 vmalert，收敛用 Alertmanager，组织治理用 Nightingale 或 Grafana Alerting，响应流程用 PagerDuty；只有判定逻辑无法用现有规则表达时才自研数据面。</p>
+<p>何时不该自研：规则能用 PromQL 表达且总量在几百条以内；团队没有专职人力维护状态持久化、HA 与升级链；需求本质是「换个通知渠道」或「按团队分组」，这些是配置问题；还没跑通告警质量治理，自研只会更快产出噪声。</p>
+<p>自研门槛不是写出判定函数，而是补齐状态机、幂等、分片与可观测性四件事。缺任何一件，自研系统的告警可信度都低于现成方案。</p>
+<p>参考：<a href="https://github.com/prometheus/alertmanager">https://github.com/prometheus/alertmanager</a> · <a href="https://prometheus.io/docs/alerting/latest/configuration/">https://prometheus.io/docs/alerting/latest/configuration/</a> · <a href="https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/">https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/</a> · <a href="https://github.com/ccfos/nightingale">https://github.com/ccfos/nightingale</a> · <a href="https://grafana.com/docs/grafana/latest/alerting/fundamentals/">https://grafana.com/docs/grafana/latest/alerting/fundamentals/</a></p>
+</section>
+<footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
+</main>
+</div>
+<script>
+(function(){
+  var goRe = /(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|`[^`]*`)|\b(package|import|func|return|if|else|for|range|defer|go|select|case|break|continue|type|struct|interface|map|chan|var|const|switch|default|nil|true|false)\b|\b(make|new|append|len|cap|panic|recover|error|string|int|int64|int32|uint|uint64|bool|byte|rune|float64|any)\b|\b(\d[\d_]*(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\()/g;
+  document.querySelectorAll('pre code.lang-go').forEach(function(b){
+    var src = b.textContent;
+    b.innerHTML = src.replace(goRe, function(m,c1,c2,s,kw,typ,num,fn){
+      if(c1||c2) return '<span class="cmt">'+m+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(typ) return '<span class="typ">'+m+'</span>';
+      if(num) return '<span class="num">'+m+'</span>';
+      if(fn) return '<span class="fn">'+m+'</span>';
+      return m;
+    });
+  });
+  var shellRe = /(^|\n)(\s*#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(echo|cd|export|go|docker|kubectl|python|pip|curl|sudo|make|git|cat|grep|chmod|systemctl)\b|\$[\w{][\w}]*/g;
+  document.querySelectorAll('pre code.lang-bash, pre code.lang-sh, pre code.lang-shell').forEach(function(b){
+    b.innerHTML = b.textContent.replace(shellRe, function(m,lead,c,s,kw,v){
+      if(c) return lead+'<span class="cmt">'+c+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(v) return '<span class="num">'+m+'</span>';
+      return m;
+    });
+  });
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
+    var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
+    var label = labels[lang] || lang.toUpperCase();
+    var s = document.createElement('span');
+    s.className = 'codelabel'; s.textContent = label;
+    b.closest('pre').appendChild(s);
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.sidebar a[href^="#"]'));
+  if(!('IntersectionObserver' in window) || !links.length) return;
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id); });
+    });
+  }, {rootMargin:'-10% 0px -80% 0px'});
+  document.querySelectorAll('h2[id], h3[id]').forEach(function(el){ obs.observe(el); });
+})();
+</script>
+</body>
+</html>

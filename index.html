@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>open-guide · Go 后端技术栈中文深度指南</title>
-<meta name="description" content="70 篇 Go 后端技术栈中文深度指南：覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署，每篇含原理、实战、坑与选型。">
+<meta name="description" content="74 篇 Go 后端技术栈中文深度指南：覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署，每篇含原理、实战、坑与选型。">
 <meta name="theme-color" content="#0f172a">
 <style>
 :root{
@@ -115,11 +115,11 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
   <div class="wrap">
     <p class="eyebrow">open-guide · Go backend handbook</p>
     <h1>Go 后端技术栈<br><em>中文深度指南</em></h1>
-    <p class="lede">70 篇长文，覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署。每篇都按「原理 → 实战 → 版本 → 坑 → 选型」重写，不是 API 翻译。</p>
+    <p class="lede">74 篇长文，覆盖语言核心、服务治理、数据存储、消息调度、可观测性与部署。每篇都按「原理 → 实战 → 版本 → 坑 → 选型」重写，不是 API 翻译。</p>
     <div class="stats">
-      <div><b>70</b><span>篇指南</span></div>
+      <div><b>74</b><span>篇指南</span></div>
       <div><b>6</b><span>个分类</span></div>
-      <div><b>35,158</b><span>行正文</span></div>
+      <div><b>39,651</b><span>行正文</span></div>
     </div>
     <div class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -129,13 +129,13 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;paddi
 </header>
 
 <nav class="filters" id="filters">
-      <button class="chip all" data-c="all">全部<span>70</span></button>
+      <button class="chip all" data-c="all">全部<span>74</span></button>
       <button class="chip" data-c="0"><i style="background:#0d9488"></i>🔤 语言核心<span>14</span></button>
-      <button class="chip" data-c="1"><i style="background:#2563eb"></i>🌐 服务治理<span>14</span></button>
+      <button class="chip" data-c="1"><i style="background:#2563eb"></i>🌐 服务治理<span>15</span></button>
       <button class="chip" data-c="2"><i style="background:#7c3aed"></i>🗄️ 数据存储<span>22</span></button>
       <button class="chip" data-c="3"><i style="background:#ea580c"></i>📨 消息调度<span>8</span></button>
-      <button class="chip" data-c="4"><i style="background:#0891b2"></i>🔭 可观测性<span>7</span></button>
-      <button class="chip" data-c="5"><i style="background:#475569"></i>🐳 部署编排<span>5</span></button>
+      <button class="chip" data-c="4"><i style="background:#0891b2"></i>🔭 可观测性<span>9</span></button>
+      <button class="chip" data-c="5"><i style="background:#475569"></i>🐳 部署编排<span>6</span></button>
 </nav>
 
 <main class="wrap">
@@ -285,6 +285,12 @@ const DATA = [
 "u": "./service-governance/service-governance-guide.html"
 },
 {
+"t": "配置中心与动态下发",
+"d": "长轮询 / Watch / Streaming 三种感知机制、版本与回滚、灰度下发与固定灰度键、本地缓存与磁盘快照兜底、Secret 隔离与审计、客户端原子热更新、跨服务 ack 与版本冲突",
+"c": "Web、微服务与治理",
+"u": "./config-center/config-center-guide.html"
+},
+{
 "t": "gorilla/websocket",
 "d": "握手与 Origin 校验、帧与消息、单 reader / 单 writer 模型、deadline 与心跳、关闭握手、读上限与背压、水平扩展",
 "c": "Web、微服务与治理",
@@ -364,13 +370,13 @@ const DATA = [
 },
 {
 "t": "InfluxDB 2.x",
-"d": "Bucket / Token 模型、TSM 存储引擎、Flux 查询、任务与告警、Go 客户端写入查询",
+"d": "Bucket / Token 模型、TSM 存储引擎与 TSI 索引、shard group 与保留期、Flux 表流语义、Task 与 Alert、备份恢复、Flux → SQL 迁移",
 "c": "数据存储与检索",
 "u": "./influxdb-v2/influxdb-v2-guide.html"
 },
 {
 "t": "InfluxDB 3",
-"d": "Rust 重写的 FDAP 栈（Flight + DataFusion + Arrow + Parquet）、SQL 查询、对象存储优先、无限基数、Core vs Enterprise 选型",
+"d": "Rust 重写的 FDAP 栈、Catalog 与 Parquet 分层（gen1→gen2→gen3）、Last Value Cache、SQL / Flight SQL、Processing Engine 插件、Core vs Enterprise 选型",
 "c": "数据存储与检索",
 "u": "./influxdb-v3/influxdb-v3-guide.html"
 },
@@ -412,7 +418,7 @@ const DATA = [
 },
 {
 "t": "TimescaleDB",
-"d": "hypertable 与 chunk 自动分区、time_bucket、连续聚合、列式压缩与 segmentby / orderby、retention 与数据分层、唯一索引必须含时间列、与 InfluxDB / ClickHouse 的边界",
+"d": "hypertable 与 chunk 自动分区、chunk 排除与规划器行为、连续聚合、列式压缩与 segmentby / orderby、retention 与分层、写入并发与 chunk 锁、与业务表 JOIN 的边界、备份与 pg_upgrade",
 "c": "数据存储与检索",
 "u": "./timescaledb/timescaledb-guide.html"
 },
@@ -466,7 +472,7 @@ const DATA = [
 },
 {
 "t": "NATS / JetStream",
-"d": "Subject 寻址、发布订阅与请求响应、队列组、JetStream 持久化流与消费者、nats.go 实战",
+"d": "Subject 寻址与队列组、JetStream 流与三种 Retention、Ack 与重投递控制、消费者形态全谱、死信与消费侧幂等、账户鉴权与 TLS、K8s 部署",
 "c": "消息、任务与调度",
 "u": "./nats/nats-guide.html"
 },
@@ -543,6 +549,18 @@ const DATA = [
 "u": "./nightingale/nightingale-guide.html"
 },
 {
+"t": "告警系统工程",
+"d": "判定状态机与 for、fingerprint 与 group_by 收敛、抑制与静默、路由升级、幂等通知、恢复闭环、SLO burn rate 与告警质量治理",
+"c": "可观测性",
+"u": "./alerting-engineering/alerting-engineering-guide.html"
+},
+{
+"t": "OpenTelemetry Collector",
+"d": "receivers / processors / exporters / connectors 的 pipeline 组装、agent 与 gateway 拓扑、tail sampling 的一致性哈希、spanmetrics 与 Exemplar 关联、发送队列与自监控",
+"c": "可观测性",
+"u": "./otel-collector/otel-collector-guide.html"
+},
+{
 "t": "Docker / Kubernetes",
 "d": "镜像分层与多阶段构建、namespace/cgroups、声明式 Reconcile Loop、Pod/Deployment/Service、三类探针与 QoS、滚动发布与优雅下线、client-go 与 RBAC",
 "c": "部署与编排",
@@ -571,6 +589,12 @@ const DATA = [
 "d": "蓝绿 / 金丝雀 / A-B / 流量镜像、Ingress 注解与 APISIX traffic-split、Argo Rollouts 自动判定、流量染色透传、数据库 expand-contract、灰度期缓存与 MQ 的坑",
 "c": "部署与编排",
 "u": "./release-strategy/release-strategy-guide.html"
+},
+{
+"t": "服务网格 Istio / Envoy",
+"d": "Sidecar 注入与 iptables 劫持、Envoy xDS 四层对象、VirtualService 与 DestinationRule、mTLS 与授权策略、网格遥测接 OTel、多集群与 Ambient 模式、SDK 治理 vs 网格治理的边界",
+"c": "部署与编排",
+"u": "./service-mesh/service-mesh-guide.html"
 }
 ];
 const CATS = [
@@ -586,7 +610,7 @@ const CATS = [
 "e": "🌐",
 "c": "#2563eb",
 "d": "Gin / Kratos / gRPC / 限流熔断 / GraphQL / 项目分层",
-"k": 14
+"k": 15
 },
 {
 "n": "数据存储与检索",
@@ -607,14 +631,14 @@ const CATS = [
 "e": "🔭",
 "c": "#0891b2",
 "d": "Prometheus / Loki / OpenTelemetry / 告警",
-"k": 7
+"k": 9
 },
 {
 "n": "部署与编排",
 "e": "🐳",
 "c": "#475569",
 "d": "Docker / Kubernetes / Helm / ArgoCD / 渐进式发布",
-"k": 5
+"k": 6
 }
 ];
 const COLORS = {"Go 语言核心": "#0d9488", "Web、微服务与治理": "#2563eb", "数据存储与检索": "#7c3aed", "消息、任务与调度": "#ea580c", "可观测性": "#0891b2", "部署与编排": "#475569"};

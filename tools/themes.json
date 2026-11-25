@@ -2312,5 +2312,141 @@
    "bg": "#f0f9ff",
    "code-bg": "#241a05"
   }
+ },
+ "alerting-engineering": {
+  "title": "告警系统工程",
+  "ver": "Alertmanager v0.35.1",
+  "subtitle": "判定 · 收敛 · 抑制 · 闭环",
+  "intro": "告警系统工程讲的不是某个工具，而是从判定、去重收敛、抑制、升级、通知到恢复闭环的通用方法论。",
+  "tags": [
+   "状态机",
+   "fingerprint",
+   "group_by",
+   "inhibition",
+   "escalation",
+   "SLO burn rate"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#9f1239",
+   "accent-light": "#ffe4e6",
+   "accent-dark": "#701a36",
+   "bg": "#fff8f9",
+   "code-bg": "#2a0d18"
+  }
+ },
+ "config-center": {
+  "title": "配置中心与动态下发",
+  "ver": "Nacos 3.3.x",
+  "subtitle": "推拉 · 灰度 · 一致性 · 兜底",
+  "intro": "把配置从发布产物里剥离出来，由控制面按版本与灰度策略下发，客户端以长连接感知变更、以本地缓存兜底。",
+  "tags": [
+   "长轮询",
+   "etcd watch",
+   "revision 续点",
+   "灰度分流",
+   "Secret 隔离",
+   "跨服务 ack"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#1e40af",
+   "accent-light": "#dbeafe",
+   "accent-dark": "#1e3a8a",
+   "bg": "#f6f9ff",
+   "code-bg": "#0d1930"
+  }
+ },
+ "otel-collector": {
+  "title": "OpenTelemetry Collector",
+  "ver": "v0.166.0",
+  "subtitle": "receivers · processors · exporters",
+  "intro": "SDK 只负责产生与导出遥测数据，Collector 负责接收、加工、路由和导出，是厂商中立的可观测性数据管道。",
+  "tags": [
+   "Pipeline",
+   "memory_limiter",
+   "tail sampling",
+   "spanmetrics",
+   "Exemplar",
+   "sending_queue"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#9333ea",
+   "accent-light": "#f3e8ff",
+   "accent-dark": "#581c87",
+   "bg": "#fbf8ff",
+   "code-bg": "#1c1030"
+  }
+ },
+ "service-mesh": {
+  "title": "服务网格 Istio / Envoy",
+  "ver": "Istio v1.31.x",
+  "subtitle": "流量 · 安全 · 遥测 · 下沉到数据面",
+  "intro": "服务网格把限流、熔断、重试、双向 TLS 与遥测从业务 SDK 下沉到数据面代理，由控制面统一生成并下发策略。",
+  "tags": [
+   "Envoy xDS",
+   "Sidecar 劫持",
+   "VirtualService",
+   "mTLS",
+   "AuthorizationPolicy",
+   "Ambient"
+  ],
+  "colors": {
+   "card": "#ffffff",
+   "border": "#e3e9f2",
+   "text": "#1e293b",
+   "muted": "#64748b",
+   "ok": "#059669",
+   "warn": "#d97706",
+   "danger": "#dc2626",
+   "kw": "#93c5fd",
+   "str": "#86efac",
+   "cmt": "#64748b",
+   "num": "#fbbf24",
+   "fn": "#f472b6",
+   "typ": "#67e8f9",
+   "accent": "#155e75",
+   "accent-light": "#cffafe",
+   "accent-dark": "#083344",
+   "bg": "#f5fbfd",
+   "code-bg": "#0b1e28"
+  }
  }
 }

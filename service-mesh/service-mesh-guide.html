@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>服务网格 Istio / Envoy · 技术指南 | open-guide</title>
+<meta name="generator" content="open-guide/tools/build_html.py">
+<style>
+  :root{
+    --accent:#155e75; --accent-light:#cffafe; --accent-dark:#083344;
+    --bg:#f5fbfd; --card:#ffffff; --border:#e3e9f2; --text:#1e293b; --muted:#64748b;
+    --ok:#059669; --warn:#d97706; --danger:#dc2626;
+    --code-bg:#0b1e28; --kw:#93c5fd; --str:#86efac; --cmt:#64748b; --num:#fbbf24; --fn:#f472b6; --typ:#67e8f9;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;font-size:15.5px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .layout{display:flex;max-width:1280px;margin:0 auto}
+  nav.sidebar{width:255px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 14px 40px 22px;border-right:1px solid var(--border)}
+  nav.sidebar .logo{font-weight:800;font-size:19px;margin-bottom:4px;color:var(--accent-dark)}
+  nav.sidebar .logo .ver{font-size:11px;background:var(--accent-light);color:var(--accent);border-radius:10px;padding:2px 8px;vertical-align:2px;margin-left:6px}
+  nav.sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  nav.sidebar a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--muted)}
+  nav.sidebar a:hover{background:var(--accent-light);color:var(--accent-dark);text-decoration:none}
+  nav.sidebar a.sub-link{padding-left:24px;font-size:12.5px}
+  nav.sidebar a.active{background:var(--accent-light);color:var(--accent-dark);font-weight:600}
+  main{flex:1;min-width:0;padding:36px 44px 90px;max-width:960px}
+  .hero{background:linear-gradient(135deg,#083344 0%,#155e75 58%,#083344 100%);color:#fff;border-radius:18px;padding:42px 40px;margin-bottom:34px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .hero h1{font-size:30px;margin-bottom:10px}
+  .hero p{opacity:.94;font-size:15px;max-width:680px}
+  .hero a{color:#fff;text-decoration:underline}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .hero .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:20px;font-size:12.5px}
+  section{margin-bottom:46px}
+  h2{font-size:22px;margin-bottom:18px;padding-left:12px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+  h3{font-size:17px;margin:24px 0 12px;color:var(--accent-dark);scroll-margin-top:20px}
+  h4{font-size:15px;margin:16px 0 8px;color:var(--text)}
+  p{margin-bottom:12px}
+  ul,ol{padding-left:24px;margin-bottom:12px}
+  li{margin-bottom:6px}
+  blockquote{border-left:4px solid var(--accent);background:var(--card);border-radius:0 10px 10px 0;padding:10px 18px;margin:14px 0;color:var(--muted);font-size:14.2px}
+  blockquote.warn{border-left-color:var(--warn);background:#fffbeb;color:#92400e}
+  blockquote.tip{border-left-color:var(--ok);background:#ecfdf5;color:#065f46}
+  blockquote p{margin:4px 0}
+  hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+  pre{background:var(--code-bg);color:#e2e8f0;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:13.2px;line-height:1.65;margin:14px 0;position:relative}
+  pre .codelabel{position:absolute;top:0;right:0;font-size:11px;color:#8fa8cf;background:rgba(255,255,255,.09);padding:2px 12px;border-radius:0 12px 0 10px;user-select:none}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace}
+  p code,li code,td code,blockquote code{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border);padding:1px 6px;border-radius:6px;font-size:.88em}
+  .kw{color:var(--kw)} .str{color:var(--str)} .cmt{color:var(--cmt);font-style:italic} .num{color:var(--num)} .fn{color:var(--fn)} .typ{color:var(--typ)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  th{background:var(--accent-light);color:var(--accent-dark);text-align:left;padding:10px 14px;font-size:13px}
+  td{padding:9px 14px;border-top:1px solid var(--border);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+  img{max-width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin:18px 0}
+  .figure{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin:18px 0}
+  .figure svg{width:100%;height:auto;display:block}
+  .figure figcaption{text-align:center;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .feature .ft,.feature .fh{font-size:14.5px;font-weight:700;color:var(--accent-dark);margin-bottom:8px}
+  .feature .fic{font-size:21px}
+  .feature p{font-size:12.6px;color:var(--muted);margin:0;line-height:1.62}
+  .timeline{position:relative;margin:18px 0;padding-left:32px}
+  .timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--accent-light)}
+  .tl{position:relative;margin-bottom:13px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 16px}
+  .tl::before{content:"";position:absolute;left:-30px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 0 0 2px var(--accent-light)}
+  .tl b{color:var(--accent-dark)}
+  .tip,.warn,.danger,.callout{border-radius:12px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .tip,.callout.info{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .warn,.callout.warning{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .danger,.callout.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .callout.ok{background:#e6f4ec;border-left:5px solid var(--ok);color:#065f46}
+  .callout p{margin:4px 0}
+  @media (max-width:760px){ .features{grid-template-columns:1fr} }
+  .lvl{display:inline-block;font-size:11px;border-radius:6px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  .lvl.b{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border)}
+  .lvl.m{background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+  .lvl.a{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+  footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:900px){
+    nav.sidebar{display:none}
+    main{padding:24px 18px 60px}
+    .hero{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">服务网格 Istio / Envoy<span class="ver">Istio v1.31.x</span></div>
+  <div class="sub">流量 · 安全 · 遥测 · 下沉到数据面</div>
+  <a href="#1-项目简介">1. 项目简介</a>
+  <a class="sub-link" href="#11-sdk-治理的重复与语言绑定">1.1 SDK 治理的重复与语言绑定</a>
+  <a class="sub-link" href="#12-控制面与数据面的职责划分">1.2 控制面与数据面的职责划分</a>
+  <a class="sub-link" href="#13-istio-与-envoy-的关系">1.3 Istio 与 Envoy 的关系</a>
+  <a class="sub-link" href="#14-什么时候不需要网格">1.4 什么时候不需要网格</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
+  <a class="sub-link" href="#21-能力表crd-入口数据面动作业务收益">2.1 能力表：CRD 入口、数据面动作、业务收益</a>
+  <a class="sub-link" href="#22-sdk-治理与服务网格对照">2.2 SDK 治理与服务网格对照</a>
+  <a href="#3-核心概念与原理">3. 核心概念与原理</a>
+  <a class="sub-link" href="#31-envoy-数据面四层对象与-xds-订阅">3.1 Envoy 数据面：四层对象与 xDS 订阅</a>
+  <a class="sub-link" href="#32-istiod-控制面从服务发现到-xds-下发">3.2 Istiod 控制面：从服务发现到 xDS 下发</a>
+  <a class="sub-link" href="#33-sidecar-注入与流量劫持iptables-与-ebpf">3.3 Sidecar 注入与流量劫持：iptables 与 eBPF</a>
+  <a class="sub-link" href="#34-virtualservice-与-destinationrule路由与目的地策略">3.4 VirtualService 与 DestinationRule：路由与目的地策略</a>
+  <a class="sub-link" href="#35-mtls-与工作负载身份">3.5 mTLS 与工作负载身份</a>
+  <a class="sub-link" href="#36-授权策略allowdenyaudit-与叠加顺序">3.6 授权策略：ALLOW、DENY、AUDIT 与叠加顺序</a>
+  <a class="sub-link" href="#37-网格可观测遥测-api-与-otel-接入">3.7 网格可观测：遥测 API 与 OTel 接入</a>
+  <a class="sub-link" href="#38-多集群与跨地域">3.8 多集群与跨地域</a>
+  <a class="sub-link" href="#39-资源与延迟开销">3.9 资源与延迟开销</a>
+  <a href="#4-使用实战go">4. 使用实战（Go）</a>
+  <a class="sub-link" href="#41-安装与自动注入">4.1 安装与自动注入</a>
+  <a class="sub-link" href="#42-灰度路由virtualservice-权重-destinationrule-subset">4.2 灰度路由：VirtualService 权重 + DestinationRule subset</a>
+  <a class="sub-link" href="#43-超时重试熔断与故障注入">4.3 超时、重试、熔断与故障注入</a>
+  <a class="sub-link" href="#44-mtls-渐进上线">4.4 mTLS 渐进上线</a>
+  <a class="sub-link" href="#45-出口流量管控">4.5 出口流量管控</a>
+  <a class="sub-link" href="#46-入口流量istio-gateway-与-gateway-api">4.6 入口流量：Istio Gateway 与 Gateway API</a>
+  <a class="sub-link" href="#47-go-服务接入注意">4.7 Go 服务接入注意</a>
+  <a class="sub-link" href="#48-排障工具箱">4.8 排障工具箱</a>
+  <a href="#5-版本与生态">5. 版本与生态</a>
+  <a class="sub-link" href="#51-版本线与支持窗口">5.1 版本线与支持窗口</a>
+  <a class="sub-link" href="#52-envoy-版本节奏">5.2 Envoy 版本节奏</a>
+  <a class="sub-link" href="#53-gateway-api-与-ambient-现状">5.3 Gateway API 与 Ambient 现状</a>
+  <a class="sub-link" href="#54-生态定位差别">5.4 生态定位差别</a>
+  <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a class="sub-link" href="#61-注入类">6.1 注入类</a>
+  <a class="sub-link" href="#62-路由类">6.2 路由类</a>
+  <a class="sub-link" href="#63-安全类">6.3 安全类</a>
+  <a class="sub-link" href="#64-运维类">6.4 运维类</a>
+  <a href="#7-选型对比">7. 选型对比</a>
+  <a class="sub-link" href="#71-宽表对比">7.1 宽表对比</a>
+  <a class="sub-link" href="#72-一句话决策">7.2 一句话决策</a>
+  <a class="sub-link" href="#73-什么时候不该上服务网格">7.3 什么时候不该上服务网格</a>
+</nav>
+<main>
+<div class="hero">
+  <h1>服务网格 Istio / Envoy 指南</h1>
+<p>服务网格把限流、熔断、重试、双向 TLS 与遥测从业务 SDK 下沉到数据面代理，由控制面统一生成并下发策略。</p>
+<p style="opacity:.8;font-size:13.5px">流量 · 安全 · 遥测 · 下沉到数据面</p>
+<div class="meta"><span>Envoy xDS</span><span>Sidecar 劫持</span><span>VirtualService</span><span>mTLS</span><span>AuthorizationPolicy</span><span>Ambient</span></div>
+</div>
+<blockquote><p>一句话定位：把流量治理、双向 TLS 与遥测从业务代码下沉到数据面代理，由控制面统一下发策略。 仓库：<a href="https://github.com/istio/istio">https://github.com/istio/istio</a>　|　文档：<a href="https://istio.io/latest/docs/">https://istio.io/latest/docs/</a>　|　版本：Istio v1.31.x（截至 2026-11 最新稳定补丁 v1.31.4；Apache-2.0） 数据面：Envoy v1.3x（随 Istio 分支固定内置快照）　|　上游 Envoy：<a href="https://github.com/envoyproxy/envoy">https://github.com/envoyproxy/envoy</a>（主线 1.40.x，截至 2026-11；Apache-2.0）</p></blockquote>
+<section data-anchor="1-项目简介">
+<h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
+<p><strong>结论</strong>：服务网格把「服务之间怎么通信」从业务 SDK 移到进程外的代理，业务只保留与自身业务相关的逻辑。Istio 负责控制面与策略 API，Envoy 负责数据面转发，两者通过 xDS 解耦。</p>
+<h3 id="11-sdk-治理的重复与语言绑定">1.1 SDK 治理的重复与语言绑定</h3>
+<p><a href="../service-governance/service-governance-guide.html">服务治理篇</a>讲的是 SDK 侧：<code>x/time/rate</code> 令牌桶、<code>gobreaker</code> 三态熔断、Sentinel 流控。这类库有三个绕不开的成本。</p>
+<ul><li><strong>重复与侵入</strong>：每个语言重写一遍限流、熔断、重试、超时传播，语义与指标口径各异；升级算法要改代码、发版、灰度，治理策略与业务发布绑在同一条流水线。</li><li><strong>盲区</strong>：SDK 只看得见进程内调用。跨语言调用、无 SDK 的遗留服务、Sidecar 之外的入口流量覆盖不到。</li></ul>
+<p>网格的答案是把这部分能力移到<strong>与业务容器同 Pod 的独立进程</strong>。业务代码仍然只发起普通 HTTP / gRPC 请求，代理完成服务发现、负载均衡、重试、mTLS 握手、指标上报。治理策略变成 YAML，由控制面下发，生效不依赖业务发版。</p>
+<p>代价同样明确：代理本身是软件，会消耗 CPU / 内存，会引入一跳延迟，会成为新的故障源。网格不是「免费增强」，而是<strong>把应用层的重复成本换成基础设施层的集中运维成本</strong>。</p>
+<h3 id="12-控制面与数据面的职责划分">1.2 控制面与数据面的职责划分</h3>
+<p><strong>数据面</strong>由一组 Envoy 代理组成。它们与业务容器共享 Pod 网络命名空间，接管进出 Pod 的全部流量。数据面做实际动作：建立连接、匹配路由、应用超时重试、执行 TLS 握手、写访问日志、生成指标与 Span。</p>
+<p><strong>控制面</strong>（Istiod）不接触业务流量。它做三件事：</p>
+<ol><li>从 Kubernetes API 读取 Service / Endpoint / Pod 与 Istio CRD；把高级路由与策略翻译成 Envoy 可消费的配置。</li><li>通过 xDS 把配置推送给每个代理，并通过 CA 签发工作负载证书。</li></ol>
+<p>两者之间只有一个协议边界。控制面重启、升级、短暂不可用期间，<strong>已经下发到代理的配置继续生效</strong>；受影响的是新 Pod 注入、证书签发与新策略分发。这条边界是网格可用性的基础。</p>
+<h3 id="13-istio-与-envoy-的关系">1.3 Istio 与 Envoy 的关系</h3>
+<p>Envoy 是 CNCF 毕业项目，C++ 实现的 L3/L4/L7 代理，提供 Listener / Route / Cluster / Endpoint 对象模型与 xDS 动态配置协议。它是许多网格与网关的数据面事实标准。</p>
+<p>Istio 使用<strong>带扩展的 Envoy 构建</strong>，在 Envoy 之上增加：Istio 身份与证书体系、VirtualService / DestinationRule / AuthorizationPolicy / Telemetry 等面向用户的 CRD、控制面配置生成与推送、WasmPlugin 扩展机制。Istio 随版本固定内置的 Envoy 快照，与上游 Envoy 主线版本并不一一对应；内置小版本以各 Istio 发行说明为准。</p>
+<p>一句话：<strong>Envoy 是代理，Istio 是把一堆代理组织成网格的控制面与 API 层</strong>。单独部署 Envoy 可行，但没有统一身份、策略与配置分发；单独部署 Istio 控制面没有数据面也没有意义。</p>
+<h3 id="14-什么时候不需要网格">1.4 什么时候不需要网格</h3>
+<p>以下场景先不要上网格，收益通常覆盖不了成本：</p>
+<ul><li><strong>单体、少量服务或低流量内部系统</strong>：进程内调用，没有跨网络治理需求；QPS 低、调用链短，SDK 超时重试已能说清。</li><li><strong>已有 SDK 治理且够用</strong>：Go 服务已用 <code>x/time/rate</code> + <code>gobreaker</code> + OTel SDK，指标口径统一，无跨语言需求。</li><li><strong>只要入口灰度</strong>：<a href="../release-strategy/release-strategy-guide.html">发布策略篇</a>的 Ingress / APISIX / Argo Rollouts 已覆盖，网格内部流量权重用不上。</li><li><strong>平台受限或缺少运维意愿</strong>：不能装 initContainer、不能改 CNI、节点资源紧张；网格策略错误影响全站，缺少排障能力时定位时间显著变长。</li></ul>
+<hr>
+
+</section>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<h3 id="21-能力表crd-入口数据面动作业务收益">2.1 能力表：CRD 入口、数据面动作、业务收益</h3>
+<div class="table-wrap"><table><thead><tr><th>能力</th><th>CRD 入口</th><th>数据面动作</th><th>业务收益</th></tr></thead><tbody><tr><td>流量路由</td><td>VirtualService、Gateway、HTTPRoute</td><td>按 host、header、URI、权重选择上游集群</td><td>灰度、A/B、跨版本切流不改代码</td></tr><tr><td>弹性与容错</td><td>VirtualService、DestinationRule</td><td>超时、重试、连接池、异常实例驱逐、故障注入</td><td>下游抖动不扩散，故障演练可自动化</td></tr><tr><td>安全通信</td><td>PeerAuthentication、DestinationRule</td><td>mTLS 握手、证书轮换、SNI 校验</td><td>不依赖 IP 的身份认证，传输层加密</td></tr><tr><td>访问控制</td><td>RequestAuthentication、AuthorizationPolicy</td><td>JWT 校验、ALLOW / DENY / AUDIT 判定</td><td>服务级最小权限，统一审计口径</td></tr><tr><td>可观测</td><td>Telemetry、MeshConfig.extensionProviders</td><td>访问日志、指标、Span 生成与上报</td><td>黄金指标统一，跨语言可比</td></tr><tr><td>策略与扩展</td><td>WasmPlugin、EnvoyFilter、TrafficExtension</td><td>在 filter chain 插入自定义逻辑</td><td>鉴权、改写、限流可下沉到数据面</td></tr><tr><td>出口管控</td><td>ServiceEntry、Sidecar、Egress Gateway</td><td>限制可解析域名与可连接地址</td><td>防止 sidecar 直连任意外网</td></tr><tr><td>多集群与跨地域</td><td>DestinationRule、Gateway、ServiceEntry</td><td>跨集群服务发现、locality 优先、东西向 gateway</td><td>异地多活与就近访问</td></tr></tbody></table></div>
+<p>CRD 是<strong>意图</strong>，Envoy 配置是<strong>结果</strong>。排障沿「CRD → istiod 生成 → xDS 下发 → Envoy 状态」逐段定位，而不是只看 apply 是否成功。</p>
+<h3 id="22-sdk-治理与服务网格对照">2.2 SDK 治理与服务网格对照</h3>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>SDK 治理</th><th>服务网格</th></tr></thead><tbody><tr><td>改什么</td><td>改代码、改依赖、发版</td><td>改 YAML、控制面推送</td></tr><tr><td>语言绑定</td><td>强绑定，每语言一套实现</td><td>无绑定，进程外代理</td></tr><tr><td>生效粒度</td><td>单个进程、单个 client 实例</td><td>Pod、命名空间、网格全域</td></tr><tr><td>排障链路</td><td>应用日志 + SDK 内部状态</td><td>控制面配置 + xDS + Envoy stats + 应用日志</td></tr><tr><td>资源开销</td><td>进程内，额外分配很小</td><td>每 Pod 一个代理，基线 CPU / 内存固定占用</td></tr><tr><td>生效速度</td><td>发版周期，分钟到天</td><td>推送周期，秒级</td></tr><tr><td>覆盖范围</td><td>只覆盖接入 SDK 的调用方</td><td>覆盖所有经过代理的 HTTP / TCP 流量</td></tr><tr><td>失败模式</td><td>SDK bug 随业务进程一起崩</td><td>代理 bug 影响该 Pod 全部流量</td></tr></tbody></table></div>
+<p>边界结论：<strong>SDK 保留业务语义（降级值、业务幂等键、业务错误分类），网格承担传输语义（连接、重试、mTLS、指标）</strong>。两层同时做重试或超时，必须明确责任层，否则故障被放大。</p>
+<hr>
+
+<div class="features">
+  <div class="feature"><div class="fh"><h4>流量路由</h4></div><p>VirtualService 权重与匹配，把灰度从发版流程里拆出来。</p></div>
+  <div class="feature"><div class="fh"><h4>弹性治理</h4></div><p>超时、重试、熔断与故障注入落在 DestinationRule 上。</p></div>
+  <div class="feature"><div class="fh"><h4>mTLS 身份</h4></div><p>工作负载证书自动轮换，PERMISSIVE 可渐进迁移。</p></div>
+  <div class="feature"><div class="fh"><h4>授权策略</h4></div><p>ALLOW / DENY / AUDIT 分层叠加，默认拒绝收敛风险。</p></div>
+  <div class="feature"><div class="fh"><h4>网格遥测</h4></div><p>访问日志、指标与 trace 上下文接进 OTel 管线。</p></div>
+  <div class="feature"><div class="fh"><h4>多集群</h4></div><p>东西向网关与 locality 路由，跨地域就近访问。</p></div>
+</div>
+</section>
+<section data-anchor="3-核心概念与原理">
+<h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
+<h3 id="31-envoy-数据面四层对象与-xds-订阅">3.1 Envoy 数据面：四层对象与 xDS 订阅</h3>
+<p>Envoy 的配置对象是四层嵌套关系，理解它是排障的前提。</p>
+<pre><code class="lang-text">Listener           监听套接字 + filter chain 匹配（目的端口 / SNI / 源 IP）
+  └─ HttpConnectionManager     HTTP 层入口，持有 RDS 引用
+       └─ RouteConfiguration   virtual host → route → cluster（含权重与 header 匹配）
+            └─ Cluster         上游连接池、负载均衡、熔断、TLS 上下文
+                 └─ Endpoint   具体 IP:port，带 locality 与健康状态</code></pre>
+<ul><li><strong>Listener / RouteConfiguration</strong>：filter chain 按 <code>destination_port</code>、<code>server_names</code>（SNI）、<code>source_type</code> 自上而下匹配，第一条命中生效；<code>virtual_hosts</code> 先按 <code>domains</code> 匹配 host，再按 <code>routes</code> 顺序匹配 <code>path</code> / <code>headers</code>，默认路由必须放最后。</li><li><strong>Cluster / Endpoint</strong>：连接池、<code>outlier_detection</code>、<code>lb_policy</code>、<code>tls_context</code> 在 Cluster 层生效；Endpoint 携带 locality（region / zone / subzone）与健康状态，是负载均衡与异常驱逐的落点。</li></ul>
+<p>xDS 是基于 gRPC 双向流的配置协议：</p>
+<div class="table-wrap"><table><thead><tr><th>缩写</th><th>全称</th><th>下发对象</th></tr></thead><tbody><tr><td>LDS</td><td>Listener Discovery Service</td><td>Listener 与 filter chain</td></tr><tr><td>RDS</td><td>Route Discovery Service</td><td>RouteConfiguration</td></tr><tr><td>CDS</td><td>Cluster Discovery Service</td><td>Cluster</td></tr><tr><td>EDS</td><td>Endpoint Discovery Service</td><td>Cluster 的 Endpoint 列表</td></tr></tbody></table></div>
+<p>订阅要点：按资源名订阅，推送带 <code>version_info</code> 与 <code>nonce</code>，校验成功回 ACK、失败回 NACK 并保留旧配置。<strong>Delta xDS</strong>（<code>DeltaAggregatedResources</code>）只推变更资源，大幅降低大网格推送体积；ADS 把四类资源聚合在一条流上保证依赖顺序。配置更新是<strong>热更新</strong>：监听与集群重建不中断已建立连接，这是滚动升级的基础。</p>
+<p>filter chain 与 HTTP filter 的顺序语义：<strong>网络层过滤器先于 HTTP 层过滤器</strong>；HTTP filter 按声明顺序执行，<code>envoy.filters.http.router</code> 必须位于末端，负责最终转发。鉴权、限流、Wasm 等扩展插在 router 之前才有意义。</p>
+<h3 id="32-istiod-控制面从服务发现到-xds-下发">3.2 Istiod 控制面：从服务发现到 xDS 下发</h3>
+<p>早期 Istio 由 Pilot（流量）、Citadel（证书）、Galley（配置校验与接入）三个组件组成，现已合并为单进程 <code>istiod</code>。职责没有消失，只是边界变成进程内的模块：</p>
+<div class="table-wrap"><table><thead><tr><th>原组件</th><th>合并后的职责</th></tr></thead><tbody><tr><td>Pilot</td><td>服务发现抽象、配置生成、xDS 推送</td></tr><tr><td>Citadel</td><td>CA 签发、证书轮换、信任域管理</td></tr><tr><td>Galley</td><td>CRD 校验、配置监听、MCP 接入</td></tr></tbody></table></div>
+<p>下发链路：</p>
+<pre><code class="lang-text">K8s API / CRD 变更
+  → istiod informer 更新内存索引（krt collection）
+  → 计算受影响的代理（push context）
+  → 生成 Envoy 配置（LDS / RDS / CDS / EDS / SDS）
+  → gRPC xDS 推送
+  → Envoy 校验并热更新</code></pre>
+<p><strong>配置生效延迟</strong>通常是亚秒到数秒量级，取决于变更规模、推送节流与代理数量。这是<strong>最终一致</strong>过程：同一时刻不同 Pod 上的配置可能不同。<code>istioctl proxy-status</code> 中 <code>SYNCHRONIZED</code> 只表示该代理已 ACK 最新版本，不代表所有代理一致。</p>
+<p><code>istiod</code> 的单点与多副本：</p>
+<p>默认一个副本；控制面短暂中断不中断数据面流量，但新 Pod 注入、证书签发与新策略分发受阻。多副本通过相同 revision 标签对外服务，根证书由副本间同步保持一致，生产建议至少 2 副本并配 HPA。多控制面（multi-primary）每集群独立 istiod，通过 revision tag 做金丝雀升级，命名空间改 tag 即切换归属。</p>
+<h3 id="33-sidecar-注入与流量劫持iptables-与-ebpf">3.3 Sidecar 注入与流量劫持：iptables 与 eBPF</h3><div class="figure">
+  <svg viewBox="0 0 880 356" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs><marker id="m-service-mesh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#155e75"/></marker></defs>
+    <text x="440" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#083344">Sidecar 流量劫持：应用无感，Envoy 接管</text>
+    <text x="440" y="57" text-anchor="middle" font-size="12.5" fill="#64748b">initContainer 预置 iptables 规则；出站 15001，入站 15006</text>
+    <text x="40" y="84" font-size="12" font-weight="700" fill="#155e75">出站</text>
+    <rect x="36" y="92" width="200" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="136" y="123" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">应用进程</text>
+    <text x="136" y="147" text-anchor="middle" font-size="10.5" fill="#083344">只认 localhost</text>
+
+    <line x1="240" y1="130" x2="280" y2="130" stroke="#155e75" stroke-width="2" marker-end="url(#m-service-mesh)"/>
+    <rect x="286" y="92" width="220" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="396" y="123" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">iptables OUTPUT</text>
+    <text x="396" y="147" text-anchor="middle" font-size="10.5" fill="#083344">REDIRECT → 15001</text>
+
+    <line x1="510" y1="130" x2="550" y2="130" stroke="#155e75" stroke-width="2" marker-end="url(#m-service-mesh)"/>
+    <rect x="556" y="92" width="200" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="656" y="123" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">Envoy 出站</text>
+    <text x="656" y="147" text-anchor="middle" font-size="10.5" fill="#083344">:15001 转发目标</text>
+
+    <text x="40" y="194" font-size="12" font-weight="700" fill="#155e75">入站</text>
+    <rect x="36" y="204" width="200" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="136" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">外部调用方</text>
+    <text x="136" y="259" text-anchor="middle" font-size="10.5" fill="#083344">访问目标 Pod 端口</text>
+
+    <line x1="240" y1="242" x2="280" y2="242" stroke="#155e75" stroke-width="2" marker-end="url(#m-service-mesh)"/>
+    <rect x="286" y="204" width="220" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="396" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">iptables PREROUTING</text>
+    <text x="396" y="259" text-anchor="middle" font-size="10.5" fill="#083344">REDIRECT → 15006</text>
+
+    <line x1="510" y1="242" x2="550" y2="242" stroke="#155e75" stroke-width="2" marker-end="url(#m-service-mesh)"/>
+    <rect x="556" y="204" width="200" height="76" rx="12" fill="#cffafe" stroke="#155e75" stroke-width="1.5"/>
+    <text x="656" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="#083344">Envoy 入站</text>
+    <text x="656" y="259" text-anchor="middle" font-size="10.5" fill="#083344">:15006 → 应用端口</text>
+
+    <rect x="40" y="296" width="800" height="52" rx="10" fill="#f8fafc" stroke="#e3e9f2" stroke-width="1"/>
+    <text x="60" y="318" font-size="12" fill="#1e293b">排除端口必须覆盖数据库、云元数据与已有代理，否则劫持会把它们也拽进 sidecar。</text>
+    <text x="60" y="338" font-size="12" fill="#1e293b">eBPF 模式跳过 iptables 重定向，用 socket 层接管；排障路径与 sidecar 模式不同。</text>
+  </svg>
+  <figcaption>Sidecar 的出站与入站劫持路径</figcaption>
+</div>
+<p><strong>注入</strong>发生在 Pod 创建时。MutatingWebhook 根据 namespace 标签 <code>istio-injection=enabled</code> 或 <code>istio.io/rev=&lt;revision&gt;</code>，向 Pod 追加 <code>istio-init</code> 初始化容器与 <code>istio-proxy</code> 容器。自动注入改的是 Pod，不回写 Deployment。<code>sidecar.istio.io/inject: "false"</code> 可按 Pod 关闭；两个标签同时存在时 <code>istio-injection</code> 优先。Native sidecar（<code>restartPolicy: Always</code> 的 init container）可避免启动竞态，需 Kubernetes 版本与集群配置支持。</p>
+<p><strong>劫持</strong>由 initContainer 写 iptables 规则完成。关键端口与规则：</p>
+<div class="table-wrap"><table><thead><tr><th>端口 / 字段</th><th>作用</th></tr></thead><tbody><tr><td><code>15001</code></td><td>出站流量重定向目标（<code>proxyListenPort</code>）</td></tr><tr><td><code>15006</code></td><td>入站流量重定向目标（<code>proxyInboundListenPort</code>）</td></tr><tr><td><code>15008</code></td><td>Ambient 模式 HBONE 隧道端口</td></tr><tr><td><code>15000</code></td><td>Envoy admin 接口</td></tr><tr><td><code>15020</code> / <code>15021</code></td><td>pilot-agent 健康与状态接口</td></tr><tr><td><code>traffic.sidecar.istio.io/excludeOutboundPorts</code></td><td>出站排除端口，逗号分隔</td></tr><tr><td><code>traffic.sidecar.istio.io/excludeInboundPorts</code></td><td>入站排除端口，仅在全部入站被重定向时生效</td></tr><tr><td><code>traffic.sidecar.istio.io/excludeOutboundIPRanges</code></td><td>出站排除 CIDR，仅在全部出站被重定向时生效</td></tr></tbody></table></div>
+<p>UID 排除用于避免循环：代理自身发出的 xDS、指标、CA 请求若再次被劫持会形成回环，iptables 按代理 UID（默认 <code>1337</code>）跳过。双向路径：</p>
+<pre><code class="lang-text">出站：应用进程 → iptables OUTPUT/PREROUTING → REDIRECT :15001
+                → Envoy outbound listener → 路由匹配 → Cluster → Endpoint
+                → 目标 Pod 的 :15006
+
+入站：目标 Pod 网卡 → iptables PREROUTING → REDIRECT :15006
+                → Envoy inbound listener → 本地 TCP → 应用容器端口</code></pre>
+<p><strong>iptables 与 eBPF 的差别</strong>：iptables 模式在 netfilter 钩子做 NAT 重定向，规则数量随 Service 规模增长，排障靠 <code>iptables-save</code>；eBPF 模式（Cilium / istio-cni）在内核 socket 层或 TC 钩子做流量导向，连接建立时即确定目标，规则规模与性能特征更好，但依赖内核版本和 CNI 能力。Ambient 模式用 istio-cni 把 Pod 加入网格，不再逐 Pod 注入代理；L4 由每节点 <code>ztunnel</code> 承担，L7 需要按需部署 waypoint。两种模式可在同一网格内按命名空间混跑。</p>
+<h3 id="34-virtualservice-与-destinationrule路由与目的地策略">3.4 VirtualService 与 DestinationRule：路由与目的地策略</h3>
+<p><strong>职责边界</strong>：VirtualService 回答「请求去哪」，DestinationRule 回答「到了之后怎么连」。DR 在 VS 路由完成之后生效，作用于真实目的地。</p>
+<p>VirtualService 匹配优先级：</p>
+<ol><li><code>http</code> / <code>tcp</code> / <code>tls</code> 规则<strong>自上而下匹配，第一条命中即生效</strong>；同一 <code>match</code> 块内取 AND，多个 <code>match</code> 块取 OR；最后放无 <code>match</code> 的默认规则。</li><li><code>route.destination.host</code> 必须是注册表中存在的真实 host，<code>weight</code> 之和应为 100。</li></ol>
+<p>DestinationRule 的关键字段：</p>
+<div class="table-wrap"><table><thead><tr><th>字段路径</th><th>作用</th><th>常用取值</th></tr></thead><tbody><tr><td><code>spec.subsets</code></td><td>按 label 划分版本</td><td><code>labels.version: v1</code></td></tr><tr><td><code>trafficPolicy.loadBalancer.simple</code></td><td>负载均衡算法</td><td><code>LEAST_CONN</code>、<code>ROUND_ROBIN</code>、<code>RANDOM</code></td></tr><tr><td><code>trafficPolicy.connectionPool.tcp.maxConnections</code></td><td>TCP 连接上限</td><td>按压测容量设定</td></tr><tr><td><code>trafficPolicy.connectionPool.http.http2MaxRequests</code></td><td>HTTP/2 并发请求上限</td><td>与下游容量匹配</td></tr><tr><td><code>trafficPolicy.outlierDetection.consecutive5xxErrors</code></td><td>连续 5xx 驱逐阈值</td><td>配合 <code>interval</code> 与 <code>baseEjectionTime</code></td></tr><tr><td><code>trafficPolicy.tls.mode</code></td><td>客户端 TLS 模式</td><td><code>ISTIO_MUTUAL</code>、<code>DISABLE</code></td></tr></tbody></table></div>
+<p>策略覆盖顺序为 <strong>mesh 级 → namespace 级 → service 级 → subset 级 → port 级</strong>，越具体越优先。VS 引用了 DR 中不存在的 subset，Envoy 没有对应集群，请求返回 503。</p>
+<h3 id="35-mtls-与工作负载身份">3.5 mTLS 与工作负载身份</h3>
+<p><strong>身份格式</strong>遵循 SPIFFE：<code>spiffe://&lt;trust-domain&gt;/ns/&lt;namespace&gt;/sa/&lt;serviceaccount&gt;</code>。默认信任域为 <code>cluster.local</code>，例如 <code>spiffe://cluster.local/ns/default/sa/reviews</code>。授权策略基于身份而非 Pod IP，因此 IP 漂移不影响策略。</p>
+<p>证书链路：Envoy 通过 SDS 向同 Pod 的 <code>istio-agent</code> 请求证书；agent 生成私钥与 CSR，交给 <code>istiod</code> 的 CA 签发，并监控到期时间自动轮换。工作负载证书默认 TTL 为 <strong>24 小时</strong>，可通过 <code>proxyMetadata.SECRET_TTL</code> 覆盖；根证书有效期由安装配置决定，不在此写死具体数值。</p>
+<p><code>PeerAuthentication</code> 的三种模式：</p>
+<div class="table-wrap"><table><thead><tr><th>模式</th><th>行为</th><th>使用阶段</th></tr></thead><tbody><tr><td><code>PERMISSIVE</code></td><td>同时接受明文与 mTLS</td><td>迁移期默认值</td></tr><tr><td><code>STRICT</code></td><td>只接受 mTLS</td><td>迁移完成后的目标态</td></tr><tr><td><code>DISABLE</code></td><td>不接受 mTLS</td><td>仅在外部已有加密方案时使用</td></tr></tbody></table></div>
+<p>未显式设置 mode 时继承父作用域；mesh 级未设置的默认行为是 <code>PERMISSIVE</code>。更具体的作用域覆盖更宽的作用域，<code>portLevelMtls</code> 可对单端口做例外。</p>
+<p><code>autoMtls</code> 默认开启：控制面跟踪哪些服务已有 sidecar，客户端代理自动对有 sidecar 的目标发 mTLS，对没有 sidecar 的目标发明文。它解决的是<strong>发送侧</strong>；<code>PeerAuthentication</code> 解决的是<strong>接收侧</strong>。两者都要正确，通信才成立。显式设置 <code>DestinationRule.tls.mode</code> 会覆盖自动行为——例如 <code>DISABLE</code> 会让客户端发明文，即使服务端要求 STRICT。</p>
+<p><code>RequestAuthentication</code> 校验 JWT：指定 <code>jwtRules</code> 的 <code>issuer</code>、<code>jwksUri</code> 与 <code>targets</code>。<strong>没有 token 的请求默认放行</strong>，要拒绝必须叠加 <code>AuthorizationPolicy</code> 的 <code>request.auth.claims</code> / <code>request.auth.principal</code> 条件。</p>
+<h3 id="36-授权策略allowdenyaudit-与叠加顺序">3.6 授权策略：ALLOW、DENY、AUDIT 与叠加顺序</h3>
+<p><code>AuthorizationPolicy</code> 的 <code>action</code> 支持 <code>ALLOW</code>（默认）、<code>DENY</code>、<code>AUDIT</code>，以及委托外部引擎的 <code>CUSTOM</code>。同一工作负载上多种动作并存时的判定顺序固定：</p>
+<pre><code class="lang-text">CUSTOM 命中且外部 deny → 拒绝　　DENY 命中 → 拒绝
+无 ALLOW 策略 → 放行　　有 ALLOW 且任一命中 → 放行　　其余 → 拒绝</code></pre>
+<p><code>AUDIT</code> 不参与放行判定，只给请求打审计标记，需另行配置审计插件才能真正落地。</p>
+<p>规则结构字段：</p>
+<div class="table-wrap"><table><thead><tr><th>字段</th><th>语义</th></tr></thead><tbody><tr><td><code>selector.matchLabels</code></td><td>同 namespace 内选择目标工作负载；根 namespace 中可跨 namespace</td></tr><tr><td><code>from.source.principals</code></td><td>SPIFFE 身份，如 <code>cluster.local/ns/foo/sa/curl</code></td></tr><tr><td><code>from.source.namespaces</code> / <code>ipBlocks</code> / <code>trustDomains</code></td><td>来源命名空间、IP 段、信任域</td></tr><tr><td><code>to.operation.methods</code> / <code>paths</code> / <code>ports</code></td><td>目标方法、路径、端口</td></tr><tr><td><code>when.key</code> / <code>values</code></td><td>额外属性，如 <code>request.auth.claims[iss]</code>、<code>source.ip</code></td></tr></tbody></table></div>
+<p>规则内 <code>from</code>、<code>to</code>、<code>when</code> 取 AND，列表内元素取 OR，空规则永远匹配。默认拒绝的写法是只给 <code>selector</code> 不给 <code>rules</code>（等价于 allow-nothing）；<code>rules: [{}]</code> 则是 allow-all。DENY 策略尤其要限定 <code>ports</code>：TCP 流量无法解析 HTTP 属性，缺失属性按匹配处理，容易误伤。</p>
+<h3 id="37-网格可观测遥测-api-与-otel-接入">3.7 网格可观测：遥测 API 与 OTel 接入</h3>
+<p>网格遥测有三个来源：Envoy 访问日志、代理生成的指标（如 <code>istio_requests_total</code>）、代理生成的分布式追踪 Span。业务代码无需埋点即可获得黄金指标（延迟、流量、错误、饱和度），但<strong>业务语义指标仍应由应用埋点</strong>。</p>
+<p>遥测 API 的形态是 <code>telemetry.istio.io/v1</code> 的 <code>Telemetry</code> CRD，即 V2 遥测（旧 Mixer V1 已移除）：</p>
+<div class="table-wrap"><table><thead><tr><th>字段</th><th>作用</th></tr></thead><tbody><tr><td><code>spec.metrics</code></td><td>服务指标生成与 provider</td></tr><tr><td><code>spec.accessLogging</code></td><td>访问日志格式、过滤与 provider</td></tr><tr><td><code>spec.tracing</code></td><td>采样率、provider、<code>customTags</code>、<code>disableSpanReporting</code></td></tr></tbody></table></div>
+<p>作用域按 <strong>根 namespace（通常 <code>istio-system</code>）→ namespace → 带 selector 的工作负载</strong> 继承。子级字段<strong>整体覆盖</strong>父级同名字段，不做逐项合并。provider 定义在 <code>MeshConfig.extensionProviders</code>，内置 provider 有 <code>prometheus</code>（指标）、<code>envoy</code>（访问日志）、<code>stackdriver</code>（遗留追踪）。</p>
+<p>上下文传播要求业务配合。所有应用应透传 <code>x-request-id</code>、<code>traceparent</code>、<code>tracestate</code>（W3C Trace Context）；Zipkin 后端额外透传 <code>x-b3-traceid</code>、<code>x-b3-spanid</code>、<code>x-b3-parentspanid</code>、<code>x-b3-sampled</code>、<code>x-b3-flags</code>。代理只生成 Span，不负责把上下游 Span 拼成一条链，透传缺失导致链路断裂。</p>
+<p>接入 <a href="../otel-collector/otel-collector-guide.html">OTel Collector 篇</a>的做法：在 <code>MeshConfig.extensionProviders</code> 定义 OTLP provider 指向 Collector Service，用 <code>Telemetry.spec.tracing</code> 选择该 provider 并设置采样率；Collector 侧用 <code>otlp</code> receiver 接收。网格指标仍可保留 Prometheus 通道，由 Collector 或 Prometheus 各自抓取，避免两套链路同时全量开启。</p>
+<h3 id="38-多集群与跨地域">3.8 多集群与跨地域</h3>
+<p><strong>单控制面 vs 多控制面</strong>：单控制面由一个 istiod 管理多个集群，配置一致、运维集中，但跨集群控制面可达性要求高；多控制面（multi-primary）每集群独立 istiod，故障域隔离，但需要处理信任域、证书与服务发现的同步。可观测性与策略仍可通过 root namespace 统一。</p>
+<p><strong>东西向 gateway 与跨集群服务发现</strong>：跨集群流量经 east-west gateway 转发并建立 mTLS 身份信任，服务通过 FQDN 访问远端。同名同 namespace 的 Service 被视为同一逻辑服务并聚合 Endpoint，这是 host 冲突的根源。</p>
+<p><strong>locality 负载均衡</strong>：<code>DestinationRule.trafficPolicy.localityLbSetting</code> 按 region / zone / subzone 设置优先级与故障转移比例；新版本的 <code>zoneAwareLbSetting</code> 让 Envoy 自动优先本可用区，本地容量耗尽再溢出。</p>
+<p><strong>Gateway API 与 Istio Gateway</strong>：Istio Gateway 是先于标准出现的 CRD（<code>networking.istio.io/v1</code>）；Gateway API 是 Kubernetes 标准（<code>gateway.networking.k8s.io/v1</code>），用 Gateway + HTTPRoute / GRPCRoute 表达入口与网格内路由。waypoint 本身就是一个 Gateway API 的 Gateway 对象。新集群优先 Gateway API；已有大量 Istio CRD 的集群可渐进迁移，两者短期共存。</p>
+<h3 id="39-资源与延迟开销">3.9 资源与延迟开销</h3>
+<ul><li><strong>sidecar 基线与延迟</strong>：默认 request 通常为 100m CPU / 128Mi 内存，limit 更高，具体值以注入模板为准；每连接多一跳，同节点亚毫秒量级，跨节点另加 RTT，mTLS 握手只在建连时发生。连接池复用摊薄开销，<code>maxRequestsPerConnection</code> 过小会放大建连成本。</li><li><strong>协议检测</strong>：出站默认先做协议检测，超时后按 TCP 处理。MySQL、MongoDB 这类 <strong>server-first 协议</strong>会因检测期无数据而卡住，对策是把 Service 端口命名为 <code>tcp-&lt;protocol&gt;</code>、显式声明 <code>tcp</code> 协议，或对特定端口做劫持排除。</li><li><strong>什么时候用 Ambient</strong>：需要统一 mTLS、服务数量多、希望免去逐 Pod 注入与重启；接受 L7 能力必须走 waypoint、接受用 Gateway API 改写部分 Istio CRD。只想加密不想改路由时，ztunnel 层已足够。</li></ul>
+<hr>
+
+</section>
+<section data-anchor="4-使用实战go">
+<h2 id="4-使用实战go">4. 使用实战（Go）<span class="lvl m">实战</span></h2>
+<h3 id="41-安装与自动注入">4.1 安装与自动注入</h3>
+<pre><code class="lang-bash">istioctl install --set profile=default -y
+kubectl label namespace default istio-injection=enabled --overwrite
+kubectl rollout restart deployment/reviews -n default
+kubectl get pod -n default -l app=reviews          # READY 应为 2/2
+istioctl proxy-status                            # 控制面与代理同步状态</code></pre>
+<p><code>istioctl x precheck</code> 用于升级前的集群兼容性检查。使用 revision 时，namespace 标签改为 <code>istio.io/rev=&lt;revision&gt;</code>，<code>istio-injection</code> 与之同时存在时优先。</p>
+<h3 id="42-灰度路由virtualservice-权重-destinationrule-subset">4.2 灰度路由：VirtualService 权重 + DestinationRule subset</h3>
+<pre><code class="lang-yaml">apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: reviews
+  namespace: default
+spec:
+  hosts:
+  - reviews.default.svc.cluster.local
+  http:
+  - match:
+    - headers:
+        x-app-version:
+          exact: v2
+    route:
+    - destination:
+        host: reviews.default.svc.cluster.local
+        subset: v2
+  - route:
+    - destination:
+        host: reviews.default.svc.cluster.local
+        subset: v1
+      weight: 90
+    - destination:
+        host: reviews.default.svc.cluster.local
+        subset: v2
+      weight: 10
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: reviews
+  namespace: default
+spec:
+  host: reviews.default.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      simple: LEAST_CONN
+  subsets:
+  - name: v1
+    labels:
+      version: v1
+  - name: v2
+    labels:
+      version: v2</code></pre>
+<p>header 规则在前、权重规则在后，命中 header 的请求强制走 v2 便于验证。发布流程与回滚判定沿用<a href="../release-strategy/release-strategy-guide.html">发布策略篇</a>，网格只提供流量权重与路由能力。</p>
+<h3 id="43-超时重试熔断与故障注入">4.3 超时、重试、熔断与故障注入</h3>
+<pre><code class="lang-yaml">apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: orders
+  namespace: default
+spec:
+  hosts:
+  - orders.default.svc.cluster.local
+  http:
+  - route:
+    - destination:
+        host: orders.default.svc.cluster.local
+        subset: v1
+    timeout: 800ms
+    retries:
+      attempts: 2
+      perTryTimeout: 300ms
+      retryOn: connect-failure,refused-stream,5xx
+    fault:
+      delay:
+        percentage:
+          value: 10
+        fixedDelay: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: orders
+  namespace: default
+spec:
+  host: orders.default.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http2MaxRequests: 200
+        maxRequestsPerConnection: 50
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 30</code></pre>
+<p>两层超时的正确关系：应用 deadline 应<strong>短于</strong>网格 <code>timeout</code>，网格 timeout 应<strong>长于</strong> <code>perTryTimeout × attempts</code>。这样应用在代理放弃之前先返回，能看到可控的错误与降级机会；若应用 deadline 更长，应用只会收到代理返回的 503，业务错误分类失去依据。</p>
+<p>Go 客户端基于父 ctx 派生 deadline，禁止用 <code>context.Background()</code> 重置剩余时间：</p>
+<pre><code class="lang-go">func callOrders(parent context.Context, client *http.Client, url string) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(parent, 700*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(req)
+}</code></pre>
+<p><code>retryOn</code> 只列可重试错误；<code>5xx</code> 与 <code>connect-failure</code> 可用，<code>400</code> / <code>401</code> / <code>404</code> 无重试价值。故障注入只在演练窗口开启，<code>fixedDelay</code> 必须小于网格 <code>timeout</code>，否则只会产生超时。</p>
+<h3 id="44-mtls-渐进上线">4.4 mTLS 渐进上线</h3>
+<p>先全网格保持 <code>PERMISSIVE</code>（未设置时的默认行为），确认指标中 <code>connection_security_policy</code> 全为 <code>mutual_tls</code>，再切 <code>STRICT</code>，最后补默认拒绝授权：</p>
+<pre><code class="lang-bash">kubectl apply -f - &lt;&lt;'EOF'
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: istio-system
+spec:
+  mtls:
+    mode: PERMISSIVE
+EOF
+
+# 观察明文来源清零后切换，namespace 级策略按 app 名称替换即可
+kubectl patch peerauthentication default -n istio-system \
+  --type merge -p '{"spec":{"mtls":{"mode":"STRICT"}}}'
+
+kubectl apply -f - &lt;&lt;'EOF'
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: orders-default-deny
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: orders
+EOF
+
+istioctl x describe pod -l app=orders -n default
+istioctl proxy-config secret -l app=orders -n default -o json
+kubectl exec -n default deploy/orders -c istio-proxy -- \
+  pilot-agent request GET /stats/prometheus | grep connection_security_policy</code></pre>
+<p>显式 <code>DestinationRule.tls.mode: DISABLE</code> 会让客户端发明文，必须先清除再切 STRICT。</p>
+<h3 id="45-出口流量管控">4.5 出口流量管控</h3>
+<p>默认 <code>outboundTrafficPolicy.mode</code> 为 <code>ALLOW_ANY</code>，sidecar 可直连任意地址。这带来数据外泄与调用绕过治理的风险，生产建议改为 <code>REGISTRY_ONLY</code>，并显式声明外部服务。</p>
+<pre><code class="lang-yaml">apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: external-api
+  namespace: default
+spec:
+  hosts:
+  - api.example.com
+  location: MESH_EXTERNAL
+  resolution: DNS
+  ports:
+  - number: 443
+    name: tls
+    protocol: TLS</code></pre>
+<p>经过 Egress Gateway 的路由把出口收敛到固定节点，便于审计与统一出网策略。SNI 匹配在 TLS 层完成，网关不解密业务数据：</p>
+<pre><code class="lang-yaml">apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: egress-gw
+  namespace: istio-system
+spec:
+  selector:
+    istio: egressgateway
+  servers:
+  - port:
+      number: 443
+      name: tls-api
+      protocol: TLS
+    hosts:
+    - api.example.com
+    tls:
+      mode: ISTIO_MUTUAL
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: external-api-egress
+  namespace: default
+spec:
+  hosts:
+  - api.example.com
+  tls:
+  - match:
+    - port: 443
+      sniHosts: [api.example.com]
+      sourceLabels:
+        app: orders
+    route:
+    - destination:
+        host: istio-egressgateway.istio-system.svc.cluster.local
+        port:
+          number: 443</code></pre>
+<p>云元数据地址（如 <code>169.254.169.254</code>）需单独评估：业务确需访问时按 IP 精确放行，否则在 <code>excludeOutboundIPRanges</code> 之外保持劫持并拒绝。</p>
+<h3 id="46-入口流量istio-gateway-与-gateway-api">4.6 入口流量：Istio Gateway 与 Gateway API</h3>
+<pre><code class="lang-yaml">apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: app-gw
+  namespace: default
+spec:
+  gatewayClassName: istio
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: app-route
+  namespace: default
+spec:
+  parentRefs:
+  - name: app-gw
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: reviews
+      port: 9080</code></pre>
+<p>与 Ingress 的差别：Ingress 是 Kubernetes 原生入口对象，能力依赖具体 controller 注解；Gateway API 用标准化字段表达路径匹配、权重与跨 namespace 路由，<code>backendRefs</code> 指向 Service 而非 subset。需要 subset 灰度时，让 HTTPRoute 指向一个前端 Service，再在网格内由 VirtualService 做权重切分。Istio 原生 Gateway（<code>networking.istio.io/v1</code>）仍用于入口 TLS、SNI 与自定义端口等场景，两套 API 可共存。</p>
+<h3 id="47-go-服务接入注意">4.7 Go 服务接入注意</h3>
+<ul><li><strong>gRPC 健康检查与 header 传播</strong>：用 <code>grpc_health_v1.HealthServer</code>，Kubernetes 原生 gRPC 探针或 <code>grpc_health_probe</code> 探测；就绪探针不依赖下游，否则级联重启。网格 header 从入站透传到出站，否则链路断裂。</li></ul>
+<pre><code class="lang-go">func propagate(in, out http.Header) {
+	for _, key := range []string{"traceparent", "tracestate", "x-request-id", "x-b3-traceid", "x-b3-spanid", "x-b3-sampled"} {
+		if value := in.Get(key); value != "" {
+			out.Set(key, value)
+		}
+	}
+}</code></pre>
+<ul><li><strong>不要乘法重试</strong>：网关 2 次 × 服务 A 2 次 × Sidecar 2 次 = 8 倍请求。只在一个责任层配置重试，其余层关闭；业务侧只重试幂等操作并带预算。</li><li><strong>连接复用</strong>：进程内复用单个 <code>http.Client</code> / <code>grpc.ClientConn</code>，不要按请求创建。连接数上限与 <code>DestinationRule.connectionPool</code> 同步评估，客户端池过大只会把下游打满。</li><li><strong>错误分类</strong>：把 503、<code>UPSTREAM_RESET</code>、<code>connection_termination</code> 与业务 4xx 分开统计。Envoy 返回 503 是「池内无健康实例」或「超时」的信号，不是业务失败。</li></ul>
+<h3 id="48-排障工具箱">4.8 排障工具箱</h3>
+<pre><code class="lang-bash">istioctl proxy-status                            # 同步状态
+istioctl proxy-config cluster deploy/orders -n default --fqdn orders.default.svc.cluster.local
+istioctl proxy-config listener deploy/orders -n default --port 15001
+istioctl proxy-config route deploy/orders -n default
+istioctl analyze -n default                      # subset 缺失、VS 冲突、CRD 版本过低
+kubectl exec deploy/orders -n default -c istio-proxy -- curl -s http://127.0.0.1:15000/config_dump
+kubectl exec deploy/orders -n default -c istio-proxy -- pilot-agent request GET /stats/prometheus</code></pre>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>优先检查</th></tr></thead><tbody><tr><td>新 Pod 只有一个容器</td><td>namespace label、webhook、revision tag</td></tr><tr><td>请求 503 且带 <code>no healthy upstream</code></td><td>Endpoint 健康、subset label、端口协议</td></tr><tr><td>请求 503 且带 <code>upstream request timeout</code></td><td>VS timeout、perTryTimeout、应用 deadline</td></tr><tr><td>明文客户端连 STRICT 服务失败</td><td>PeerAuthentication 作用域、来源是否注入</td></tr><tr><td>配置改了但行为没变</td><td><code>proxy-status</code> 是否 SYNCHRONIZED、规则顺序</td></tr><tr><td>CPU 突然升高</td><td>推送风暴、访问日志量、协议检测超时</td></tr></tbody></table></div>
+<hr>
+
+<div class="callout info"><p><b>实战要点：</b>先验证注入与出站放行，再上流量路由；mTLS 一律从 PERMISSIVE 观察起，切忌直接切 STRICT。</p></div>
+</section>
+<section data-anchor="5-版本与生态">
+<h2 id="5-版本与生态">5. 版本与生态<span class="lvl b">版本</span></h2>
+<h3 id="51-版本线与支持窗口">5.1 版本线与支持窗口</h3>
+<p>Istio 大约每季度发布一个 minor。支持策略为<strong>支持到 N+2 之后的六周</strong>，截至 2026-11 的状态：</p>
+<div class="table-wrap"><table><thead><tr><th>版本</th><th>关键时间点</th><th>状态</th></tr></thead><tbody><tr><td>1.29</td><td>2026-10-12 EOL</td><td>已停止修复，不建议新部署</td></tr><tr><td>1.30</td><td>预计 2026-12 前后 EOL</td><td>受支持，建议排期升级</td></tr><tr><td>1.31</td><td>1.31.0 于 2026-08-31；1.31.4 于 2026-11-06</td><td>当前最新稳定线</td></tr></tbody></table></div>
+<p>升级走 revision tag 的金丝雀路径：安装新 revision，观察 <code>istioctl proxy-status</code>，再按 namespace 切 tag。原地升级需逐 minor 进行，跨两个 minor 用 revision 方式。每次升级前执行 <code>istioctl x precheck</code>。发行版与云厂商托管的网格有自己的版本节奏，以各自发布说明为准。</p>
+<h3 id="52-envoy-版本节奏">5.2 Envoy 版本节奏</h3>
+<p>上游 Envoy 同样约每季度一个 minor，截至 2026-11 主线为 1.40.x（1.40.2，2026-10-27），1.39 / 1.38 仍在维护窗口内。Istio 随版本固定内置一个 Envoy 快照，<strong>内置版本不等于上游最新版本</strong>；精确小版本查对应 Istio 发行说明，此处不写死。安全公告常同时列出 Envoy CVE 与 Istio CVE，补丁版本升级是常规动作。</p>
+<h3 id="53-gateway-api-与-ambient-现状">5.3 Gateway API 与 Ambient 现状</h3>
+<p>Gateway API 已进入 v1 稳定阶段，HTTPRoute / GRPCRoute 为 GA，ListenerSet 等新对象在较新版本中陆续进入标准；Istio 对低于最低版本的 Gateway API CRD 会告警并跳过处理。waypoint 是 Gateway API Gateway 的实例化用法，Ambient 的 L7 策略依赖它。Ambient 多集群、waypoint 流量权重等能力仍在演进，跨集群与 AI 流量场景的功能标注为实验性，生产采用需逐版本核对功能状态。</p>
+<h3 id="54-生态定位差别">5.4 生态定位差别</h3>
+<div class="table-wrap"><table><thead><tr><th>项目</th><th>数据面</th><th>控制面 / 模型</th><th>定位差别</th></tr></thead><tbody><tr><td>Istio</td><td>Envoy sidecar 或 ztunnel + waypoint</td><td>功能最全，CRD 体系庞大</td><td>适合多语言、多集群、强治理需求</td></tr><tr><td>Linkerd</td><td>Rust 编写的 linkerd2-proxy</td><td>刻意精简，默认即安全</td><td>运维简单、开销低，L7 定制能力少于 Istio</td></tr><tr><td>Consul Connect</td><td>Envoy 或其他代理</td><td>与 Consul 服务发现 / 配置中心一体</td><td>已有 Consul 体系的自然延伸</td></tr><tr><td>Cilium</td><td>eBPF 内核态 + 每节点 Envoy</td><td>网络与网格合一，CNI 绑定</td><td>侧重网络性能与可见性，L7 共享节点代理</td></tr><tr><td>Ambassador</td><td>Envoy</td><td>以 API 网关为核心的开发者体验</td><td>入口优先，网格能力覆盖范围较窄</td></tr></tbody></table></div>
+<hr>
+
+</section>
+<section data-anchor="6-常见坑与最佳实践">
+<h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
+<h3 id="61-注入类">6.1 注入类</h3>
+<ol><li><strong>未打 namespace label，sidecar 没注入</strong>｜症状：Pod <code>READY 1/1</code>，<code>proxy-status</code> 查不到该工作负载。根因：注入只在 Pod 创建时发生，存量 Pod 不会因后打 label 自动注入；<code>istio-injection</code> 与 <code>istio.io/rev</code> 并存时前者优先。对策：<code>kubectl label namespace &lt;ns&gt; istio-injection=enabled --overwrite</code> 后滚动重启，用 <code>istioctl x describe pod</code> 确认。</li></ol>
+<ol><li><strong>出站劫持把数据库与云元数据也拦了</strong>｜症状：注入后 MySQL / MongoDB 连接超时，云 SDK 取元数据失败。根因：默认全量出站劫持 + 协议检测，server-first 协议在检测窗口内不发数据；<code>169.254.169.254</code> 被重定向后无 ServiceEntry。对策：端口命名 <code>tcp-mysql</code> 显式声明协议；元数据地址按 CIDR 精确排除或建 ServiceEntry；不整体关闭劫持。</li></ol>
+<ol><li><strong>端口排除方向写反</strong>｜症状：想排除的端口仍走代理，想纳管的端口反被放行。根因：<code>excludeOutboundPorts</code> / <code>excludeInboundPorts</code> 是排除列表，<code>includeOutboundPorts</code> / <code>includeInboundPorts</code> 是纳入列表；入站排除仅在全部入站被重定向时生效。对策：先确认 include 范围再叠加 exclude，用 <code>proxy-config listener</code> 验证实际监听。</li></ol>
+<ol><li><strong>initContainer 权限不足或与 CNI 冲突</strong>｜症状：Pod 卡在 <code>Init:CrashLoopBackOff</code>。根因：安全策略禁止 <code>NET_ADMIN</code> / <code>NET_RAW</code>；集群已用其他 CNI 劫持流量。对策：启用 istio-cni 或 native sidecar；核对 PodSecurity admission 与 CNI 能力矩阵。</li></ol>
+<h3 id="62-路由类">6.2 路由类</h3>
+<ol><li><strong>VirtualService 与 DestinationRule 冲突导致 503</strong>｜症状：503，响应标志含 <code>NC</code> 或 <code>no healthy upstream</code>。根因：VS 引用不存在的 subset；DR label 与 Pod label 不一致；同名 host 多条冲突规则。对策：先跑 <code>istioctl analyze</code>；核对 <code>subsets[].labels</code> 与 Pod 标签；用 <code>proxy-config cluster</code> 看真实集群。</li></ol>
+<ol><li><strong>重试与超时叠加放大故障</strong>｜症状：下游抖动时上游 QPS 不降反升。根因：网关、SDK、Sidecar 三层都重试；<code>perTryTimeout × attempts</code> 超过网格 timeout。对策：只保留一个责任层；应用 deadline &lt; VS timeout；重试预算不超过总请求 10%；非幂等方法禁用重试。</li></ol>
+<ol><li><strong>subset label 不匹配</strong>｜症状：权重正确但流量全落默认版本。根因：DR 按 <code>version: v2</code> 选择，Pod 实际标签为 <code>app.kubernetes.io/version: v2</code>。对策：统一 label 约定；用 <code>proxy-config endpoint</code> 核对 subset 的 Endpoint。</li></ol>
+<ol><li><strong>VirtualService 规则顺序误判</strong>｜症状：带 header 的请求仍走默认分支。根因：无 <code>match</code> 的规则写在前面，第一条命中即终止。对策：特殊规则在前、默认规则在后；每条规则加 <code>name</code> 便于定位。</li></ol>
+<h3 id="63-安全类">6.3 安全类</h3>
+<ol><li><strong>直接跳 STRICT 打断存量调用</strong>｜症状：切换后大量连接重置，未注入服务全部失败。根因：存在无 sidecar 调用方、健康探针或网格外客户端。对策：先 PERMISSIVE 观察 <code>connection_security_policy</code>；开启探针重写；按 namespace 逐步收紧。</li></ol>
+<ol><li><strong>AuthorizationPolicy 顺序误判</strong>｜症状：DENY 未拦截，或 ALLOW 放行范围过大。根因：CUSTOM → DENY → ALLOW 固定顺序；存在 ALLOW 时未命中即拒绝；TCP 无 HTTP 属性，DENY 缺失属性按匹配处理。对策：DENY 限定 <code>ports</code>；先用 AUDIT 观察命中量；用 <code>istioctl analyze</code> 检查作用域。</li></ol>
+<ol><li><strong>只配 RequestAuthentication 不配授权</strong>｜症状：无 JWT 也能访问。根因：无 token 请求默认放行，只校验「带了且非法的 token」。对策：叠加 AuthorizationPolicy，用 <code>when.key: request.auth.claims[...]</code> 显式要求身份。</li></ol>
+<ol><li><strong>autoMtls 与 DestinationRule TLS mode 冲突</strong>｜症状：服务端 STRICT，客户端仍发明文。根因：DR 残留 <code>tls.mode: DISABLE</code>，显式配置覆盖自动升级。对策：审计所有 DR 的 tls 字段；客户端改用 <code>ISTIO_MUTUAL</code> 或删除覆盖。</li></ol>
+<h3 id="64-运维类">6.4 运维类</h3>
+<ol><li><strong>sidecar limit 太低被 OOMKilled</strong>｜症状：代理反复重启，伴随连接重置。根因：默认 limit 对大路由表、高频日志、Wasm 不够；只设 request 注解而未设 limit 注解会放开头。对策：成对设置 <code>proxyMemory</code> 与 <code>proxyMemoryLimit</code>；按路由规模压测后调高。</li></ol>
+<ol><li><strong>网格遥测没接 Collector 造成数据孤岛</strong>｜症状：网格指标只在 Istio Prometheus，应用链路在另一后端。根因：provider 仍指向默认 backend，应用未透传 <code>traceparent</code> 与 <code>x-request-id</code>。对策：在 <code>MeshConfig.extensionProviders</code> 定义 OTLP provider 并用 Telemetry CRD 选择；统一资源属性后再拆采样策略。</li></ol>
+<ol><li><strong>跨集群 host 冲突</strong>｜症状：A 集群服务被 B 集群同名服务覆盖，流量跨地域跑错实例。根因：多集群把「同名同 namespace 的 Service」视为同一逻辑服务并聚合 Endpoint。对策：跨集群服务名加前缀；用 <code>localityLbSetting</code> 约束就近；用 exportTo 限制可见范围。</li></ol>
+<ol><li><strong>把配置推送延迟误判为业务故障</strong>｜症状：改完 CRD 立刻压测，部分实例仍走旧路由。根因：分发是最终一致，大网格推送需要时间；代理 ACK 版本不一致。对策：以 <code>istioctl proxy-status</code> 全部 SYNCHRONIZED 作为放量前置条件，变更与切流之间留观察窗口。</li></ol>
+<hr>
+
+</section>
+<section data-anchor="7-选型对比">
+<h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
+<h3 id="71-宽表对比">7.1 宽表对比</h3>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>Istio</th><th>Linkerd</th><th>Consul Connect</th><th>Cilium eBPF</th><th>SDK 治理</th><th>仅 Ingress</th></tr></thead><tbody><tr><td>部署复杂度</td><td>高：CRD 多、概念多</td><td>低：安装即默认安全</td><td>中：依赖 Consul 集群</td><td>中高：绑定 CNI 与内核</td><td>低：加依赖改代码</td><td>最低：原生对象</td></tr><tr><td>资源开销</td><td>每 Pod 一个 Envoy，较高</td><td>每 Pod 一个轻量 Rust 代理，较低</td><td>每 Pod 一个代理，中</td><td>内核 eBPF + 每节点 Envoy，按需</td><td>进程内，最低</td><td>入口节点，最低</td></tr><tr><td>流量治理深度</td><td>最深：权重、镜像、故障注入、多集群</td><td>中：重试、超时、切流，定制少</td><td>中：服务发现一体，L7 能力有限</td><td>中高：L7 需每节点 Envoy</td><td>取决于自研程度</td><td>仅入口层</td></tr><tr><td>安全模型</td><td>SPIFFE 身份、mTLS、细粒度授权</td><td>mTLS 默认开启、身份简洁</td><td>与 Consul ACL 一体</td><td>WireGuard / mTLS，身份能力演进中</td><td>业务自管，跨语言难统一</td><td>TLS 终止为主</td></tr><tr><td>可观测</td><td>日志、指标、Trace 全栈，接 OTel</td><td>黄金指标与 Tap，生态较小</td><td>依赖 Consul 遥测与外部后端</td><td>Hubble 网络可见性强</td><td>每语言各自埋点</td><td>访问日志为主</td></tr><tr><td>多集群</td><td>成熟：multi-primary、东西向 gateway</td><td>支持但生态较小</td><td>天然支持多数据中心</td><td>Cluster Mesh，能力逐版本变化</td><td>无统一方案</td><td>无</td></tr><tr><td>语言绑定</td><td>无</td><td>无</td><td>无</td><td>无</td><td>强绑定</td><td>无</td></tr><tr><td>适用规模</td><td>数十到数千服务，多团队</td><td>十几到数百服务，单团队</td><td>已有 Consul 的中大型集群</td><td>对网络性能敏感的大集群</td><td>小型或单一语言系统</td><td>单体或少量服务</td></tr></tbody></table></div>
+<h3 id="72-一句话决策">7.2 一句话决策</h3>
+<p><strong>需要跨语言统一身份与细粒度流量治理、且愿意投入运维成本时选 Istio；只需要默认 mTLS 与低开销选 Linkerd；已用 Consul 选 Connect；网络性能与内核可见性优先选 Cilium；服务少或单语言时用 SDK 治理；只有入口灰度需求时停在内层 Ingress / Gateway。</strong></p>
+<h3 id="73-什么时候不该上服务网格">7.3 什么时候不该上服务网格</h3>
+<ul><li>服务数量少、调用链短，SDK 超时重试已经够用。</li><li>没有专职团队维护控制面、证书、CRD 与排障工具链。</li><li>集群不允许注入代理、不允许改 CNI，且 Ambient 也不满足平台约束。</li><li>需求只是入口灰度与限流，网关层即可解决。</li><li>对尾延迟极度敏感且无法接受每跳代理开销，优先用 SDK 与轻量方案。</li><li>近期组织重点是业务交付，无法承受一次网格配置错误影响全站的风险。</li></ul>
+<hr>
+<p>参考：<a href="https://github.com/istio/istio">https://github.com/istio/istio</a>、<a href="https://istio.io/latest/docs/">https://istio.io/latest/docs/</a>、<a href="https://www.envoyproxy.io/docs/envoy/latest/">https://www.envoyproxy.io/docs/envoy/latest/</a>、<a href="https://istio.io/latest/docs/concepts/traffic-management/">https://istio.io/latest/docs/concepts/traffic-management/</a>、<a href="https://istio.io/latest/docs/concepts/security/">https://istio.io/latest/docs/concepts/security/</a>、<a href="https://istio.io/latest/docs/tasks/observability/telemetry/">https://istio.io/latest/docs/tasks/observability/telemetry/</a>、<a href="https://istio.io/latest/docs/reference/config/security/authorization-policy/">https://istio.io/latest/docs/reference/config/security/authorization-policy/</a>。版本状态截至 2026-11。</p>
+</section>
+<footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
+</main>
+</div>
+<script>
+(function(){
+  var goRe = /(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|`[^`]*`)|\b(package|import|func|return|if|else|for|range|defer|go|select|case|break|continue|type|struct|interface|map|chan|var|const|switch|default|nil|true|false)\b|\b(make|new|append|len|cap|panic|recover|error|string|int|int64|int32|uint|uint64|bool|byte|rune|float64|any)\b|\b(\d[\d_]*(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\()/g;
+  document.querySelectorAll('pre code.lang-go').forEach(function(b){
+    var src = b.textContent;
+    b.innerHTML = src.replace(goRe, function(m,c1,c2,s,kw,typ,num,fn){
+      if(c1||c2) return '<span class="cmt">'+m+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(typ) return '<span class="typ">'+m+'</span>';
+      if(num) return '<span class="num">'+m+'</span>';
+      if(fn) return '<span class="fn">'+m+'</span>';
+      return m;
+    });
+  });
+  var shellRe = /(^|\n)(\s*#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(echo|cd|export|go|docker|kubectl|python|pip|curl|sudo|make|git|cat|grep|chmod|systemctl)\b|\$[\w{][\w}]*/g;
+  document.querySelectorAll('pre code.lang-bash, pre code.lang-sh, pre code.lang-shell').forEach(function(b){
+    b.innerHTML = b.textContent.replace(shellRe, function(m,lead,c,s,kw,v){
+      if(c) return lead+'<span class="cmt">'+c+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(v) return '<span class="num">'+m+'</span>';
+      return m;
+    });
+  });
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
+    var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
+    var label = labels[lang] || lang.toUpperCase();
+    var s = document.createElement('span');
+    s.className = 'codelabel'; s.textContent = label;
+    b.closest('pre').appendChild(s);
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.sidebar a[href^="#"]'));
+  if(!('IntersectionObserver' in window) || !links.length) return;
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id); });
+    });
+  }, {rootMargin:'-10% 0px -80% 0px'});
+  document.querySelectorAll('h2[id], h3[id]').forEach(function(el){ obs.observe(el); });
+})();
+</script>
+</body>
+</html>

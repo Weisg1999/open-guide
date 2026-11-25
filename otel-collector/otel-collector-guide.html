@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenTelemetry Collector · 技术指南 | open-guide</title>
+<meta name="generator" content="open-guide/tools/build_html.py">
+<style>
+  :root{
+    --accent:#9333ea; --accent-light:#f3e8ff; --accent-dark:#581c87;
+    --bg:#fbf8ff; --card:#ffffff; --border:#e3e9f2; --text:#1e293b; --muted:#64748b;
+    --ok:#059669; --warn:#d97706; --danger:#dc2626;
+    --code-bg:#1c1030; --kw:#93c5fd; --str:#86efac; --cmt:#64748b; --num:#fbbf24; --fn:#f472b6; --typ:#67e8f9;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:24px}
+  body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;font-size:15.5px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .layout{display:flex;max-width:1280px;margin:0 auto}
+  nav.sidebar{width:255px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 14px 40px 22px;border-right:1px solid var(--border)}
+  nav.sidebar .logo{font-weight:800;font-size:19px;margin-bottom:4px;color:var(--accent-dark)}
+  nav.sidebar .logo .ver{font-size:11px;background:var(--accent-light);color:var(--accent);border-radius:10px;padding:2px 8px;vertical-align:2px;margin-left:6px}
+  nav.sidebar .sub{font-size:12px;color:var(--muted);margin-bottom:22px}
+  nav.sidebar a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--muted)}
+  nav.sidebar a:hover{background:var(--accent-light);color:var(--accent-dark);text-decoration:none}
+  nav.sidebar a.sub-link{padding-left:24px;font-size:12.5px}
+  nav.sidebar a.active{background:var(--accent-light);color:var(--accent-dark);font-weight:600}
+  main{flex:1;min-width:0;padding:36px 44px 90px;max-width:960px}
+  .hero{background:linear-gradient(135deg,#581c87 0%,#9333ea 58%,#581c87 100%);color:#fff;border-radius:18px;padding:42px 40px;margin-bottom:34px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .hero h1{font-size:30px;margin-bottom:10px}
+  .hero p{opacity:.94;font-size:15px;max-width:680px}
+  .hero a{color:#fff;text-decoration:underline}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .hero .meta span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:20px;font-size:12.5px}
+  section{margin-bottom:46px}
+  h2{font-size:22px;margin-bottom:18px;padding-left:12px;border-left:4px solid var(--accent);scroll-margin-top:20px}
+  h3{font-size:17px;margin:24px 0 12px;color:var(--accent-dark);scroll-margin-top:20px}
+  h4{font-size:15px;margin:16px 0 8px;color:var(--text)}
+  p{margin-bottom:12px}
+  ul,ol{padding-left:24px;margin-bottom:12px}
+  li{margin-bottom:6px}
+  blockquote{border-left:4px solid var(--accent);background:var(--card);border-radius:0 10px 10px 0;padding:10px 18px;margin:14px 0;color:var(--muted);font-size:14.2px}
+  blockquote.warn{border-left-color:var(--warn);background:#fffbeb;color:#92400e}
+  blockquote.tip{border-left-color:var(--ok);background:#ecfdf5;color:#065f46}
+  blockquote p{margin:4px 0}
+  hr{border:0;border-top:1px solid var(--border);margin:26px 0}
+  pre{background:var(--code-bg);color:#e2e8f0;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:13.2px;line-height:1.65;margin:14px 0;position:relative}
+  pre .codelabel{position:absolute;top:0;right:0;font-size:11px;color:#8fa8cf;background:rgba(255,255,255,.09);padding:2px 12px;border-radius:0 12px 0 10px;user-select:none}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace}
+  p code,li code,td code,blockquote code{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border);padding:1px 6px;border-radius:6px;font-size:.88em}
+  .kw{color:var(--kw)} .str{color:var(--str)} .cmt{color:var(--cmt);font-style:italic} .num{color:var(--num)} .fn{color:var(--fn)} .typ{color:var(--typ)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  th{background:var(--accent-light);color:var(--accent-dark);text-align:left;padding:10px 14px;font-size:13px}
+  td{padding:9px 14px;border-top:1px solid var(--border);vertical-align:top}
+  tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+  img{max-width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 26px;margin:18px 0}
+  .figure{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin:18px 0}
+  .figure svg{width:100%;height:auto;display:block}
+  .figure figcaption{text-align:center;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  .feature{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .feature .ft,.feature .fh{font-size:14.5px;font-weight:700;color:var(--accent-dark);margin-bottom:8px}
+  .feature .fic{font-size:21px}
+  .feature p{font-size:12.6px;color:var(--muted);margin:0;line-height:1.62}
+  .timeline{position:relative;margin:18px 0;padding-left:32px}
+  .timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--accent-light)}
+  .tl{position:relative;margin-bottom:13px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 16px}
+  .tl::before{content:"";position:absolute;left:-30px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 0 0 2px var(--accent-light)}
+  .tl b{color:var(--accent-dark)}
+  .tip,.warn,.danger,.callout{border-radius:12px;padding:14px 18px;margin:14px 0;font-size:14px}
+  .tip,.callout.info{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .warn,.callout.warning{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .danger,.callout.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .callout.ok{background:#e6f4ec;border-left:5px solid var(--ok);color:#065f46}
+  .callout p{margin:4px 0}
+  @media (max-width:760px){ .features{grid-template-columns:1fr} }
+  .lvl{display:inline-block;font-size:11px;border-radius:6px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  .lvl.b{background:var(--accent-light);color:var(--accent-dark);border:1px solid var(--border)}
+  .lvl.m{background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+  .lvl.a{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+  footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:900px){
+    nav.sidebar{display:none}
+    main{padding:24px 18px 60px}
+    .hero{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">OpenTelemetry Collector<span class="ver">v0.166.0</span></div>
+  <div class="sub">receivers · processors · exporters</div>
+  <a href="#1-项目简介">1. 项目简介</a>
+  <a class="sub-link" href="#为什么需要-collector">为什么需要 Collector</a>
+  <a class="sub-link" href="#三种部署形态一句话概览">三种部署形态（一句话概览）</a>
+  <a class="sub-link" href="#什么时候不需要-collector">什么时候不需要 Collector</a>
+  <a href="#2-功能特性总览">2. 功能特性总览</a>
+  <a class="sub-link" href="#组件类别">组件类别</a>
+  <a class="sub-link" href="#信号-典型组件矩阵">信号 × 典型组件矩阵</a>
+  <a href="#3-核心概念与原理">3. 核心概念与原理</a>
+  <a class="sub-link" href="#31-数据模型与信号">3.1 数据模型与信号</a>
+  <a class="sub-link" href="#32-pipeline-组装receivers-processors-exporters">3.2 Pipeline 组装：receivers → processors → exporters</a>
+  <a class="sub-link" href="#33-部署拓扑">3.3 部署拓扑</a>
+  <a class="sub-link" href="#34-receivers-清单与要点">3.4 receivers 清单与要点</a>
+  <a class="sub-link" href="#35-processors-清单与要点">3.5 processors 清单与要点</a>
+  <a class="sub-link" href="#36-tail-sampling-的原理与落地">3.6 tail sampling 的原理与落地</a>
+  <a class="sub-link" href="#37-exporters-与可靠性">3.7 exporters 与可靠性</a>
+  <a class="sub-link" href="#38-connectors">3.8 connectors</a>
+  <a class="sub-link" href="#39-exemplar-与关联">3.9 Exemplar 与关联</a>
+  <a class="sub-link" href="#310-自监控与容量">3.10 自监控与容量</a>
+  <a href="#4-使用实战go">4. 使用实战（Go）</a>
+  <a class="sub-link" href="#41-最小可用配置">4.1 最小可用配置</a>
+  <a class="sub-link" href="#42-gateway-配置">4.2 Gateway 配置</a>
+  <a class="sub-link" href="#43-spanmetrics-connector-生成-red-指标">4.3 spanmetrics connector 生成 RED 指标</a>
+  <a class="sub-link" href="#44-k8s-部署">4.4 K8s 部署</a>
+  <a class="sub-link" href="#45-多租户路由与脱敏">4.5 多租户路由与脱敏</a>
+  <a class="sub-link" href="#46-go-侧接入对照">4.6 Go 侧接入对照</a>
+  <a class="sub-link" href="#47-配置校验与灰度">4.7 配置校验与灰度</a>
+  <a href="#5-版本与生态">5. 版本与生态</a>
+  <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a class="sub-link" href="#61-配置类">6.1 配置类</a>
+  <a class="sub-link" href="#62-采样类">6.2 采样类</a>
+  <a class="sub-link" href="#63-导出类">6.3 导出类</a>
+  <a class="sub-link" href="#64-运维类">6.4 运维类</a>
+  <a href="#7-选型对比">7. 选型对比</a>
+</nav>
+<main>
+<div class="hero">
+  <h1>OpenTelemetry Collector 与数据管道（Go 可观测性）</h1>
+<p>SDK 只负责产生与导出遥测数据，Collector 负责接收、加工、路由和导出，是厂商中立的可观测性数据管道。</p>
+<p style="opacity:.8;font-size:13.5px">receivers · processors · exporters</p>
+<div class="meta"><span>Pipeline</span><span>memory_limiter</span><span>tail sampling</span><span>spanmetrics</span><span>Exemplar</span><span>sending_queue</span></div>
+</div>
+<blockquote><p>一句话定位：厂商中立的遥测数据管道，SDK 只负责产生与导出，Collector 负责接收、加工、路由与导出 Trace / Metric / Log。 上游：<a href="https://github.com/open-telemetry/opentelemetry-collector">https://github.com/open-telemetry/opentelemetry-collector</a>　|　文档：<a href="https://opentelemetry.io/docs/collector/">https://opentelemetry.io/docs/collector/</a>　|　版本：<strong>core / contrib v0.16x 同步发布，截至 2026-11 最新 release 为 v0.166.0</strong>（整理于 2026-11） 协议：Apache-2.0；contrib 组件与后端发行版有各自版本线，具体以 releases/latest 为准。</p></blockquote>
+<section data-anchor="1-项目简介">
+<h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
+<p><strong>结论</strong>：Collector 把「数据怎么产生」与「数据怎么落地」解耦。SDK 埋点只负责生成并快速导出，Collector 承担接收、加工、路由、重试与背压。</p>
+<p><a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry 篇</a>覆盖 SDK 接入：Trace / Span、W3C <code>traceparent</code>、<code>BatchSpanProcessor</code>、OTLP 上报。本篇只讨论 Collector：receivers / processors / exporters / connectors、tail sampling、Exemplar 关联、部署拓扑、容量与背压。两篇互补，不重复。</p>
+<h3 id="为什么需要-collector">为什么需要 Collector</h3>
+<ul><li><strong>职责分离</strong>：业务进程只做 OTLP 上报；批处理、脱敏、采样、重试、协议转换移出业务进程。</li><li><strong>厂商中立</strong>：换 exporter 即可换后端。Tempo / Jaeger / Prometheus / Loki / ClickHouse / 商业 APM 都是可替换目的地。</li><li><strong>统一入口</strong>：多语言服务与非 OTel 来源（Jaeger、Zipkin、Prometheus、Fluent Bit）汇入同一管道，再分发到多个后端。</li><li><strong>状态化能力</strong>：tail sampling、服务拓扑、按 trace 一致性路由依赖跨 Span 状态，只能在 Collector 侧实现。</li><li><strong>可观测性卸载</strong>：导出失败、后端抖动、队列积压由 Collector 吸收，业务进程不被拖慢。</li></ul>
+<h3 id="三种部署形态一句话概览">三种部署形态（一句话概览）</h3>
+<div class="table-wrap"><table><thead><tr><th>形态</th><th>一句话</th></tr></thead><tbody><tr><td>Agent</td><td>与应用同机：DaemonSet 或 Sidecar，靠近数据源做本地预处理与统一上报。</td></tr><tr><td>Gateway</td><td>独立中心集群：跨服务汇聚后做 tail sampling、中心聚合、多后端路由。</td></tr><tr><td>混合</td><td>Agent 采集与轻量加工，Gateway 做状态化决策与出口；生产最常见。</td></tr></tbody></table></div>
+<h3 id="什么时候不需要-collector">什么时候不需要 Collector</h3>
+<ul><li>开发机、PoC、小系统：SDK 直连后端最快拿到结果；平台已提供等效托管采集层时也不必再插一层。</li></ul>
+<ul><li>单一语言、单一后端、无采样与脱敏需求，或数据量小到后端可直承受：直连减少一跳网络与一份运维成本。</li></ul>
+<p>官方立场：入门与小规模环境直连即可；一般生产环境建议部署 Collector，由它处理重试、批处理、加密与敏感信息过滤（截至 2026-11）。</p>
+<hr>
+
+</section>
+<section data-anchor="2-功能特性总览">
+<h2 id="2-功能特性总览">2. 功能特性总览<span class="lvl b">速览</span></h2>
+<p><strong>结论</strong>：能力由组件拼装决定。四类管道组件加一类辅助扩展，全部通过 <code>service</code> 段引用才生效。</p>
+<h3 id="组件类别">组件类别</h3>
+<div class="table-wrap"><table><thead><tr><th>类别</th><th>作用</th><th>典型组件</th><th>是否必须</th></tr></thead><tbody><tr><td>receivers</td><td>拉取或接收遥测数据，转成内部 OTLP 表示</td><td><code>otlp</code>、<code>prometheus</code>、<code>filelog</code>、<code>hostmetrics</code>、<code>jaeger</code>、<code>zipkin</code></td><td>至少 1 个</td></tr><tr><td>processors</td><td>导出前修改、过滤、采样、聚合数据</td><td><code>memory_limiter</code>、<code>batch</code>、<code>resource</code>、<code>filter</code>、<code>transform</code>、<code>tail_sampling</code></td><td>可选</td></tr><tr><td>exporters</td><td>发往一个或多个后端或下一跳 Collector</td><td><code>otlp</code>、<code>otlphttp</code>、<code>prometheus</code>、<code>debug</code>、<code>file</code></td><td>至少 1 个</td></tr><tr><td>connectors</td><td>同时充当 exporter 与 receiver，连接两条 pipeline</td><td><code>span_metrics</code>、<code>service_graph</code>、<code>routing</code>、<code>count</code>、<code>forward</code></td><td>可选</td></tr><tr><td>extensions</td><td>不处理遥测数据，提供诊断与运维能力</td><td><code>health_check</code>、<code>pprof</code>、<code>zpages</code>、<code>file_storage</code></td><td>可选</td></tr></tbody></table></div>
+<p>组件标识遵循 <code>type[/name]</code>，同名类型可多次定义，如 <code>otlp</code>、<code>otlp/2</code>。仅在顶层定义而未写入 <code>service</code> 的组件不会启动。</p>
+<h3 id="信号-典型组件矩阵">信号 × 典型组件矩阵</h3>
+<div class="table-wrap"><table><thead><tr><th>信号</th><th>receivers</th><th>processors</th><th>exporters</th><th>connectors</th></tr></thead><tbody><tr><td>traces</td><td><code>otlp</code>、<code>jaeger</code>、<code>zipkin</code></td><td><code>tail_sampling</code>、<code>span</code>、<code>transform</code>、<code>redaction</code></td><td><code>otlp</code>、<code>otlphttp</code>、<code>debug</code>、<code>file</code></td><td><code>span_metrics</code>、<code>service_graph</code>、<code>routing</code>、<code>forward</code></td></tr><tr><td>metrics</td><td><code>otlp</code>、<code>prometheus</code>、<code>hostmetrics</code>、<code>k8s_cluster</code></td><td><code>batch</code>、<code>metricstransform</code>、<code>filter</code>、<code>resource</code></td><td><code>prometheus</code>、<code>otlphttp</code>、<code>debug</code></td><td><code>count</code>、<code>forward</code>、<code>routing</code></td></tr><tr><td>logs</td><td><code>otlp</code>、<code>filelog</code>、<code>journald</code></td><td><code>transform</code>、<code>redaction</code>、<code>filter</code>、<code>attributes</code></td><td><code>otlphttp</code>、<code>file</code>、<code>debug</code></td><td><code>routing</code>、<code>count</code>、<code>forward</code></td></tr></tbody></table></div>
+<p>矩阵为典型组合；<code>otlp</code> receiver 与 <code>otlp</code> exporter 三类信号通用。</p>
+<hr>
+
+<div class="features">
+  <div class="feature"><div class="fh"><h4>Receivers</h4></div><p>OTLP / Prometheus / filelog / hostmetrics，负责把数据接进来。</p></div>
+  <div class="feature"><div class="fh"><h4>Processors</h4></div><p>memory_limiter、batch、attributes、filter 按声明顺序生效。</p></div>
+  <div class="feature"><div class="fh"><h4>Exporters</h4></div><p>OTLP / Prometheus / debug，带队列与重试，决定最终落点。</p></div>
+  <div class="feature"><div class="fh"><h4>Connectors</h4></div><p>spanmetrics 从 traces 生成 metrics，不必再起一套采集。</p></div>
+  <div class="feature"><div class="fh"><h4>Tail sampling</h4></div><p>按整条 trace 决策，必须在 gateway 层按 trace_id 汇聚。</p></div>
+  <div class="feature"><div class="fh"><h4>自监控</h4></div><p>Collector 自身 /metrics 与健康探针，先看清丢弃率再调参。</p></div>
+</div>
+</section>
+<section data-anchor="3-核心概念与原理">
+<h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
+<h3 id="31-数据模型与信号">3.1 数据模型与信号</h3>
+<p><strong>结论</strong>：OTLP 用 Resource 描述「谁产生数据」，Scope 描述「哪段埋点代码产生数据」，信号本体描述「发生了什么」。Resource 属性决定后端能否按服务名聚合。</p>
+<div class="table-wrap"><table><thead><tr><th>信号</th><th>OTLP 表示</th><th>关键字段</th></tr></thead><tbody><tr><td>Trace</td><td><code>ResourceSpans</code> → <code>ScopeSpans</code> → <code>Span</code></td><td><code>trace_id</code>、<code>span_id</code>、<code>parent_span_id</code>、kind、status、attributes、events、links</td></tr><tr><td>Metric</td><td><code>ResourceMetrics</code> → <code>ScopeMetrics</code> → <code>Metric</code></td><td>name、description、unit、Gauge / Sum / Histogram / ExponentialHistogram / Summary</td></tr><tr><td>Log</td><td><code>ResourceLogs</code> → <code>ScopeLogs</code> → <code>LogRecord</code></td><td><code>time_unix_nano</code>、<code>severity_number</code>、<code>body</code>、attributes、<code>trace_id</code>、<code>span_id</code></td></tr></tbody></table></div>
+<ul><li><strong>Resource</strong> 承载 <code>service.name</code>、<code>service.namespace</code>、<code>service.instance.id</code>、<code>deployment.environment</code>、<code>k8s.*</code>；同 Resource 下所有信号共享。<strong>改错 Resource 等于把服务从后端抹掉</strong>：Prometheus 把前两者映射成 <code>job</code> / <code>instance</code>，Tempo 与 Loki 按 <code>service.name</code> 建索引。</li><li><strong>Scope</strong> 即 InstrumentationScope，标识埋点库与版本，如 <code>otelhttp</code>；区分埋点来源，不承担服务身份。<strong>语义约定</strong>（<code>http.request.method</code> 等）由 semconv 定义，重命名会破坏 connector 与后端识别。</li><li><strong>关联键</strong>：LogRecord 与 Span 共享 <code>trace_id</code> / <code>span_id</code>；OTLP Metric 的 exemplar 也携带这两个字段，三信号靠它们互跳。</li></ul>
+<h3 id="32-pipeline-组装receivers-processors-exporters">3.2 Pipeline 组装：receivers → processors → exporters</h3><div class="figure">
+  <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs><marker id="m-otel-collector" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9333ea"/></marker></defs>
+    <text x="440" y="34" text-anchor="middle" font-size="17" font-weight="700" fill="#581c87">一条 pipeline 的组件顺序</text>
+    <text x="440" y="57" text-anchor="middle" font-size="12.5" fill="#64748b">处理器的排列决定语义；memory_limiter 必须排在 batch 之前</text>
+    <rect x="36" y="82" width="175" height="86" rx="12" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="123" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#581c87">Receivers</text>
+    <text x="123" y="137" text-anchor="middle" font-size="10.5" fill="#581c87">OTLP · filelog · prometheus</text>
+    <rect x="247" y="82" width="175" height="86" rx="12" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="334" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#581c87">memory_limiter</text>
+    <text x="334" y="137" text-anchor="middle" font-size="10.5" fill="#581c87">先限内存，防 OOM</text>
+    <rect x="458" y="82" width="175" height="86" rx="12" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="545" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#581c87">batch + attributes</text>
+    <text x="545" y="137" text-anchor="middle" font-size="10.5" fill="#581c87">攒批、改写资源属性</text>
+    <rect x="669" y="82" width="175" height="86" rx="12" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="756" y="113" text-anchor="middle" font-size="13.5" font-weight="700" fill="#581c87">Exporters</text>
+    <text x="756" y="137" text-anchor="middle" font-size="10.5" fill="#581c87">OTLP · Prometheus · debug</text>
+    <line x1="215" y1="125" x2="241" y2="125" stroke="#9333ea" stroke-width="2" marker-end="url(#m-otel-collector)"/>
+    <line x1="426" y1="125" x2="452" y2="125" stroke="#9333ea" stroke-width="2" marker-end="url(#m-otel-collector)"/>
+    <line x1="637" y1="125" x2="663" y2="125" stroke="#9333ea" stroke-width="2" marker-end="url(#m-otel-collector)"/>
+    <rect x="40" y="190" width="800" height="60" rx="10" fill="#f8fafc" stroke="#e3e9f2" stroke-width="1"/>
+    <text x="60" y="212" font-size="12" fill="#1e293b">同一组件可被多条 pipeline 共享；connector 把一种信号转成另一种，不必再起一套采集。</text>
+    <text x="60" y="230" font-size="12" fill="#1e293b">tail sampling 必须在 gateway 层、并按 trace_id 做一致性哈希，否则整条链会被拆散。</text>
+  </svg>
+  <figcaption>Pipeline：接收 → 加工 → 导出</figcaption>
+</div>
+<p><strong>结论</strong>：pipeline 是一条有向数据流。receiver 进，processor 按数组顺序处理，exporter 出；组件可被多条 pipeline 共享，实例相互独立。</p>
+<pre><code class="lang-text">  ┌──────────────┐    ┌────────────────┐    ┌──────────────┐
+  │  receivers   │───▶│  processors    │───▶│  exporters   │
+  │  otlp        │    │  memory_limiter│    │  otlphttp    │
+  │  prometheus  │    │  resource      │    │  prometheus  │
+  │  filelog     │    │  batch         │    │  debug       │
+  └──────────────┘    └────────────────┘    └──────┬───────┘
+         ▲                    ▲                     │
+   外部数据源          顺序即处理顺序          后端 / 下一跳
+                                                    │
+                     connectors：既作 exporter 又作 receiver
+                     traces 出口 ──▶ span_metrics ──▶ metrics 入口</code></pre>
+<ul><li><code>processors</code> 数组书写顺序即执行顺序，空数组表示不加工；<code>memory_limiter</code> 排第一才能把背压传回 receiver，<code>batch</code> 排在采样之后避免对即将丢弃的数据批处理。</li><li>同一 processor 被多条 pipeline 引用时各得独立实例，tail sampling 状态随之隔离。connector 把一条 pipeline 出口接到另一条入口，如 <code>span_metrics</code>。</li><li>组件定义与启用是两件事；只在顶层写 <code>receivers:</code> 而不写进 <code>service.pipelines</code> 等于没配。</li></ul>
+<h3 id="33-部署拓扑">3.3 部署拓扑</h3>
+<p><strong>结论</strong>：Agent 贴近数据源做本地预处理，Gateway 做跨服务状态化决策；需要整条 trace 的算法必须放在流量汇聚之后。</p>
+<pre><code class="lang-text">  ┌────────── 节点 A ──────────┐    ┌────────── 节点 B ──────────┐
+  │ app(sidecar)  app(sidecar) │    │ app   app   app            │
+  │       \          /         │    │      \     /               │
+  │        agent(DaemonSet)    │    │       agent(DaemonSet)     │
+  └────────────┬───────────────┘    └────────────┬────────────────┘
+               │ OTLP                            │ OTLP
+               └───────────────┬─────────────────┘
+                               ▼
+                 ┌──────────────────────────────┐
+                 │   load_balancing exporter     │  routing_key: traceID
+                 │   按 trace_id 一致性哈希       │  同一条 trace 到同一实例
+                 └──────────────┬───────────────┘
+                                ▼
+        ┌─────────── gateway 集群（3 副本）───────────┐
+        │ otlp → memory_limiter → tail_sampling → otlphttp │
+        └──────────────┬───────────────────────────────┘
+                       ▼                    ▼
+                 Tempo / Jaeger       Prometheus / Loki</code></pre>
+<ul><li><strong>Agent（DaemonSet）</strong>每节点一个实例，采集本机文件与宿主指标，补 Pod / 节点属性，故障面局限单节点；<strong>Sidecar</strong> 每 Pod 一个，隔离更强、开销更高。<strong>Gateway</strong> 是中心集群副本，负责 tail sampling、服务图、统一路由与后端出口，可独立扩缩容。</li><li><strong>本地预处理 vs 中心聚合</strong>：脱敏与属性规整放 Agent 以减少上传量；tail sampling、service graph 放 Gateway，保证看到完整 trace。</li><li><strong>tail sampling 必须在汇聚点之后</strong>：Agent 只看到本机 Span 树，会误判延迟与错误状态。Gateway 多副本前加 <code>load_balancing</code> exporter，<code>routing_key: traceID</code>（精确拼写），所有副本配置相同且 resolver 解析出相同后端列表时，同一 trace 稳定落到同一副本。</li><li><strong>多集群与跨地域</strong>：各地域保留本地 Gateway 做粗过滤与压缩，中心 Gateway 再做全局采样与统一导出；跨地域传全量 Span 成本高，常在边缘先做 head sampling 保底。</li></ul>
+<h3 id="34-receivers-清单与要点">3.4 receivers 清单与要点</h3>
+<p><strong>结论</strong>：receiver 决定数据来源与标签来源；标签质量比采样率更影响后端可用性。</p>
+<div class="table-wrap"><table><thead><tr><th>receiver</th><th>协议 / 来源</th><th>信号</th><th>要点</th></tr></thead><tbody><tr><td><code>otlp</code></td><td>gRPC 4317 / HTTP 4318</td><td>traces, metrics, logs</td><td>默认入口；<code>protocols.grpc</code> / <code>protocols.http</code> 下配 <code>endpoint</code></td></tr><tr><td><code>prometheus</code></td><td>HTTP pull</td><td>metrics</td><td>按 scrape 拉取；target 标签转成 Resource / 属性</td></tr><tr><td><code>filelog</code></td><td>本地文件</td><td>logs</td><td><code>include</code> 指定路径；<code>operators</code> 解析多行与 JSON；检查点防重读</td></tr><tr><td><code>hostmetrics</code></td><td>宿主 / cgroup</td><td>metrics</td><td>CPU、内存、磁盘、网络；配采集周期与过滤项</td></tr><tr><td><code>k8s_cluster</code></td><td>Kubernetes API</td><td>metrics</td><td>集群事件与状态；需 RBAC，<code>k8s_*</code> 属性来自 API</td></tr><tr><td><code>jaeger</code> / <code>zipkin</code></td><td>原生协议</td><td>traces</td><td>兼容旧客户端，迁移期做协议转换</td></tr><tr><td><code>docker_stats</code> / <code>journald</code></td><td>容器 / 系统日志</td><td>metrics, logs</td><td>平台来源，属性命名与 semconv 不完全一致</td></tr></tbody></table></div>
+<p>服务发现：K8s 用 DaemonSet 加 <code>filelog</code> 的 Pod 路径发现，宿主指标用 <code>hostmetrics</code>，容器指标用 <code>docker_stats</code> / <code>k8s_cluster</code>。标签来源分应用埋点、Agent 注入、<code>resource</code> processor 重写三类，同名属性需明确覆盖顺序。<code>otlp</code> endpoint 默认绑定 <code>localhost</code>，示例常用 <code>0.0.0.0</code> 仅为方便（截至 2026-11）。</p>
+<h3 id="35-processors-清单与要点">3.5 processors 清单与要点</h3>
+<p><strong>结论</strong>：顺序决定结果与性能：先限流，再改造，再采样，最后批处理。</p>
+<div class="table-wrap"><table><thead><tr><th>processor</th><th>作用</th><th>关键配置键</th><th>顺序建议</th></tr></thead><tbody><tr><td><code>memory_limiter</code></td><td>超限拒收并触发 GC，形成背压</td><td><code>check_interval</code>、<code>limit_mib</code>、<code>spike_limit_mib</code> / <code>limit_percentage</code></td><td>第一</td></tr><tr><td><code>batch</code></td><td>按条数或超时聚批</td><td><code>send_batch_size</code>、<code>timeout</code>、<code>send_batch_max_size</code></td><td>采样之后</td></tr><tr><td><code>resource</code></td><td>增删改 Resource 属性</td><td><code>attributes</code>（<code>action: upsert</code> / <code>delete</code>）</td><td>靠前</td></tr><tr><td><code>attributes</code></td><td>增删改 Span / Log / Metric 属性</td><td><code>actions</code>（<code>key</code>、<code>action</code>、<code>value</code>、<code>pattern</code>）</td><td><code>resource</code> 之后</td></tr><tr><td><code>filter</code></td><td>按条件丢弃数据</td><td>信号段下的属性 / 名称匹配条件</td><td>越早越省</td></tr><tr><td><code>transform</code></td><td>用 OTTL 通用改写</td><td><code>error_mode</code>、<code>trace_statements</code>、<code>metric_statements</code>、<code>log_statements</code></td><td>看对象</td></tr><tr><td><code>span</code></td><td>改 Span 名称、状态、kind</td><td>名称改写规则</td><td>采样前后均可</td></tr><tr><td><code>metricstransform</code></td><td>重命名、过滤、聚合指标</td><td><code>transforms</code></td><td>指标 pipeline 内</td></tr><tr><td><code>redaction</code></td><td>掩码敏感属性、删白名单外键</td><td><code>allow_all_keys</code>、<code>allowed_keys</code>、<code>blocked_values</code>、<code>blocked_key_patterns</code>、<code>summary</code></td><td>导出之前</td></tr><tr><td><code>tail_sampling</code></td><td>基于完整 trace 决策</td><td><code>policies</code>、<code>decision_wait</code>、<code>num_traces</code></td><td><code>batch</code> 之前</td></tr></tbody></table></div>
+<p><code>memory_limiter</code> 的 <code>check_interval</code> 必填，<code>limit_mib</code> 与 <code>limit_percentage</code> 二选一；<code>spike_limit_mib</code> 约为硬限制的 20%（截至 2026-11）。<code>batch</code> 默认 <code>send_batch_size: 8192</code>、<code>timeout: 200ms</code>、<code>send_batch_max_size: 0</code>。exporter helper 的 <code>sending_queue.batch</code> 默认关闭，与 <code>batch</code> processor 同开会重复缓冲。OTTL 中 <code>set</code> / <code>keep_keys</code> / <code>replace_pattern</code> 是函数，<code>resource.attributes[...]</code>、<code>log.body</code> 是路径，<code>trace_id</code> 是字段而非 YAML 键。<code>redaction</code> 的 <code>allowed_keys</code> 为空且 <code>allow_all_keys: false</code> 时删除全部属性，<code>allowed_values</code> 优先于 <code>blocked_values</code>。</p>
+<h3 id="36-tail-sampling-的原理与落地">3.6 tail sampling 的原理与落地</h3>
+<p><strong>结论</strong>：用「先全收、后决策」换「只留慢的 / 错的链路」，代价是等待窗口内的内存与 Gateway 副本数。</p>
+<ul><li>决策必须等整条 trace 收齐；提前决策会漏掉慢调用的末端 Span。</li><li><code>decision_wait</code> 默认 <code>30s</code>，<code>num_traces</code> 默认 <code>50000</code>，<code>expected_new_traces_per_sec</code> 默认 <code>0</code>（截至 2026-11）。窗口越长、并发越高，内存越大。</li><li><code>policies</code> 必填。常用类型：<code>status_code</code>（<code>status_codes: [ERROR]</code>）、<code>latency</code>（<code>threshold_ms</code>）、<code>probabilistic</code>（<code>sampling_percentage</code>）、<code>rate_limiting</code>、<code>string_attribute</code>、<code>ottl_condition</code>、<code>and</code> / <code>not</code> / <code>drop</code> / <code>composite</code>。任一策略采样即保留，<code>drop</code> 显式丢弃；保底比例靠 <code>probabilistic</code>。</li><li>容量估算：<code>num_traces</code> × 平均 Span 数 × 单 Span 字节数 ≈ 稳态内存；调大 <code>expected_new_traces_per_sec</code> 只帮助预分配，不替代压测。</li></ul>
+<pre><code class="lang-yaml">processors:
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 100000
+    expected_new_traces_per_sec: 10000
+    policies:
+      - name: keep-errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: keep-slow
+        type: latency
+        latency: {threshold_ms: 1000}
+      - name: baseline
+        type: probabilistic
+        probabilistic: {sampling_percentage: 5}</code></pre>
+<h3 id="37-exporters-与可靠性">3.7 exporters 与可靠性</h3>
+<p><strong>结论</strong>：可靠性由 <code>sending_queue</code> + <code>retry_on_failure</code> + <code>timeout</code> 提供；丢弃多发生在入队失败而非重试失败。</p>
+<div class="table-wrap"><table><thead><tr><th>exporter</th><th>用途</th><th>要点</th></tr></thead><tbody><tr><td><code>otlp</code> / <code>otlphttp</code></td><td>OTLP gRPC / HTTP 上报</td><td>默认目标 <code>localhost:4317</code> / <code>4318</code>；跨网段配 TLS</td></tr><tr><td><code>prometheus</code></td><td>暴露 <code>/metrics</code> 供拉取</td><td>pull 模型；exemplar 需 <code>enable_open_metrics: true</code></td></tr><tr><td><code>debug</code></td><td>本地观察数据</td><td><code>verbosity: detailed</code> 打印完整载荷；生产慎用</td></tr><tr><td><code>file</code></td><td>落盘 JSON</td><td><code>path</code> 指定输出；适合旁路对账与灰度验证</td></tr></tbody></table></div>
+<p>后端要点：Loki 走 <code>otlphttp</code> 的 logs，依赖 <code>service.name</code> 与 Pod 标签建索引；ClickHouse 常经 OTLP HTTP 网关或 Kafka 中转，按 <code>trace_id</code> 分区、时间排序；Elasticsearch 走 HTTP 批量接口，注意索引 cardinality 与 <code>_source</code> 敏感字段。</p>
+<p>默认值（截至 2026-11，以 exporter helper 为准）：</p>
+<div class="table-wrap"><table><thead><tr><th>配置键</th><th>默认值</th><th>含义</th></tr></thead><tbody><tr><td><code>sending_queue.enabled</code></td><td><code>true</code></td><td>队列开关</td></tr><tr><td><code>sending_queue.queue_size</code></td><td><code>1000</code></td><td>容量，单位由 <code>sizer</code> 决定</td></tr><tr><td><code>sending_queue.num_consumers</code></td><td><code>10</code></td><td>并发出队消费者数</td></tr><tr><td><code>sending_queue.block_on_overflow</code></td><td><code>false</code></td><td><code>false</code> 时队列满即拒收</td></tr><tr><td><code>retry_on_failure.enabled</code></td><td><code>true</code></td><td>失败重试开关</td></tr><tr><td><code>retry_on_failure.initial_interval</code></td><td><code>5s</code></td><td>首次重试退避</td></tr><tr><td><code>retry_on_failure.max_interval</code></td><td><code>30s</code></td><td>退避上限</td></tr><tr><td><code>retry_on_failure.max_elapsed_time</code></td><td><code>300s</code></td><td>单次请求最长重试时间</td></tr><tr><td><code>timeout</code></td><td><code>5s</code></td><td>单次发送超时</td></tr></tbody></table></div>
+<p>队列满时默认拒收并计入 <code>otelcol_exporter_enqueue_failed_*</code>；<code>block_on_overflow: true</code> 把压力回传上游但拖慢 receiver。<code>sizer</code> 可选 <code>requests</code> / <code>items</code> / <code>bytes</code>；持久队列需 <code>sending_queue.storage</code> 加 <code>file_storage</code> 扩展。后端返回 5xx 时多副本同步退避会形成二次洪峰，需配合 <code>max_elapsed_time</code>、后端限流与入口降速。</p>
+<h3 id="38-connectors">3.8 connectors</h3>
+<p><strong>结论</strong>：connector 让一份数据两种用途，不必再起一套采集；状态化组件要求同一 trace 落在同一实例。</p>
+<ul><li><code>span_metrics</code>（旧名 <code>spanmetrics</code> 已弃用，截至 2026-11）从 Span 生成 RED 指标（calls / duration / events），<code>metrics_flush_interval</code> 控刷新；<code>service_graph</code>（旧名 <code>servicegraph</code> 已弃用）按 client / server Span 配对生成拓扑边，输出 <code>traces_service_graph_request_total</code> 等序列。</li><li><code>routing</code> 按 OTTL <code>condition</code> 分发到不同 pipeline，主要键为 <code>table</code>、<code>default_pipelines</code>、<code>action: move | copy</code>；旧键 <code>from_attribute</code> / <code>match_once</code> 已移除。<code>count</code> 对 Span / Log / 数据点计数生成指标；<code>forward</code> 在 pipeline 间转发同名信号。</li><li>判断标准：数据已是 OTLP 且只需派生另一种信号时用 connector；来源协议不同或需独立生命周期时再起独立 Collector。</li></ul>
+<h3 id="39-exemplar-与关联">3.9 Exemplar 与关联</h3>
+<p><strong>结论</strong>：Collector 是 trace 与 metric / log 之间的桥，exemplar 与日志字段把指标样本、日志行反向指回具体链路。</p>
+<ul><li>trace_id 进入 exemplar：SDK 记录指标时附带 Span 上下文 → OTLP Metric 的 exemplar 携带 <code>trace_id</code> / <code>span_id</code> → <code>prometheus</code> exporter 暴露。截至 2026-11，exemplar <strong>仅在 OpenMetrics 格式导出</strong>，且只针对 histogram 与单调 sum，需 <code>enable_open_metrics: true</code>，原生 histogram 暂不支持。</li><li>日志带 trace_id：应用从 <code>span.SpanContext()</code> 取 <code>TraceID().String()</code> 写入字段；或由 <code>transform</code> 从上下文注入 <code>log.attributes</code>。</li><li>Collector 一端用 <code>span_metrics</code> 把 Span 变指标，一端用 <code>resource</code> 统一 <code>service.name</code>，让 exemplar 指向的 trace 能在 Tempo 命中、指标标签能在 Prometheus 聚合。</li><li>若 SDK head sampling 未采样该 trace，exemplar 指向的链路在后端不存在；保底采样率与 tail sampling 需协同设计。</li></ul>
+<h3 id="310-自监控与容量">3.10 自监控与容量</h3>
+<p><strong>结论</strong>：先开自监控与探针，再调内存、批大小、队列，最后扩缩容。</p>
+<ul><li>内部指标经 <code>service.telemetry.metrics</code> 暴露 <code>/metrics</code>，重点看导出速率、<code>otelcol_exporter_queue_size</code>、<code>otelcol_exporter_enqueue_failed_*</code>、<code>otelcol_processor_batch_batch_send_size</code>。<code>health_check</code> 默认 <code>0.0.0.0:13133</code>，<code>pprof</code> 默认 <code>0.0.0.0:1777</code>，<code>zpages</code> 默认 <code>0.0.0.0:55679</code>（截至 2026-11）。</li></ul>
+<pre><code class="lang-yaml">extensions:
+  health_check: {endpoint: 0.0.0.0:13133}
+  pprof: {endpoint: 0.0.0.0:1777}
+service:
+  extensions: [health_check, pprof]
+  telemetry:
+    logs: {level: info}
+    metrics: {level: detailed}</code></pre>
+<ul><li>调参顺序：<code>GOMEMLIMIT</code>（约容器 limit 的 80%）→ <code>memory_limiter.limit_mib</code> → <code>batch.send_batch_size</code> / <code>timeout</code> → <code>sending_queue.queue_size</code> / <code>num_consumers</code> → 副本数。</li><li>扩容信号：持续限流拒绝、入队失败速率上升、导出延迟 P99 抬高、队列长期接近满、CPU 持续高于 70%。后端写入慢时先确认后端吞吐，盲目加 Gateway 副本只会放大重试压力。</li></ul>
+<hr>
+
+</section>
+<section data-anchor="4-使用实战go">
+<h2 id="4-使用实战go">4. 使用实战（Go）<span class="lvl m">实战</span></h2>
+<h3 id="41-最小可用配置">4.1 最小可用配置</h3>
+<p>otlp receiver → memory_limiter + batch → debug exporter。保存为 <code>otelcol-config.yaml</code>，用 <code>otelcol-contrib --config=otelcol-config.yaml</code> 启动。</p>
+<pre><code class="lang-yaml">receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 80
+  batch: {send_batch_size: 512, timeout: 5s}
+exporters:
+  debug: {verbosity: detailed}
+service:
+  telemetry:
+    logs: {level: info}
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]</code></pre>
+<p><code>memory_limiter</code> 排第一，<code>batch</code> 在其后。<code>debug</code> 只用于验证链路是否打通，换成 <code>otlphttp</code> 即接后端。容器运行：<code>docker run --rm -p 4317:4317 -p 4318:4318 -v "$(pwd)/otelcol-config.yaml:/etc/otelcol-contrib/config.yaml" otel/opentelemetry-collector-contrib:0.166.0</code></p>
+<h3 id="42-gateway-配置">4.2 Gateway 配置</h3>
+<p>中心 Gateway 负责 tail sampling 与统一出口；Agent 侧通过 <code>load_balancing</code> exporter 按 <code>traceID</code> 一致性哈希，把同一条 trace 的 Span 送到同一副本。</p>
+<pre><code class="lang-yaml">receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+extensions:
+  health_check: {endpoint: 0.0.0.0:13133}
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 2048
+    spike_limit_mib: 400
+  resource:
+    attributes:
+      - {key: deployment.environment, value: prod, action: upsert}
+  attributes:
+    actions:
+      - {key: http.user_agent, action: delete}
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 100000
+    expected_new_traces_per_sec: 10000
+    policies:
+      - {name: keep-errors, type: status_code, status_code: {status_codes: [ERROR]}}
+      - {name: keep-slow, type: latency, latency: {threshold_ms: 1000}}
+      - {name: baseline, type: probabilistic, probabilistic: {sampling_percentage: 5}}
+  batch: {send_batch_size: 1024, timeout: 5s}
+exporters:
+  otlphttp:
+    endpoint: https://tempo.example.com:4318
+    timeout: 10s
+    sending_queue: {enabled: true, queue_size: 10000, num_consumers: 20}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 300s
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes, tail_sampling, batch]
+      exporters: [otlphttp]</code></pre>
+<p>Agent 侧前置路由（旧名 <code>loadbalancing</code> 已弃用，截至 2026-11 用 <code>load_balancing</code>）：</p>
+<pre><code class="lang-yaml">exporters:
+  load_balancing:
+    routing_key: traceID
+    resolver:
+      k8s: {service: gateway.otel.svc.cluster.local, ports: [4317]}</code></pre>
+<p>Gateway 至少 3 副本；所有副本加载同一份配置，resolver 解析出的后端列表一致，哈希结果才稳定。<code>decision_wait</code> 决定端到端延迟下限，调大更准、调小会漏掉慢链路末端。该 exporter 按哈希路由而非实时负载轮询，扩缩容期间哈希环变化会短时影响配对。</p>
+<h3 id="43-spanmetrics-connector-生成-red-指标">4.3 spanmetrics connector 生成 RED 指标</h3>
+<p>同一份 Span 既进 Tempo，又派生 RED 指标进 Prometheus，无需第二套采集。</p>
+<pre><code class="lang-yaml">receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+connectors:
+  span_metrics:
+    metrics_flush_interval: 15s
+    dimensions:
+      - {name: http.method, default: ""}
+      - {name: http.status_code}
+    histogram:
+      explicit: {buckets: [2ms, 10ms, 50ms, 100ms, 500ms, 1s, 5s]}
+exporters:
+  otlphttp: {endpoint: https://tempo.example.com:4318}
+  prometheus: {endpoint: 0.0.0.0:8889}
+service:
+  pipelines:
+    traces/in: {receivers: [otlp], exporters: [otlphttp, span_metrics]}
+    metrics/red: {receivers: [span_metrics], exporters: [prometheus]}</code></pre>
+<p>生成 calls / duration / events 三类指标，名称前缀以所用版本输出为准，截至 2026-11 常见为 <code>traces_span_metrics_*</code>。<code>dimensions</code> 的键取自 Span 或 Resource 属性，高基数属性（用户 ID、原始 URL）会导致序列爆炸，先规整再加。Prometheus 抓取 <code>0.0.0.0:8889/metrics</code>；<code>service_graph</code> 接法相同，traces 出口加 connector，再开一条 metrics pipeline 作入口。</p>
+<h3 id="44-k8s-部署">4.4 K8s 部署</h3>
+<p>Helm chart <code>open-telemetry/opentelemetry-collector</code> 关键 values：<code>mode: daemonset</code> 或 <code>mode: deployment</code>、<code>image.repository</code>、<code>image.tag</code>、<code>config</code>、<code>resources</code>、<code>ports</code>、<code>extraEnv</code>。</p>
+<p>Agent（DaemonSet）要点：</p>
+<pre><code class="lang-yaml">mode: daemonset
+image: {repository: otel/opentelemetry-collector-contrib, tag: "0.166.0"}
+ports:
+  grpc: {enabled: true, containerPort: 4317}
+  http: {enabled: true, containerPort: 4318}
+resources:
+  limits: {cpu: 500m, memory: 512Mi}
+  requests: {cpu: 100m, memory: 128Mi}
+config:
+  receivers:
+    otlp:
+      protocols:
+        grpc: {endpoint: 0.0.0.0:4317}
+  exporters:
+    load_balancing:
+      routing_key: traceID
+      resolver:
+        k8s: {service: gateway.otel.svc.cluster.local, ports: [4317]}
+  service:
+    pipelines:
+      traces: {receivers: [otlp], exporters: [load_balancing]}</code></pre>
+<p>Gateway 另用一套 values：<code>mode: deployment</code>、副本 3 起、配置用 4.2 版本；探针接 <code>health_check</code> 的 13133 端口。<code>terminationGracePeriodSeconds</code> 要覆盖 <code>decision_wait</code> 与队列排空时间，SIGTERM 触发优雅退出，过早强杀会丢在途 trace。Agent 的 hostPath 只挂只读路径给 <code>filelog</code>，RBAC 仅授予 <code>k8s_cluster</code> 最小权限；用 <code>podDisruptionBudget</code> 保证滚动升级时留有可做一致性哈希的副本。</p>
+<h3 id="45-多租户路由与脱敏">4.5 多租户路由与脱敏</h3>
+<p>按 Resource 属性分流到不同 exporter，导出前删除敏感属性。</p>
+<pre><code class="lang-yaml">receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+connectors:
+  routing:
+    error_mode: ignore
+    default_pipelines: [traces/other]
+    table:
+      - {condition: 'resource.attributes["tenant.id"] == "tenant-a"', action: copy, pipelines: [traces/tenant_a]}
+      - {condition: 'resource.attributes["tenant.id"] == "tenant-b"', pipelines: [traces/tenant_b]}
+processors:
+  redaction:
+    allow_all_keys: true
+    blocked_key_patterns: [".*token.*", ".*api_key.*"]
+    blocked_values: ["4[0-9]{12}(?:[0-9]{3})?"]
+    summary: silent
+  transform:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - 'replace_pattern(log.body, "(?i)password=[^\s]+", "password=***")'
+exporters:
+  otlphttp/tenant_a: {endpoint: https://tenant-a.example.com:4318}
+  otlphttp/tenant_b: {endpoint: https://tenant-b.example.com:4318}
+  file/other: {path: /var/log/otel/unrouted.json}
+service:
+  pipelines:
+    traces/in: {receivers: [otlp], exporters: [routing]}
+    traces/tenant_a: {receivers: [routing], processors: [redaction], exporters: [otlphttp/tenant_a]}
+    traces/tenant_b: {receivers: [routing], processors: [redaction], exporters: [otlphttp/tenant_b]}
+    traces/other: {receivers: [routing], exporters: [file/other]}
+    logs/in: {receivers: [otlp], processors: [redaction, transform], exporters: [file/other]}</code></pre>
+<p><code>routing</code> 用 OTTL 条件与 <code>table</code> 表达路由，<code>action: copy</code> 保留数据继续匹配，默认 <code>move</code> 会移出后续判断。<code>redaction</code> 处理属性，字符串形式的 <code>log.body</code> 不属于属性，需 <code>transform</code> 单独处理。<code>summary: silent</code> 关闭审计属性，避免脱敏清单本身泄露字段名。租户隔离不仅靠路由，后端认证、TLS 与字段白名单同样必要。</p>
+<h3 id="46-go-侧接入对照">4.6 Go 侧接入对照</h3>
+<p>SDK 只负责把 Span 送到本地 Collector；采样、脱敏、路由全部交给管道。</p>
+<pre><code class="lang-go">package main
+
+import (
+    "context"
+    "log/slog"
+
+    "go.opentelemetry.io/otel"
+    "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+    semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+    "go.opentelemetry.io/otel/sdk/resource"
+    sdktrace "go.opentelemetry.io/otel/sdk/trace"
+    "go.uber.org/zap"
+)
+
+func main() {
+    exp, err := otlptracegrpc.New(context.Background())
+    if err != nil {
+        panic(err)
+    }
+    res, _ := resource.Merge(resource.Default(), resource.NewWithAttributes(
+        semconv.SchemaURL, semconv.ServiceName("checkout"),
+    ))
+    tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exp), sdktrace.WithResource(res))
+    defer func() { _ = tp.Shutdown(context.Background()) }()
+    otel.SetTracerProvider(tp)
+
+    ctx, span := otel.Tracer("checkout").Start(context.Background(), "create-order")
+    defer span.End()
+
+    traceID := span.SpanContext().TraceID().String()
+    slog.Info("order created", "trace_id", traceID)
+    logger, _ := zap.NewProduction()
+    defer func() { _ = logger.Sync() }()
+    logger.Info("order created", zap.String("trace_id", traceID))
+    _ = ctx
+}</code></pre>
+<p>环境变量（gRPC 4317；HTTP 把协议改成 <code>http/protobuf</code> 并指向 4318）：</p>
+<pre><code class="lang-bash">export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+export OTEL_SERVICE_NAME=checkout
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod
+export OTEL_TRACES_SAMPLER=parentbased_traceidratio
+export OTEL_TRACES_SAMPLER_ARG=0.1</code></pre>
+<p><code>semconv</code> 目录带版本号，按所用 SDK 版本选择，与 <a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry 篇</a>的初始化保持一致。SDK 侧 <code>ParentBased(TraceIDRatioBased(...))</code> 做保底 head sampling，Collector 侧 tail sampling 补采错误 / 慢链路。<code>trace_id</code> 同时写进 slog 与 Zap，Loki 侧可按该字段跳到 Tempo。<code>Shutdown</code> 必须调用，确保退出前把批次冲刷出去。</p>
+<h3 id="47-配置校验与灰度">4.7 配置校验与灰度</h3>
+<p>配置改动先校验、再单实例灰度、最后全量；观察丢弃率与延迟。</p>
+<pre><code class="lang-bash">otelcol-contrib validate --config=./otelcol-config.yaml
+otelcol-contrib components | grep -E 'tail_sampling|span_metrics|load_balancing'</code></pre>
+<ol><li><code>validate</code> 只检查结构与键名，不验证后端连通性；连通性需在灰度实例验证。</li><li><code>components</code> 列出该发行版实际包含的组件与稳定级别；contrib 才含 <code>tail_sampling</code> 等组件。</li><li>单实例灰度对比接收 / 导出速率、<code>otelcol_exporter_enqueue_failed_*</code> 与导出延迟 P99。</li><li>tail sampling 策略变更先看命中率再调 <code>decision_wait</code>；策略过宽会让后端容量瞬间翻倍。</li><li>保留上一版 config 与镜像 tag，配置与镜像一起版本化，避免「同一 tag 不同行为」。</li></ol>
+<hr>
+
+<div class="callout info"><p><b>实战要点：</b>配置顺序就是执行顺序：memory_limiter 放第一个，batch 放它后面；上线前用 --config 校验，并盯住丢弃率。</p></div>
+</section>
+<section data-anchor="5-版本与生态">
+<h2 id="5-版本与生态">5. 版本与生态<span class="lvl b">版本</span></h2>
+<p><strong>结论</strong>：core 与 contrib 同版本号同步发布；发行版决定可用组件范围，组件稳定级别决定升级风险。</p>
+<div class="table-wrap"><table><thead><tr><th>发行版</th><th>包含内容</th><th>适用</th></tr></thead><tbody><tr><td><code>otelcol</code> (core)</td><td>otlp、batch、memory_limiter 等核心组件</td><td>只需 OTLP 转发与基础加工</td></tr><tr><td><code>otelcol-contrib</code></td><td>core 加社区组件，如 tail_sampling、filelog、span_metrics</td><td>绝大多数生产场景</td></tr><tr><td><code>otelcol-k8s</code></td><td>面向 Kubernetes 的精简组件集</td><td>K8s 专用、镜像体积敏感</td></tr><tr><td>定制构建</td><td>用 Collector Builder 按需裁剪组件</td><td>镜像瘦身、合规白名单</td></tr></tbody></table></div>
+<p>截至 2026-11 主线在 v0.16x，<code>v0.163.0</code>（10 月中）、<code>v0.164.0</code>（10-26）、<code>v0.165.0</code>（11-07）、<code>v0.166.0</code>（11-24），大致每两周一个 minor，偶有 patch；升级前读 changelog。组件稳定性分 <code>development</code> / <code>alpha</code> / <code>beta</code> / <code>stable</code>，每个组件 README 标注状态，整体状态为 <code>mixed</code>。命名迁移：<code>spanmetrics</code> → <code>span_metrics</code>、<code>servicegraph</code> → <code>service_graph</code>、<code>loadbalancing</code> → <code>load_balancing</code>，旧名仍可用但已弃用。Fluent Bit 是轻量日志代理、插件偏日志和过滤，Collector 统一三信号且配置模型一致；Vector 变换表达力强、偏日志与指标，Collector 优势是 OTLP 原生与 semconv 统一；厂商商业发行版提供托管控制面、预置仪表盘与 SLA，代价是白名单锁定与升级受控。生态趋势：组件稳定化持续推进；OTTL 成为通用改写语言（<code>transform</code>、<code>routing</code>、tail sampling 条件共用）；confmap 支持多文件、环境变量、HTTP URI 合并；OpAMP 用于远程管理 Collector fleet（截至 2026-11）。</p>
+<hr>
+
+</section>
+<section data-anchor="6-常见坑与最佳实践">
+<h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
+<h3 id="61-配置类">6.1 配置类</h3>
+<ol><li><strong>memory_limiter 没排第一 → OOM 或数据丢失</strong>。症状：高峰时 OOMKilled 或 receiver 报 <code>data refused</code>。根因：限流器在 <code>batch</code> / <code>transform</code> 之后，数据已占内存才被拒绝，背压传不回 receiver。对策：固定 <code>processors: [memory_limiter, ...]</code>，并设 <code>GOMEMLIMIT</code> 约为容器 limit 的 80%。</li><li><strong>改 Resource 导致后端看不到服务名</strong>。症状：服务名变成 <code>unknown_service</code> 或旧值。根因：<code>resource</code> processor 覆盖或删除 <code>service.name</code>，或 SDK 未设 <code>OTEL_SERVICE_NAME</code>。对策：只在一处定名，用 <code>action: upsert</code> 显式写入，导出前用 <code>debug</code> 校验。</li><li><strong>batch 与 sending_queue.batch 同时开启 → 延迟翻倍、内存上涨</strong>。症状：导出延迟 P99 增加、队列长期偏高。根因：processor 与 exporter helper 各自缓存一批。对策：二选一，默认用 <code>batch</code> processor，按元数据分区时再评估 <code>sending_queue.batch</code>。</li><li><strong>组件定义了却没在 service 引用 → 配置生效但没数据</strong>。症状：<code>validate</code> 通过但 receiver 无流量。根因：顶层定义未写入 <code>service.pipelines</code>，或 confmap 合并时后一个文件把 <code>processors:</code> 置为 null。对策：核对 <code>service</code> 段，空映射写 <code>{}</code> 而非留空键。</li><li><strong>配置改动没有校验直接发布 → 启动失败或静默丢数据</strong>。症状：CrashLoopBackOff，或字段被忽略但无报错。根因：跳过 <code>validate</code>，键名与该发行版组件版本不匹配。对策：CI 加 <code>otelcol-contrib validate --config=...</code>，用 <code>components</code> 核对组件，配置与镜像同版本化。</li></ol>
+<h3 id="62-采样类">6.2 采样类</h3>
+<ol><li><strong>tail sampling 在 agent 层做 → 采样失真</strong>。症状：慢链路与错误链路大量漏采。根因：Agent 只见本机 Span，决策基于局部树。对策：Agent 只做轻量加工，tail sampling 放到汇聚后的 Gateway。</li><li><strong>Gateway 多实例未按 traceID 一致性哈希 → 同一 trace 被拆散</strong>。症状：服务图缺边、采样命中率不稳。根因：按轮询或 <code>service</code> 路由。对策：前置 <code>load_balancing</code> exporter、<code>routing_key: traceID</code>，各副本配置与 resolver 列表一致。</li><li><strong>decision_wait / num_traces 太小 → 慢链路末端 Span 丢失</strong>。症状：错误率与 P99 采样结果偏低。根因：等待窗口短于链路时长，<code>num_traces</code> 溢出淘汰 pending trace。对策：<code>decision_wait</code> 覆盖 P99 延迟，按峰值并发估算 <code>num_traces</code>。</li><li><strong>policies 缺 fallback 或误用 drop → 全量或空采</strong>。症状：采样率接近 100% 或 0。根因：<code>drop</code> 覆盖采样决策，未配 <code>probabilistic</code> 保底，组合策略优先级理解偏差。对策：显式列出 <code>status_code</code> / <code>latency</code> / <code>probabilistic</code>，灰度期用 <code>debug</code> 观察命中。</li></ol>
+<h3 id="63-导出类">6.3 导出类</h3>
+<ol><li><strong>batch 与 queue 同时太大 → 吃爆内存</strong>。症状：内存缓慢爬升直到被限流或 OOM。根因：<code>send_batch_size</code> × <code>queue_size</code> × <code>num_consumers</code> 远超容器 limit。对策：按峰值吞吐估算单批字节数再反推队列容量，<code>memory_limiter</code> 兜底但不替代 sizing。</li><li><strong>exporter 重试造成后端雪崩 → 故障放大</strong>。症状：后端短暂 5xx 后完全不可恢复。根因：多副本同步退避重试，<code>max_elapsed_time</code> 过长。对策：限制 <code>max_elapsed_time</code>，后端加限流，启用持久队列，扩容前先降入口速率。</li><li><strong>日志脱敏漏掉 body → 敏感信息直达后端</strong>。症状：属性已掩码但 Loki / ES 仍见手机号、密码。根因：<code>redaction</code> 主要针对属性，字符串 <code>log.body</code> 不当作属性处理，结构化 map 才进 body 审计。对策：用 <code>transform</code> 的 OTTL 处理 <code>log.body</code>，或让应用输出结构化 body。</li><li><strong>后端不可用导致队列溢出、静默丢数据 → 监控无感</strong>。症状：链路空洞、Collector 无错误日志。根因：<code>block_on_overflow: false</code> 时入队失败直接拒收，计数在内部指标。对策：监控 <code>otelcol_exporter_enqueue_failed_*</code> 与队列长度，必要时开持久队列。</li></ol>
+<h3 id="64-运维类">6.4 运维类</h3>
+<ol><li><strong>Collector 自身不可观测 → 故障定位靠猜</strong>。症状：链路没了但 Collector 无日志无指标。根因：未配 <code>service.telemetry.metrics</code> 与 <code>health_check</code>。对策：开 <code>/metrics</code>、13133 探针、pprof，把自身指标纳入 Prometheus 告警。</li><li><strong>探针与优雅退出不当 → 重启丢在途数据</strong>。症状：滚动更新后短暂链路缺失，Gateway 重启后 pending trace 消失。根因：<code>terminationGracePeriodSeconds</code> 短于 <code>decision_wait</code> 与队列排空时间。对策：grace period 覆盖等待窗口，探针在队列排空后才转 NotReady。</li><li><strong>GOMEMLIMIT 与容器 limit 不匹配 → 限流器失效</strong>。症状：配了 <code>memory_limiter</code> 仍频繁触顶或被 OOMKilled。根因：Go runtime 不知容器上限，GC 不及时，<code>limit_mib</code> 高于实际可用。对策：<code>GOMEMLIMIT</code> 设为容器 limit 约 80%，<code>limit_mib</code> 与之协调，确认 cgroup 可见。</li></ol>
+<hr>
+
+</section>
+<section data-anchor="7-选型对比">
+<h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2>
+<p><strong>结论</strong>：Collector 换来后端可替换与状态化处理能力；小系统直连更省事。</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>SDK 直连后端</th><th>Collector gateway</th><th>Fluent Bit</th><th>Vector</th><th>厂商商业发行版</th></tr></thead><tbody><tr><td>部署复杂度</td><td>最低，无额外组件</td><td>中，需部署与扩缩容</td><td>中，日志专用代理</td><td>中，需学习配置模型</td><td>低到中，托管控制面</td></tr><tr><td>组件生态</td><td>仅 SDK 支持的 exporter</td><td>OTLP 原生，四类组件齐全</td><td>插件多，偏日志</td><td>丰富，偏日志与变换</td><td>受白名单约束</td></tr><tr><td>采样能力</td><td>仅 head sampling</td><td>head + tail + 组合策略</td><td>有限</td><td>有限</td><td>通常内置</td></tr><tr><td>协议转换</td><td>弱</td><td>强，多协议进多协议出</td><td>偏日志协议</td><td>偏日志与指标协议</td><td>强但封闭</td></tr><tr><td>背压</td><td>依赖 SDK 与后端</td><td>队列、重试、限流齐全</td><td>有缓冲，能力中等</td><td>有缓冲与磁盘队列</td><td>通常完善</td></tr><tr><td>可观测性</td><td>取决于 SDK</td><td>自身指标、探针、pprof</td><td>需外接监控</td><td>需外接监控</td><td>控制面内置</td></tr><tr><td>锁定风险</td><td>后端锁定</td><td>低，配置换后端</td><td>低</td><td>低</td><td>高</td></tr><tr><td>适用规模</td><td>小系统、PoC</td><td>中大型、多后端</td><td>日志量大、边缘节点</td><td>日志管道复杂</td><td>企业级、需 SLA</td></tr></tbody></table></div>
+<p>一句话决策：需要 tail sampling、多后端路由、协议转换或统一脱敏时选 Collector gateway；只要「把 Span 送到一个后端」就 SDK 直连。什么时候不需要 Collector：开发与测试环境、单一后端且无采样需求、平台已提供等效采集层、数据量小到后端可直承受。对应到仓库组合：<a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry 篇</a>的 SDK 直连 OTLP 示例足够起步；引入 <a href="../prometheus/prometheus-guide.html">Prometheus</a> 与 <a href="../loki/loki-guide.html">Loki</a> 后再加 Collector 做分流与关联。</p>
+</section>
+<footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
+</main>
+</div>
+<script>
+(function(){
+  var goRe = /(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|`[^`]*`)|\b(package|import|func|return|if|else|for|range|defer|go|select|case|break|continue|type|struct|interface|map|chan|var|const|switch|default|nil|true|false)\b|\b(make|new|append|len|cap|panic|recover|error|string|int|int64|int32|uint|uint64|bool|byte|rune|float64|any)\b|\b(\d[\d_]*(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\()/g;
+  document.querySelectorAll('pre code.lang-go').forEach(function(b){
+    var src = b.textContent;
+    b.innerHTML = src.replace(goRe, function(m,c1,c2,s,kw,typ,num,fn){
+      if(c1||c2) return '<span class="cmt">'+m+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(typ) return '<span class="typ">'+m+'</span>';
+      if(num) return '<span class="num">'+m+'</span>';
+      if(fn) return '<span class="fn">'+m+'</span>';
+      return m;
+    });
+  });
+  var shellRe = /(^|\n)(\s*#[^\n]*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(echo|cd|export|go|docker|kubectl|python|pip|curl|sudo|make|git|cat|grep|chmod|systemctl)\b|\$[\w{][\w}]*/g;
+  document.querySelectorAll('pre code.lang-bash, pre code.lang-sh, pre code.lang-shell').forEach(function(b){
+    b.innerHTML = b.textContent.replace(shellRe, function(m,lead,c,s,kw,v){
+      if(c) return lead+'<span class="cmt">'+c+'</span>';
+      if(s) return '<span class="str">'+m+'</span>';
+      if(kw) return '<span class="kw">'+m+'</span>';
+      if(v) return '<span class="num">'+m+'</span>';
+      return m;
+    });
+  });
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
+    var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
+    var label = labels[lang] || lang.toUpperCase();
+    var s = document.createElement('span');
+    s.className = 'codelabel'; s.textContent = label;
+    b.closest('pre').appendChild(s);
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.sidebar a[href^="#"]'));
+  if(!('IntersectionObserver' in window) || !links.length) return;
+  var obs = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#'+e.target.id); });
+    });
+  }, {rootMargin:'-10% 0px -80% 0px'});
+  document.querySelectorAll('h2[id], h3[id]').forEach(function(el){ obs.observe(el); });
+})();
+</script>
+</body>
+</html>

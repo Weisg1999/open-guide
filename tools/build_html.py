@@ -65,7 +65,7 @@ LANG_LABELS = {
     "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile",
     "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI",
     "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx",
-    "graphql": "GraphQL", "lua": "Lua",
+    "graphql": "GraphQL", "lua": "Lua", "flux": "Flux",
 }
 
 LEVEL_BADGES = {

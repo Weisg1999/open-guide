@@ -95,19 +95,40 @@
   <div class="logo">InfluxDB 3<span class="ver">GA 2025</span></div>
   <div class="sub">Core / Enterprise · 时序数据库</div>
   <a href="#1-项目简介">1. 项目简介</a>
-  <a class="sub-link" href="#启动">启动</a>
+  <a class="sub-link" href="#11-三大动机">1.1 三大动机</a>
+  <a class="sub-link" href="#12-产品矩阵与边界">1.2 产品矩阵与边界</a>
+  <a class="sub-link" href="#13-与-v1-v2-的坐标">1.3 与 v1 / v2 的坐标</a>
+  <a class="sub-link" href="#14-启动与最小验证">1.4 启动与最小验证</a>
   <a href="#2-核心架构fdap-栈">2. 核心架构：FDAP 栈</a>
   <a class="sub-link" href="#21-写入路径diskless-架构">2.1 写入路径（diskless 架构）</a>
   <a class="sub-link" href="#22-查询路径">2.2 查询路径</a>
   <a class="sub-link" href="#23-数据模型与-v2-的对照">2.3 数据模型：与 v2 的对照</a>
   <a class="sub-link" href="#24-processing-engine嵌入式-python-vm">2.4 Processing Engine：嵌入式 Python VM</a>
+  <a class="sub-link" href="#25-catalog元数据放在哪里">2.5 Catalog：元数据放在哪里</a>
+  <a class="sub-link" href="#26-gen1-gen2-gen3分层与-compaction">2.6 gen1 / gen2 / gen3：分层与 Compaction</a>
+  <a class="sub-link" href="#27-主键去重与乱序写入">2.7 主键、去重与乱序写入</a>
+  <a class="sub-link" href="#28-last-value-cache">2.8 Last Value Cache</a>
+  <a class="sub-link" href="#29-查询引擎细节谓词下推分区裁剪与-explain">2.9 查询引擎细节：谓词下推、分区裁剪与 EXPLAIN</a>
   <a href="#3-使用实战go">3. 使用实战（Go）</a>
   <a class="sub-link" href="#31-写入与查询influxdb3-go">3.1 写入与查询（influxdb3-go）</a>
-  <a class="sub-link" href="#32-http-api任何语言零依赖接入">3.2 HTTP API（任何语言零依赖接入）</a>
-  <a class="sub-link" href="#33-管理">3.3 管理</a>
+  <a class="sub-link" href="#32-http-api">3.2 HTTP API</a>
+  <a class="sub-link" href="#33-管理-cli">3.3 管理 CLI</a>
+  <a class="sub-link" href="#34-批量写入器攒批重试与背压">3.4 批量写入器：攒批、重试与背压</a>
+  <a class="sub-link" href="#35-参数化查询与结果解析">3.5 参数化查询与结果解析</a>
+  <a class="sub-link" href="#36-arrow-与-flight-sql-直连">3.6 Arrow 与 Flight SQL 直连</a>
+  <a class="sub-link" href="#37-processing-engine-插件实战">3.7 Processing Engine 插件实战</a>
+  <a class="sub-link" href="#38-core-单机容量规划与调参">3.8 Core 单机容量规划与调参</a>
   <a href="#4-core-vs-enterprise选型必读">4. Core vs Enterprise：选型必读</a>
+  <a class="sub-link" href="#41-72-小时限制的本质">4.1 「72 小时」限制的本质</a>
+  <a class="sub-link" href="#42-能力对照表">4.2 能力对照表</a>
+  <a class="sub-link" href="#43-许可与商业条款">4.3 许可与商业条款</a>
+  <a class="sub-link" href="#44-什么信号出现时必须上-enterprise">4.4 什么信号出现时必须上 Enterprise</a>
   <a href="#5-版本演进速览">5. 版本演进速览</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
+  <a class="sub-link" href="#61-写入">6.1 写入</a>
+  <a class="sub-link" href="#62-建模">6.2 建模</a>
+  <a class="sub-link" href="#63-查询">6.3 查询</a>
+  <a class="sub-link" href="#64-运维">6.4 运维</a>
   <a href="#7-选型小结">7. 选型小结</a>
 </nav>
 <main>
@@ -117,24 +138,11 @@
 <p style="opacity:.8;font-size:13.5px">Core / Enterprise · 时序数据库</p>
 <div class="meta"><span>Core 开源 · MIT/Apache-2</span><span>Parquet + DataFusion</span><span>无限基数</span><span>Processing Engine</span><span>GA 2025.4</span></div>
 </div>
-<blockquote><p>Rust 重写的新世代时序平台：FDAP 架构（Flight + DataFusion + Arrow + Parquet）、SQL 查询、对象存储优先、近乎无限的基数支持。 仓库：<a href="https://github.com/influxdata/influxdb">https://github.com/influxdata/influxdb</a>　|　GA：2025.4（Core 开源，MIT/Apache-2）</p></blockquote>
+<blockquote><p>Rust 重写的新世代时序平台：FDAP 架构（Flight + DataFusion + Arrow + Parquet）、SQL 查询、对象存储优先、近乎无限的基数支持。 仓库：<a href="https://github.com/influxdata/influxdb">https://github.com/influxdata/influxdb</a>　|　GA：2025.4（Core 开源，MIT/Apache-2；当前版本线 3.12，截至 2026-11）</p></blockquote>
 <section data-anchor="1-项目简介">
 <h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2>
-<p>InfluxDB 3 是 InfluxData 历时四年多从零重写的产品，动机来自用户呼声最高的三个能力：</p>
-<ol><li><strong>无限基数（Infinite Cardinality）</strong>：v2 的 TSI 索引在高基数下内存爆炸；v3 列式架构让 tag 组合数不再是性能枷锁；</li><li><strong>历史数据放对象存储</strong>：冷数据沉到 S3 等廉价存储，同时保持可查询；</li><li><strong>标准 SQL</strong>：弃用自研 Flux，查询语言回归工业标准。</li></ol>
-<p>两条产品线（同一内核）：</p>
-<div class="table-wrap"><table><thead><tr><th>版本</th><th>定位</th><th>关键差异</th></tr></thead><tbody><tr><td><strong>Core（开源）</strong></td><td>高速"近期数据引擎"</td><td>单进程；内存中保留近期数据 + last cache；历史查询受 Parquet 文件数限制（默认 432 个文件 ≈ 72 小时 @ 默认 10 分钟文件粒度）；MIT/Apache-2 许可</td></tr><tr><td><strong>Enterprise（商业）</strong></td><td>完整平台</td><td>Compactor 后台压缩、长期历史查询、HA、多节点、增强安全</td></tr></tbody></table></div>
-<p>典型场景：DevOps/IoT 监控、AI Agent 可观测、高频传感数据、需要 SQL 直接分析时序的场景。</p>
-<h3 id="启动">启动</h3>
-<pre><code class="lang-bash"># 下载 influxdb3 二进制（或 docker run influxdb:3-core）
-influxdb3 serve --node-id local01 \
-  --object-store file \
-  --data-dir ~/.influxdb3
-# 默认 HTTP :8181；写入 /api/v3/write_lp，查询走 SQL</code></pre>
-<p>Go 客户端：<code>go get github.com/InfluxCommunity/influxdb3-go/v2</code></p>
-<hr>
-
-<div class="figure">
+<p>InfluxDB 3 是 InfluxData 从零重写的第三代时序平台。v2 的 TSM 存储、TSI 倒排索引、Flux 运行时全部换掉，改为 Arrow 列式内存、DataFusion SQL 引擎、Parquet 对象存储。重写目标集中在三点：基数不再决定写入与查询成本、历史数据沉到廉价对象存储、查询语言回归标准 SQL。</p>
+<h3 id="11-三大动机">1.1 三大动机</h3><div class="figure">
     <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs><marker id="f0a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker></defs>
       <rect x="25" y="28" width="330" height="336" rx="14" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.6"/>
@@ -181,6 +189,38 @@ influxdb3 serve --node-id local01 \
     </svg>
     <figcaption>图 1 · v2 → v3 架构跃迁：三大动机——无限基数、历史沉对象存储、标准 SQL</figcaption>
   </div>
+<p><strong>动机一：v2 的 TSI 在高基数下必然失效。</strong> v2 的 series 由 measurement + tag set + field key 唯一确定，TSI 为每个 series 建倒排项，索引条目数随 series 数线性增长。10 万台设备 × 每台 50 个维度组合，就是千万级索引项；内存、写入时的索引更新、查询时的 series 查找同时变差，最终表现为写入延迟抬升、Compaction 追不上、OOM。根因不在参数，在“基数 × 索引”这一数据结构本身。</p>
+<p>Core 不维护 series 倒排索引；Enterprise 的 single-series 优化是查询侧结构，不是写入时的全局基数索引。tag 在表里就是普通字符串列，filter 走列裁剪与 Parquet 统计信息（min/max、null count）裁剪，查询只读命中时间窗与谓词的文件。基数增长带来的是“列里不同值变多”，不再是“索引项变多”。代价是等值过滤不如倒排索引精确，时间谓词与文件级裁剪因此成为查询设计的第一原则。</p>
+<p><strong>动机二：对象存储的单位成本账。</strong> 时序数据访问分布极度倾斜：最近几小时被反复查询，几个月前的数据只在审计或回溯时读一次。全量放本地 SSD，等于为冷数据支付热数据价格。按公开牌价量级（AWS us-east-1，2026-11，不含请求与流出费用）：</p>
+<div class="table-wrap"><table><thead><tr><th>存储介质</th><th>公开牌价量级（USD / TB / 月）</th><th>典型用途</th></tr></thead><tbody><tr><td>本地 NVMe / 云盘 gp3</td><td>80–100</td><td>WAL、Parquet 缓存、热数据</td></tr><tr><td>S3 Standard</td><td>20–25</td><td>Parquet 主体、近期历史</td></tr><tr><td>S3 Glacier Instant Retrieval</td><td>4–5</td><td>合规留存、极少查询</td></tr></tbody></table></div>
+<p>100 TB 全放块存储约 8,000–10,000 美元/月，放 S3 Standard 约 2,000–2,500 美元/月，差一个数量级。v3 的 diskless 设计把 Parquet 作为唯一持久格式，计算进程可随时重建，冷数据成本直接由对象存储定价决定；压缩比通常还能再带来数倍收益，具体倍率取决于 schema 与类型分布。</p>
+<p><strong>动机三：SQL 复用整个分析生态。</strong> DataFusion 提供向量化执行、JOIN、窗口函数、CTE；Flight SQL 提供 Arrow 原生传输；Parquet 是 DuckDB、Spark、Trino、pandas、Polars 的通用输入。BI 工具、Grafana、Notebook 不需要为时序数据库写专用连接器。v2 的 Flux 是自研语言，生态只有 InfluxData 自己维护；v3 把查询层交给开源社区，产品团队只维护存储与写入路径。</p>
+<p>三项动机互相咬合：列式存储让基数不再是索引负担，对象存储让历史数据变便宜，SQL 让分析工具零成本接入。代价是“近期数据”与“历史数据”被拆成两条路径，Core 与 Enterprise 的边界由此产生。</p>
+<h3 id="12-产品矩阵与边界">1.2 产品矩阵与边界</h3>
+<p>v3 不是单一产品，而是同一内核的五种交付形态。选型先看形态，再看版本号。</p>
+<div class="table-wrap"><table><thead><tr><th>形态</th><th>部署方式</th><th>关键能力</th><th>主要边界</th><th>许可 / 计费</th></tr></thead><tbody><tr><td><strong>Core</strong></td><td>单进程，自管</td><td>原生 v3 写入/查询 API、SQL/InfluxQL、Processing Engine、last cache</td><td>单节点、无后台 Compaction、查询受 Parquet 文件数限制</td><td>MIT / Apache-2，免费</td></tr><tr><td><strong>Enterprise</strong></td><td>单机或多节点，自管</td><td>Compaction、长历史查询、HA、只读副本、备份恢复、行级删除、批量导入、RBAC</td><td>按 CPU 核数授权，单集群</td><td>商业许可；Trial / At-Home / Commercial</td></tr><tr><td><strong>Cloud Serverless</strong></td><td>多租户托管</td><td>SQL/InfluxQL、v1/v2 兼容写入端点、按量计费</td><td>无原生 v3 写入 API、无 Processing Engine、有服务配额、无 HA</td><td>按写入量/查询次数/存储计费</td></tr><tr><td><strong>Cloud Dedicated</strong></td><td>单租户托管集群</td><td>原生 v3 写入/查询 API、独立资源、HA</td><td>存量产品，新项目多转向 Enterprise 或 Cloud</td><td>按 CPU/RAM/存储计费</td></tr><tr><td><strong>Clustered</strong></td><td>Kubernetes 自管集群</td><td>Router / Ingester / Querier / Compactor 分离，Postgres 兼容 Catalog</td><td>运维复杂度最高，需要 K8s 与数据库运维能力</td><td>商业许可</td></tr></tbody></table></div>
+<ul><li>Core 是“近期数据引擎”，不是缩小版 Enterprise；缺的是 Compactor、HA、备份与权限体系，不是简单开关。</li><li>Enterprise 与 Core 共用对象存储布局；升级是替换二进制并加 <code>--cluster-id</code>，已有 Parquet 数据由升级流程转换（3.11+ 新集群可默认 <code>.pt</code>）。</li><li>Cloud Serverless 面向小负载与 v2 迁移，API 面与自管版不同；Core 的 <code>/api/v3/write_lp</code> 示例不能直接套用。</li><li>Clustered 的 Catalog 是 PostgreSQL 兼容数据库加 Catalog service；Core / Enterprise 的 Catalog 落在对象存储，迁移不能只搬 Parquet。</li></ul>
+<h3 id="13-与-v1-v2-的坐标">1.3 与 v1 / v2 的坐标</h3>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>v1</th><th>v2</th><th>v3</th></tr></thead><tbody><tr><td>数据模型</td><td>database + retention policy + measurement</td><td>org + bucket + measurement</td><td>database + table</td></tr><tr><td>标签 / 字段</td><td>tag 有索引，field 无</td><td>同 v1，series 概念强化</td><td>全部是列，无 series 索引</td></tr><tr><td>查询语言</td><td>InfluxQL</td><td>Flux + InfluxQL</td><td>SQL 为主，InfluxQL 兼容</td></tr><tr><td>存储引擎</td><td>TSM + TSI</td><td>TSM + TSI</td><td>Parquet（Core）/ Parquet 或 <code>.pt</code>（Enterprise）</td></tr><tr><td>集群</td><td>Enterprise 1.x 独立产品</td><td>仅 Cloud 提供集群</td><td>Enterprise 多节点、Clustered、Cloud</td></tr><tr><td>扩展方式</td><td>连续查询、Kapacitor</td><td>Task、Telegraf</td><td>Processing Engine Python 插件</td></tr></tbody></table></div>
+<ul><li>v1 → v3 阻力最小：InfluxQL 保留、line protocol 不变、tag/field 语义基本一致，主要改 database/retention policy 建模。</li><li>v2 → v3 阻力在 Flux：查询改写为 SQL/InfluxQL，bucket 变 database、measurement 变 table、task 变 Processing Engine 插件。</li></ul>
+<h3 id="14-启动与最小验证">1.4 启动与最小验证</h3>
+<p>本地验证用 <code>file</code> 对象存储并关闭鉴权，避免第一步卡在 token 上。</p>
+<pre><code class="lang-bash">influxdb3 serve --node-id local01 \
+  --object-store file \
+  --data-dir ~/.influxdb3 \
+  --without-auth</code></pre>
+<p>默认 HTTP 监听 <code>0.0.0.0:8181</code>。另开终端完成一次真实写入与查询：</p>
+<pre><code class="lang-bash">influxdb3 create database metrics --retention-period 30d
+influxdb3 write --database metrics \
+  'cpu,host=node1,region=cn usage_idle=91.2
+cpu,host=node2,region=cn usage_idle=88.7'
+influxdb3 query --database metrics \
+  "SELECT host, usage_idle FROM cpu ORDER BY time DESC LIMIT 5"
+influxdb3 query --database metrics "SHOW TABLES"
+find ~/.influxdb3 -maxdepth 7 -name '*.parquet' | head</code></pre>
+<ul><li><code>write</code> 输出写入统计（HTTP 端点返回 204）；坏行走 partial write 错误，不会静默成功。</li><li><code>query</code> 输出 <code>node1 / 91.2</code>、<code>node2 / 88.7</code>；刚写入的数据可能还在 WAL 与内存 buffer，Parquet 文件要等下一个 gen1 周期（默认 10 分钟）才出现。</li><li>鉴权模式用 <code>influxdb3 create token --admin --name local-admin</code>，token 只显示一次，导出 <code>INFLUXDB3_AUTH_TOKEN</code> 后再执行后续命令。</li></ul>
+<hr>
+
 </section>
 <section data-anchor="2-核心架构fdap-栈">
 <h2 id="2-核心架构fdap-栈">2. 核心架构：FDAP 栈<span class="lvl b">速览</span></h2><div class="figure">
@@ -221,7 +261,7 @@ influxdb3 serve --node-id local01 \
 D ataFusion  Apache DataFusion —— Rust SQL 查询引擎（向量化执行）
 A rrow       Apache Arrow —— 内存列式格式，组件间零拷贝共享
 P arquet     Apache Parquet —— 磁盘/对象存储列式文件格式</code></pre>
-<p>v2 是"自研一切"（TSM 引擎 + Flux 语言），v3 是"站在开源分析生态上"：SQL、Flight SQL、与 pandas/Polars/DuckDB 的互操作几乎免费获得。</p>
+<p>v2 是“自研一切”（TSM 引擎 + Flux 语言），v3 是“站在开源分析生态上”：SQL、Flight SQL、与 pandas/Polars/DuckDB 的互操作几乎免费获得。Flight 负责网络传输，DataFusion 负责计划与算子，Arrow 负责进程内列式布局，Parquet 负责持久化与列裁剪。</p>
 <h3 id="21-写入路径diskless-架构">2.1 写入路径（diskless 架构）</h3><div class="figure">
     <svg viewBox="0 0 880 474" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs>
@@ -274,13 +314,15 @@ P arquet     Apache Parquet —— 磁盘/对象存储列式文件格式</code><
     <figcaption>图 3 · 写入路径（diskless）：WAL + 内存缓冲承接近期数据，每 10 分钟整块转成 Parquet 落对象存储；Enterprise 的 Compactor 再合并出 gen2 / gen3</figcaption>
   </div>
 <div class="tip"><b>💡 K8s 友好：</b><span>diskless 架构下进程挂了重启即恢复——持久状态全在对象存储（+ 本地 WAL），天然适合容器编排。</span></div>
-<pre><code class="lang-text">Line Protocol 写入 → Router/Server
-   → WAL（预写日志，本地盘，近实时查询可见）
-   → 内存 write buffer（按时间分桶）
-        │ 每 gen1 周期（默认 10 分钟）
-        ▼
-   Parquet 文件（对象存储 S3 / 本地 file）  ←→  Catalog（元数据：库表/文件清单）</code></pre>
-<ul><li><strong>近期数据</strong>在 WAL 与内存 buffer 中，查询"最近几分钟"不碰对象存储——低延迟；</li><li>每 10 分钟把内存数据<strong>整块转成 Parquet</strong>（gen1 文件）写入对象存储；Catalog 记录"哪段时间在哪个文件"；</li><li><strong>Enterprise 的 Compactor</strong> 把小 gen1 文件合并成更大的 gen2/gen3 层，历史查询性能与成本的关键（Core 没有后台 Compactor，所以查询触碰的文件数受限）；</li><li>"diskless"：持久状态可全部放对象存储，进程本身无状态化——K8s 友好（挂了重启即恢复）。</li></ul>
+<pre><code class="lang-text">Line Protocol → 校验（语法/类型/schema）→ 内存 write buffer
+   │ 每 1s（--wal-flush-interval）
+   ▼
+WAL（对象存储；file 模式为本地目录）→ 同时进入可查询 buffer
+   │ 每 gen1 周期（默认 10m）
+   ▼
+Parquet（对象存储） ←→ Catalog（库表/schema/文件清单）</code></pre>
+<ul><li><strong>WAL 落对象存储，不占独立本地 WAL 盘</strong>。<code>file</code> 模式落在 <code>--data-dir</code>；<code>s3</code> / <code>azure</code> / <code>google</code> 落在远端 bucket。进程可无状态，节点挂掉后用同一 <code>--node-id</code> 重启接续。</li><li>写入确认点在 WAL flush 之后，约 1 秒；<code>no_sync=true</code> 可提前返回，代价是掉电窗口内数据丢失。</li><li>可查询 buffer 保留最近约 900 个 WAL 文件（约 15 分钟），最近约 5 分钟常驻内存；更早数据从 Parquet 缓存或对象存储读取。</li><li>每 10 分钟把稳定部分写成 gen1 Parquet，路径为 <code>&lt;node-id&gt;/dbs/&lt;db&gt;/&lt;table&gt;/&lt;时间窗&gt;/</code>，node 前缀保证多写入节点共享 bucket 时不冲突。</li><li><code>--wal-max-buffered-writes</code> 默认 100000；3.12 起真正生效，超出返回 HTTP 429，客户端必须退避。</li></ul>
+<p>三个可调点：<code>--wal-flush-interval</code>（延迟 vs 吞吐）、<code>--gen1-duration</code>（文件数 vs 单文件大小）、<code>--wal-max-buffered-writes</code>（背压阈值），共同决定写入放大与查询要打开多少文件。</p>
 <h3 id="22-查询路径">2.2 查询路径</h3><div class="figure">
     <svg viewBox="0 0 880 426" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs>
@@ -327,69 +369,298 @@ P arquet     Apache Parquet —— 磁盘/对象存储列式文件格式</code><
     <figcaption>图 4 · 查询路径：DataFusion 经 Catalog 定位文件；近期数据直接命中内存 / WAL，向量化扫描后以 Arrow 批返回</figcaption>
   </div>
 <div class="warn"><b>⚠️ Flux 不支持：</b><span>v3 无法运行 Flux 查询，官方迁移工具负责转换常见查询——存量 Flux 资产要提前评估（见第 5、6 节）。</span></div>
-<pre><code class="lang-text">SQL（Flight SQL / HTTP）→ DataFusion 生成计划
-   → Catalog 定位涉及的 Parquet 文件 + 内存/WAL 近期数据
-   → 向量化扫描（谓词下推、只读所需列）→ 聚合 → Arrow 结果返回</code></pre>
-<ul><li>SQL 完整语法：JOIN、窗口函数、CTE——v2 Flux 里费劲的 join 现在是一句 SQL；</li><li>兼容 <strong>InfluxQL</strong>（v1 语法子集）帮助迁移；<strong>Flux 不支持</strong>（迁移工具负责转换常见查询）；</li><li>多个查询引擎可经 Arrow Flight 直连 InfluxDB 3 的 Parquet 生态（DuckDB 查 S3 上的 InfluxDB Parquet 是官方演示场景）。</li></ul>
+<pre><code class="lang-text">SQL / InfluxQL（HTTP 或 Flight）
+  → DataFusion 解析、改写、逻辑计划
+  → Catalog 取 schema 与候选文件
+  → 按时间范围与统计信息裁剪文件/row group
+  → 列裁剪 + 谓词下推，向量化扫描
+  → 聚合 / JOIN / 窗口 → Arrow 批流式返回</code></pre>
+<ul><li>SQL 完整语法：JOIN、窗口函数、CTE；v2 Flux 里费劲的 join 现在是一句 SQL。</li><li>兼容 <strong>InfluxQL</strong>（v1 语法子集），内部改写成 SQL；<strong>Flux 不支持</strong>，迁移工具只覆盖常见查询。</li><li>查询同时合并三部分：WAL 对应的内存 buffer、Parquet 缓存、对象存储中的历史文件，三层用同一套 Arrow schema 拼接。</li><li>Flight SQL 是列式直连通道，Grafana SQL 数据源、arrow-go、ADBC、Python Flight 客户端都走这条路径；HTTP <code>/api/v3/query_sql</code> 适合调试与轻量集成。</li></ul>
+<p>查询性能的第一决定因素是<strong>候选文件数</strong>，不是 SQL 写法。时间谓词越窄、文件层级越高（Enterprise 经 Compaction），需要打开的文件越少。</p>
 <h3 id="23-数据模型与-v2-的对照">2.3 数据模型：与 v2 的对照</h3>
-<div class="table-wrap"><table><thead><tr><th>v2</th><th>v3</th><th>说明</th></tr></thead><tbody><tr><td>Organization</td><td>（服务级配置）</td><td>v3 简化</td></tr><tr><td>Bucket</td><td><strong>Database</strong></td><td>概念合并：一个 database 即一个库</td></tr><tr><td>Measurement</td><td><strong>Table</strong></td><td>表；tags/fields 即列</td></tr><tr><td>Series/TSI 索引</td><td>（无 Series 概念）</td><td>列式 + Catalog，基数不再是索引负担</td></tr></tbody></table></div>
-<p>Line Protocol 仍是写入协议：<code>cpu,host=node1 usage_idle=91.2 1735689600000000000</code>，tag→普通字符串列、field→类型化数值列、timestamp→time 列。schema 可动态演化（宽稀疏表）。</p>
+<div class="table-wrap"><table><thead><tr><th>v2</th><th>v3</th><th>说明</th></tr></thead><tbody><tr><td>Organization</td><td>（服务级配置）</td><td>v3 简化，无 org 概念</td></tr><tr><td>Bucket</td><td><strong>Database</strong></td><td>一个 database 即一个库，可设 retention</td></tr><tr><td>Measurement</td><td><strong>Table</strong></td><td>表；tags/fields 都是列</td></tr><tr><td>Tag</td><td>字符串列</td><td>无索引，靠列裁剪与文件裁剪</td></tr><tr><td>Field</td><td>类型化列</td><td>int64 / uint64 / float64 / string / bool / time</td></tr><tr><td>Series / TSI 索引</td><td>（无 Series 概念）</td><td>列式 + Catalog，基数不再是索引负担</td></tr></tbody></table></div>
+<p>Line Protocol 仍是写入协议：<code>cpu,host=node1,region=cn usage_idle=91.2,usage_user=6i 1735689600000000000</code>。measurement → table，tag → string 列（允许 NULL），field → 按首个写入值定类型（后续冲突行被拒），timestamp → <code>time</code> 列（纳秒，缺省用服务器接收时间）。schema 可动态演化，新增 tag/field 即新增列，宽稀疏表友好；缺值行在该列为 NULL。</p>
+<p>“无限基数”指写入与索引不被基数卡死，不指存储免费。tag 组合越多，列中不同值越多，字典编码与压缩效率越差，存储与扫描成本仍会上升。</p>
 <h3 id="24-processing-engine嵌入式-python-vm">2.4 Processing Engine：嵌入式 Python VM</h3>
-<p>v3 内嵌 Python 虚拟机，<strong>插件在数据写入路径上零拷贝执行</strong>（对 Arrow 批直接处理）：</p>
-<ul><li>触发器：WAL flush 事件 / 定时（cron）；</li><li>用途：降采样（替代 v2 的 Task）、异常检测、告警转发（ webhook/PagerDuty）、数据清洗；</li><li>插件就是 Python 文件（标准插件库 + 自定义），是 v2 Tasks 的官方继任者。</li></ul>
-<pre><code class="lang-python"># 处理引擎插件形态示意
-def process_batch(batch, context):
-    if batch["cpu"].mean() &gt; 90:
-        context.alert("cpu high")</code></pre>
+<p>v3 内嵌 Python 运行时，插件在数据库进程内执行；3.12 起也可把 Processing Engine 拆成独立进程，插件故障不拖垮数据库。</p>
+<ul><li>触发器三类：<strong>WAL 写入触发</strong>（<code>table:表名</code> 或 <code>all_tables</code>）、<strong>定时触发</strong>（<code>every:10s</code> 或 6 段 cron）、<strong>HTTP 请求触发</strong>（<code>request:/path</code>）。</li><li>入口函数固定：<code>process_writes(influxdb3_local, table_batches, args)</code>、<code>process_scheduled_call(influxdb3_local, schedule_time, args)</code>、<code>process_request(...)</code>。</li><li>数据以 <code>TableBatch</code> 字典交付：<code>table_batch["table_name"]</code> 与 <code>table_batch["rows"]</code>；每行是“列名 → 值” dict，时间为纳秒整数。跨语言边界有转换成本，不是零拷贝。</li><li>日志 API：<code>influxdb3_local.info/warn/error</code>，写入 <code>system.processing_engine_logs</code>，可用 SQL 查询。</li><li>读写 API：<code>influxdb3_local.query()</code> 执行 SQL；<code>write(line)</code> 写当前库；<code>write_to_db(db, line)</code> 跨库写；<code>write_sync</code> / <code>write_sync_to_db</code> 同步写。</li><li>插件形态：单文件 <code>.py</code>，或带 <code>__init__.py</code> 的目录（多文件插件入口必须定义在 <code>__init__.py</code>）。</li></ul>
+<p>插件运行在写入路径上，异常与慢查询会反压写入。生产优先用定时触发器做聚合，WAL 触发器只做轻量过滤与转发。</p>
+<h3 id="25-catalog元数据放在哪里">2.5 Catalog：元数据放在哪里</h3>
+<p>Catalog 管四类元数据：database/table 定义、列与类型、Parquet 文件清单（含时间范围与统计信息）、token/trigger/cache 等对象。查询计划靠它把 SQL 变成“读哪些文件”。</p>
+<p>Core 与 Enterprise 的 Catalog 落在对象存储，随节点前缀存放：</p>
+<pre><code class="lang-text">&lt;bucket&gt;/&lt;node-id&gt;/
+├── _catalog_checkpoint      # 目录状态检查点
+├── catalog/                 # 目录变更日志，v3/ 下含 snapshot 与 logs
+├── wal/                     # 00000000001.wal
+├── snapshots/               # 快照清单（哪些 WAL 已持久化）
+├── dbs/&lt;db&gt;/&lt;table&gt;/&lt;时间窗&gt;/*.parquet
+└── table-snapshots/         # 重启重建，备份可跳过</code></pre>
+<ul><li><strong>没有 <code>--catalog-dsn</code> 这类参数</strong>。Core / Enterprise 的 Catalog 由进程管理并持久化在对象存储；<code>catalog/</code> 与 <code>_catalog_checkpoint</code> 是备份核心。</li><li>启动时重放 Catalog 日志，把 schema 与文件清单载入内存；表很多时启动时间与日志量相关，3.12 已优化多表重放的二次复杂度。</li><li>Enterprise 多节点共享同一 bucket，Catalog 是节点间的协调点；新增列/表需要 Catalog 版本一致。</li><li>Clustered 例外：Catalog 存在 PostgreSQL 兼容数据库，另有 Catalog service，多一个外部依赖。</li><li>备份顺序 <code>snapshots → dbs → wal → catalog → _catalog_checkpoint</code>，恢复反向；顺序错了会得到“文件在、清单不在”的不一致状态。</li></ul>
+<p>Catalog 不是“元数据小文件无所谓”的旁路。它记录文件边界与统计信息，丢失后 Parquet 还在也无法被正确裁剪；升级前备份 <code>catalog/</code> 是硬要求。</p>
+<h3 id="26-gen1-gen2-gen3分层与-compaction">2.6 gen1 / gen2 / gen3：分层与 Compaction</h3>
+<p>写入产生 <strong>gen1</strong> 文件，时间跨度由 <code>--gen1-duration</code> 决定，可选 <code>1m</code>、<code>5m</code>、<code>10m</code>，默认 <code>10m</code>。每个 gen1 覆盖一个时间窗，同一时间窗的迟到写入可能再生成一个文件——这是“432 个文件不等于精确 72 小时”的原因。</p>
+<p>Core 只有 gen1，无后台 Compactor。Enterprise 的 Compactor 逐层合并：</p>
+<pre><code class="lang-text">gen1 10m ──► gen2 20m ──► gen3 1h ──► 4h ──► 24h ──► 5d
+ 写入产生     合并         合并        合并    合并    合并
+ 文件最多     文件数↓      文件数↓↓    查询打开的文件数持续下降</code></pre>
+<p>官方默认层级为 <code>10m → 20m → 60m → 4h → 24h → 5d</code>，各层跨度可配置（<code>INFLUXDB3_ENTERPRISE_COMPACTION_GEN2_DURATION</code> 等）。合并策略：同一时间窗文件数达阈值才触发，单次计划文件数有上限（<code>..._MAX_NUM_FILES_PER_PLAN</code>，博客口径默认 500）；合并时按排序键重排、去重、重写 row group；新文件写 <code>compacted/&lt;cluster-id&gt;/...</code>，旧文件标记删除；3.12 分布式 Compaction beta 可加 compact 节点横向扩展；3.11 起新 Enterprise 集群默认 <code>.pt</code>，Compaction 模型随之改变，但仍按层降文件数。</p>
+<p>查询按层挑文件：时间范围先裁掉整层，命中层内再按统计信息裁 row group。Enterprise 的收益不在“读得更快”，而在“要打开的文件少一个数量级”。Core 文件数随写入时长线性增长，因此需要 <code>--query-file-limit</code> 兜底。</p>
+<h3 id="27-主键去重与乱序写入">2.7 主键、去重与乱序写入</h3>
+<p>v3 的主键是 <strong>tag 集合 + time</strong>（table 名隐含在表内），field 不参与主键。</p>
+<ul><li>同 tag 集合、同时间戳的重复点，按 field 集合做并集；同名 field 以后写入的值为准，与 v1/v2 的 duplicate point 语义一致；同主键不同 field 的写入合并成一行（宽表）。去重发生在查询与 Compaction 阶段，同批 flush 的重复点最终保留哪条<strong>不保证</strong>，严格 last-write-wins 需让重复点落在不同批次。</li><li>时间戳落在当前 gen1 窗口或 <code>--gen1-lookback-duration</code>（默认 24h）覆盖的窗口内，可正常写入并参与持久化。</li><li>超出回填窗口的迟到数据，官方未承诺统一“最大乱序时长”；行为取决于目标窗口是否已持久化、是否触发新文件。保守做法：乱序控制在小时级，跨天回填走批量导入（Enterprise）或独立 database。</li><li>乱序的直接代价是文件数增加：一个时间窗多个文件，<code>--query-file-limit</code> 的有效查询时长随之缩短。</li></ul>
+<h3 id="28-last-value-cache">2.8 Last Value Cache</h3>
+<p>Last Value Cache（LVC）把“每个 key 组合的最近 N 条值”常驻内存，服务“当前状态”类查询：设备最新读数、告警面板、资产快照。</p>
+<pre><code class="lang-bash">influxdb3 create last_cache \
+  --database metrics --table cpu \
+  --key-columns host,region \
+  --value-columns usage_idle,usage_user \
+  --count 3 --ttl 1h cpu_last</code></pre>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>含义</th><th>默认</th></tr></thead><tbody><tr><td><code>--key-columns</code></td><td>组成缓存主键的列，通常为 tag；支持 string / int / uint / bool</td><td>省略时取默认 key</td></tr><tr><td><code>--value-columns</code></td><td>缓存的列；省略时缓存所有非 key 列（不含 time）</td><td>全部非 key 列</td></tr><tr><td><code>--count</code></td><td>每个 key 组合保留的最近值条数</td><td><code>1</code>（官方博客口径上限 10）</td></tr><tr><td><code>--ttl</code></td><td>条目存活时间，Humantime 格式</td><td><code>4h</code></td></tr><tr><td><code>CACHE_NAME</code>（位置参数）</td><td>缓存名，省略时自动生成</td><td>自动</td></tr></tbody></table></div>
+<p>查询 <code>SELECT * FROM last_cache('cpu', 'cpu_last')</code>。与普通查询的差别：</p>
+<ul><li>无需时间范围；普通 <code>ORDER BY time DESC LIMIT 1</code> 要扫近期文件，LVC 直接读内存。</li><li>每个 value 列保留各自的最新时间戳，不会因某列更新而污染其他列的时间。</li><li>只在写入时填充，创建缓存不回填历史；建缓存后要有新写入才有内容。</li><li>内存占用 ≈ key 组合数 × count × 行宽，高基数 key 会把内存吃满。</li><li>TTL 到期 + 每 10 秒 eviction 扫描（<code>--last-cache-eviction-interval</code>）；进程重启清空，靠新写入重建。</li><li>适用“最新值”，不适用“任意时间点的历史快照”，后者仍需 SQL 窗口查询。</li></ul>
+<h3 id="29-查询引擎细节谓词下推分区裁剪与-explain">2.9 查询引擎细节：谓词下推、分区裁剪与 EXPLAIN</h3>
+<p>DataFusion 的计划分逻辑与物理两层。物理计划才包含文件数、并行度、谓词下推结果，读计划要看 <code>EXPLAIN</code> 的物理部分。</p>
+<pre><code class="lang-sql">EXPLAIN
+SELECT host, date_bin(INTERVAL '5 minutes', time) AS win, avg(usage_idle) AS idle
+FROM cpu
+WHERE time &gt;= now() - INTERVAL '1 hour' AND host = 'node1'
+GROUP BY host, win ORDER BY win;</code></pre>
+<p>计划里重点看 <code>ParquetExec</code>：<code>file_groups={N files}</code> 是候选文件数，接近 <code>--query-file-limit</code> 就是危险信号；<code>projection=[time, host, usage_idle]</code> 表示列裁剪生效；<code>predicate=time &gt;= ... AND host = ...</code> 是谓词下推；<code>pruning_predicate=time_max &gt;= ...</code> 是用 row group 统计裁文件/行组。</p>
+<div class="table-wrap"><table><thead><tr><th>命令</th><th>是否执行</th><th>用途</th></tr></thead><tbody><tr><td><code>EXPLAIN</code></td><td>否</td><td>看逻辑/物理计划骨架</td></tr><tr><td><code>EXPLAIN VERBOSE</code></td><td>否</td><td>展开全部文件与下推细节，文件多时输出很长</td></tr><tr><td><code>EXPLAIN ANALYZE</code></td><td>是</td><td>带实际行数、耗时、内存，定位算子瓶颈</td></tr></tbody></table></div>
+<p>时间窗口用 <code>date_bin(INTERVAL '5 minutes', time, origin)</code>，<code>origin</code> 默认 Unix epoch；跨时区对齐用 <code>date_bin_wallclock</code>。缺口填充：</p>
+<pre><code class="lang-sql">SELECT date_bin_gapfill(INTERVAL '5 minutes', time) AS win, host,
+       interpolate(avg(usage_idle)) AS idle
+FROM cpu
+WHERE time &gt;= now() - INTERVAL '1 hour' AND time &lt; now()
+GROUP BY win, host ORDER BY win;</code></pre>
+<ul><li><code>date_bin_gapfill</code> 只补“窗口内没有行”的区间，聚合列填 NULL，GROUP BY 列填分组值。</li><li>必须同时有下界与上界，否则无法确定补到哪里；不支持月、年、世纪窗口，秒到周可用；填充用 <code>interpolate()</code> 线性插值或 <code>locf()</code> 前值填充。</li></ul>
+<p>谓词下推的边界：tag 不是索引，等值过滤仍要扫命中文件；真正减少 IO 的是时间范围与文件/row group 统计信息。<code>SELECT *</code> 在宽表上会放大列裁剪失效的代价，显式列清单是默认写法。</p>
 <hr>
 
 </section>
 <section data-anchor="3-使用实战go">
 <h2 id="3-使用实战go">3. 使用实战（Go）<span class="lvl m">核心</span></h2>
 <h3 id="31-写入与查询influxdb3-go">3.1 写入与查询（influxdb3-go）</h3>
+<p>模块 <code>github.com/InfluxCommunity/influxdb3-go/v2</code>（v2.17.0，2026-11 核对）。写 API 接收 <code>[]byte</code>，不是 <code>[]string</code>；多行用 <code>\n</code> 分隔。</p>
 <pre><code class="lang-go">client, err := influxdb3.New(influxdb3.ClientConfig{
-    Host:       "http://localhost:8181",
-    Token:      "my-token",
-    Database:   "metrics",
+	Host: "http://localhost:8181", Token: "my-token", Database: "metrics",
 })
+if err != nil { log.Fatal(err) }
 defer client.Close()
+ctx := context.Background()
 
-// 写入 Line Protocol
-points := []string{
-    "cpu,host=node1,region=cn usage_idle=91.2,usage_user=6.1",
-    "cpu,host=node2,region=cn usage_idle=88.7,usage_user=7.9",
-}
-err = client.Write(context.Background(), points)
+err = client.Write(ctx, []byte(
+	"cpu,host=node1,region=cn usage_idle=91.2,usage_user=6.1\n"+
+		"cpu,host=node2,region=cn usage_idle=88.7,usage_user=7.9\n"))
+if err != nil { log.Fatal(err) }
 
-// SQL 查询
-query := `SELECT host, DATE_BIN(INTERVAL '5 minutes', time, TIMESTAMP '1970-01-01T00:00:00Z')
-                 AS window, AVG(usage_idle) AS idle
-          FROM cpu WHERE time &gt; NOW() - INTERVAL '1 hour'
-          GROUP BY host, window ORDER BY window`
-it, err := client.Query(context.Background(), query)
+it, err := client.Query(ctx, `SELECT host,
+    DATE_BIN(INTERVAL '5 minutes', time, TIMESTAMP '1970-01-01T00:00:00Z') AS win,
+    AVG(usage_idle) AS idle
+  FROM cpu WHERE time &gt; NOW() - INTERVAL '1 hour'
+  GROUP BY host, win ORDER BY win`)
+if err != nil { log.Fatal(err) }
 for it.Next() {
-    row := it.Value()
-    fmt.Println(row["host"], row["window"], row["idle"])
+	row := it.Value()
+	fmt.Println(row["host"], row["win"], row["idle"])
+}
+if err := it.Err(); err != nil { log.Fatal(err) }</code></pre>
+<ul><li><code>Query</code> 走 Flight SQL，返回 <code>*QueryIterator</code>；<code>Value()</code> 是 <code>map[string]any</code>，一次一行。</li><li>迭代结束必须检查 <code>it.Err()</code>，否则服务端错误会被当成“没有更多行”。</li><li><code>Write</code> 同步调用；默认 <code>AcceptPartial=true</code>，部分行失败返回 <code>PartialWriteError</code>，需检查具体行号。</li></ul>
+<h3 id="32-http-api">3.2 HTTP API</h3>
+<p>写入 <code>POST /api/v3/write_lp</code>：</p>
+<pre><code class="lang-bash">curl -X POST "http://localhost:8181/api/v3/write_lp?db=metrics&amp;precision=nanosecond" \
+  -H "Authorization: Bearer $TOKEN" \
+  --data-binary 'cpu,host=node1 usage_idle=91.2'</code></pre>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>作用</th><th>默认</th></tr></thead><tbody><tr><td><code>db</code></td><td>目标 database</td><td>必填</td></tr><tr><td><code>precision</code></td><td><code>nanosecond</code> / <code>microsecond</code> / <code>millisecond</code> / <code>second</code> / <code>auto</code></td><td><code>auto</code>（按位数推断）</td></tr><tr><td><code>no_sync</code></td><td>跳过 WAL 同步，提前返回</td><td><code>false</code></td></tr><tr><td><code>accept_partial</code></td><td>部分行失败仍返回成功统计</td><td><code>true</code></td></tr></tbody></table></div>
+<p>成功返回 <code>204 No Content</code>；有坏行时返回 400 级错误并给出行号与原因。</p>
+<p>查询 <code>GET|POST /api/v3/query_sql</code>：</p>
+<pre><code class="lang-bash">curl -G "http://localhost:8181/api/v3/query_sql" \
+  -H "Authorization: Bearer $TOKEN" \
+  --data-urlencode "db=metrics" \
+  --data-urlencode "q=SELECT host, usage_idle FROM cpu WHERE host = 'node1' LIMIT 10" \
+  --data-urlencode "format=jsonl"</code></pre>
+<div class="table-wrap"><table><thead><tr><th><code>format</code></th><th>Content-Type</th><th>适用</th></tr></thead><tbody><tr><td><code>json</code></td><td><code>application/json</code></td><td>默认，一次性返回完整结果</td></tr><tr><td><code>jsonl</code></td><td><code>application/jsonl</code></td><td>流式逐行，大结果首选</td></tr><tr><td><code>csv</code></td><td><code>text/csv</code></td><td>导出、表格工具</td></tr><tr><td><code>parquet</code></td><td><code>application/vnd.apache.parquet</code></td><td>落数据湖、DuckDB/Spark 直读</td></tr><tr><td><code>pretty</code></td><td><code>text/plain</code></td><td>终端人读</td></tr></tbody></table></div>
+<p><code>json</code> 响应为 <code>results[].series[]</code>，<code>columns</code> 与 <code>values</code> 分离：</p>
+<pre><code class="lang-json">{"results":[{"series":[{"name":"cpu","columns":["host","usage_idle"],
+"values":[["node1",91.2],["node2",88.7]]}]}]}</code></pre>
+<p>Arrow 不走 HTTP 的 <code>format</code>；列式直连用 Flight SQL（见 3.6）。HTTP 的 <code>parquet</code> 返回 Parquet 二进制流，与 Flight 的 Arrow stream 不是一回事。</p>
+<h3 id="33-管理-cli">3.3 管理 CLI</h3>
+<pre><code class="lang-bash">influxdb3 create database iot --retention-period 30d
+influxdb3 create table --database metrics --tags host,region \
+  --fields usage_idle:float64,usage_user:float64 cpu
+influxdb3 create token --admin --name ops-admin   # Core 仅 admin；Enterprise 支持 --permission
+influxdb3 write --database metrics 'cpu,host=node1 usage_idle=91.2'
+influxdb3 query --database metrics "SELECT * FROM cpu LIMIT 5"
+influxdb3 query --database metrics "SHOW TABLES"
+influxdb3 create trigger --database metrics --path ./plugins/rollup.py \
+  --upload --trigger-spec "every:1m" rollup_1m
+influxdb3 enable trigger --database metrics rollup_1m</code></pre>
+<h3 id="34-批量写入器攒批重试与背压">3.4 批量写入器：攒批、重试与背压</h3>
+<p>单条 HTTP 写入的固定开销远大于序列化本身。生产写入器至少做四件事：按条数/时间攒批、失败指数退避、通道满时背压、关闭时排空。</p>
+<pre><code class="lang-go">// import: context, errors, fmt, strings, sync, time, influxdb3
+var ErrClosed = errors.New("writer closed")
+
+type Writer struct {
+	client   *influxdb3.Client
+	lines    chan string
+	batch    []string
+	max      int
+	tick     *time.Ticker
+	done     chan struct{}
+	closeOne sync.Once
+	wg       sync.WaitGroup
+	errOne   sync.Once
+	err      error
+}
+
+func NewWriter(c *influxdb3.Client, max int, every time.Duration) *Writer {
+	w := &amp;Writer{client: c, lines: make(chan string, max*4),
+		batch: make([]string, 0, max), max: max, done: make(chan struct{})}
+	w.tick = time.NewTicker(every)
+	w.wg.Add(1)
+	go w.loop()
+	return w
+}
+
+func (w *Writer) Write(line string) error {
+	select {
+	case &lt;-w.done:
+		return ErrClosed
+	case w.lines &lt;- line:
+		return nil
+	}
+}
+
+func (w *Writer) loop() {
+	defer w.wg.Done()
+	defer w.tick.Stop()
+	for {
+		select {
+		case &lt;-w.done:
+			for {
+				select {
+				case line := &lt;-w.lines:
+					w.append(line)
+				default:
+					w.flush()
+					return
+				}
+			}
+		case line := &lt;-w.lines:
+			w.append(line)
+		case &lt;-w.tick.C:
+			w.flush()
+		}
+	}
+}
+
+func (w *Writer) append(line string) {
+	w.batch = append(w.batch, line)
+	if len(w.batch) &gt;= w.max {
+		w.flush()
+	}
+}
+
+func (w *Writer) flush() {
+	if len(w.batch) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	payload := []byte(strings.Join(w.batch, "\n"))
+	var err error
+	for i := 0; i &lt; 5; i++ {
+		if err = w.client.Write(ctx, payload); err == nil {
+			w.batch = w.batch[:0]
+			return
+		}
+		select {
+		case &lt;-time.After(time.Duration(1&lt;&lt;i) * 200 * time.Millisecond):
+		case &lt;-ctx.Done():
+			err = ctx.Err()
+		}
+	}
+	w.errOne.Do(func() { w.err = fmt.Errorf("flush %d lines: %w", len(w.batch), err) })
+	w.batch = w.batch[:0]
+}
+
+func (w *Writer) Close() error {
+	w.closeOne.Do(func() { close(w.done) })
+	w.wg.Wait()
+	return w.err
 }</code></pre>
-<h3 id="32-http-api任何语言零依赖接入">3.2 HTTP API（任何语言零依赖接入）</h3>
-<pre><code class="lang-bash"># 写入
-curl -X POST "http://localhost:8181/api/v3/write_lp?db=metrics&amp;precision=nanosecond" \
-  -H "Authorization: Bearer $TOKEN" \
-  --data-binary 'cpu,host=node1 usage_idle=91.2'
+<ul><li>通道容量 <code>max*4</code>，满了 <code>Write</code> 阻塞形成背压；不要无界队列，否则内存先于数据库崩溃。</li><li>重试 5 次、200ms 起翻倍，覆盖 429 与瞬时网络错误；仍失败记录首个错误并丢弃该批，<code>Close()</code> 返回错误供告警。</li><li><code>Close()</code> 先停接收，再排空通道与 batch；调用方必须在退出前 <code>Close()</code>，否则最后一批丢失。</li><li>429 是背压信号，不是“重试就过”；持续 429 说明 <code>--wal-max-buffered-writes</code> 与写入速率不匹配，应降速或扩写入节点。</li><li>批大小从 5,000 行 / 1 秒起步，按请求体上限（默认 10MB）与 p99 延迟调整。</li></ul>
+<h3 id="35-参数化查询与结果解析">3.5 参数化查询与结果解析</h3>
+<p>Go 客户端的参数化入口是 <code>QueryWithParameters</code>（不存在 <code>WithParams</code>）：</p>
+<pre><code class="lang-go">it, err := client.QueryWithParameters(ctx,
+	`SELECT time, host, usage_idle FROM cpu
+	  WHERE host = $host AND time &gt; now() - INTERVAL '1 hour' LIMIT 100`,
+	influxdb3.QueryParameters{"host": "node1"})</code></pre>
+<ul><li>SQL 用 <code>$name</code> 占位，参数以 map 传入；服务端不做字符串拼接，避免注入。</li><li>参数值以字符串/数值/布尔为主；时间用 RFC3339 字符串或 epoch 数值，避免客户端时区歧义。</li><li><code>it.Value()</code> 的整数列是 <code>int64</code>，浮点 <code>float64</code>，字符串 <code>string</code>，布尔 <code>bool</code>；时间列通常映射为 <code>time.Time</code>，跨版本或 InfluxQL 结果可能是字符串，解析前先断言并回退。</li><li>NULL 映射为 <code>nil</code>；断言前必须判空，<code>row["x"].(float64)</code> 对 NULL 会 panic。</li><li>单值查询用 <code>QueryPointValue</code>，按列名取值；大结果集不要逐行 <code>Value()</code> 拼装，改用 Arrow reader。</li></ul>
+<h3 id="36-arrow-与-flight-sql-直连">3.6 Arrow 与 Flight SQL 直连</h3>
+<p>Flight SQL 是 gRPC + Arrow 的列式通道。JSON 每行一个 map，服务端要序列化、客户端要反序列化；Flight 传 Arrow record batch，客户端直接读列式内存。宽表、十万行以上结果，JSON 的 CPU 与分配开销可能高一个数量级，优势随列数与行数放大。</p>
+<pre><code class="lang-go">func main() {
+	ctx := metadata.AppendToOutgoingContext(context.Background(),
+		"authorization", "Bearer "+os.Getenv("INFLUXDB3_AUTH_TOKEN"),
+		"database", "metrics")
+	creds := insecure.NewCredentials() // 云上换 credentials.NewTLS(...)
+	client, err := flightsql.NewClient("localhost:8181", nil, nil,
+		grpc.WithTransportCredentials(creds))
+	if err != nil { log.Fatal(err) }
 
-# SQL 查询（JSON / Arrow / CSV / Parquet 格式）
-curl -X POST "http://localhost:8181/api/v3/query_sql" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"db":"metrics","q":"SELECT host, AVG(usage_idle) FROM cpu WHERE time &gt; NOW() - INTERVAL 1 HOUR GROUP BY host"}'</code></pre>
-<h3 id="33-管理">3.3 管理</h3>
-<pre><code class="lang-bash"># CLI
-influxdb3 create database iot --retention-period 30d
-influxdb3 create token --all-databases
-influxdb3 query "SELECT * FROM cpu LIMIT 5" --database metrics
+	info, err := client.Execute(ctx,
+		"SELECT host, time, usage_idle FROM cpu WHERE time &gt; now() - INTERVAL '1 hour'")
+	if err != nil { log.Fatal(err) }
+	reader, err := client.DoGet(ctx, info.Endpoint[0].Ticket)
+	if err != nil { log.Fatal(err) }
+	defer reader.Release()
 
-# 处理引擎插件
-influxdb3 enable --plugin downsample.py --trigger tables --database metrics
-influxdb3 plugin list</code></pre>
+	for reader.Next() {
+		rec := reader.Record()
+		fmt.Println("rows:", rec.NumRows(), "cols:", rec.NumCols())
+		for i := 0; i &lt; int(rec.NumCols()); i++ {
+			fmt.Println(rec.ColumnName(i), rec.Column(i).Len())
+		}
+	}
+	if err := reader.Err(); err != nil { log.Fatal(err) }
+}</code></pre>
+<ul><li>导入 <code>github.com/apache/arrow-go/v18/arrow/flight/flightsql</code>、<code>google.golang.org/grpc</code> 及其 credentials/metadata；本地明文用 <code>insecure.NewCredentials()</code>，云上或跨网必须 TLS。</li><li>服务端到服务端、结果再进 Arrow 生态（pandas、Polars、DuckDB、ML）→ Flight；浏览器、轻量脚本、排障 → HTTP JSON/JSONL。</li><li>需要 <code>database/sql</code> 接口 → ADBC Flight SQL driver（<code>github.com/apache/arrow-adbc/go/adbc</code>），arrow-go 官方已把 <code>database/sql</code> 驱动指向 ADBC。</li><li>Grafana 的 SQL 数据源走 Flight SQL，要求 HTTP/2；反向代理必须支持 gRPC。</li></ul>
+<h3 id="37-processing-engine-插件实战">3.7 Processing Engine 插件实战</h3>
+<p>目录结构：单文件 <code>plugins/rollup.py</code>；多文件为 <code>plugins/alert/__init__.py</code> + 辅助模块，入口必须在 <code>__init__.py</code>。</p>
+<pre><code class="lang-python"># plugins/rollup.py：每 1 分钟把近 10 分钟数据压成 5 分钟 rollup
+def process_scheduled_call(influxdb3_local, schedule_time, args=None):
+    rows = influxdb3_local.query(
+        """
+        SELECT host, to_unixtime(date_bin(INTERVAL '5 minutes', time)) AS win_s,
+               avg(usage_idle) AS idle
+        FROM cpu WHERE time &gt;= now() - INTERVAL '10 minutes'
+        GROUP BY host, win_s
+        """
+    )
+    for row in rows:
+        if row["idle"] is None:
+            continue
+        line = LineBuilder("cpu_5m")
+        line.tag("host", row["host"])
+        line.float64_field("usage_idle", float(row["idle"]))
+        line.time_ns(int(row["win_s"] * 1e9))
+        influxdb3_local.write_to_db("metrics_rollup", line)
+    influxdb3_local.info("rollup written", len(rows))</code></pre>
+<p>WAL 触发器入口是 <code>process_writes(influxdb3_local, table_batches, args)</code>，遍历 <code>table_batches</code> 的 <code>table_name</code> 与 <code>rows</code>，用 <code>LineBuilder</code> 构造后用 <code>write()</code> 写回当前库。启用与验证：</p>
+<pre><code class="lang-bash">influxdb3 create database metrics_rollup
+influxdb3 create trigger --database metrics --path ./plugins/rollup.py \
+  --upload --trigger-spec "every:1m" rollup_1m
+influxdb3 enable trigger --database metrics rollup_1m
+influxdb3 create trigger --database metrics --path ./plugins/forward.py \
+  --upload --trigger-spec "table:cpu" forward_cpu
+influxdb3 query --database _internal \
+  "SELECT * FROM system.processing_engine_logs ORDER BY time DESC LIMIT 20"</code></pre>
+<ul><li><code>--trigger-spec</code> 五种形态：<code>table:表名</code>、<code>all_tables</code>、<code>every:5m</code>、<code>cron:0 0 6 * * 1-5</code>（6 段，秒在最前）、<code>request:/path</code>。</li><li><code>--error-behavior</code> 可选 <code>log</code>、<code>retry</code>、<code>disable</code>；写入路径上的插件失败会反压，默认 <code>log</code>。</li><li>插件日志、触发器、插件文件在 <code>_internal</code> 库的 <code>system.*</code> 表中；插件写 <code>_internal</code> 会被拒绝，跨库写用 <code>write_to_db</code>。</li></ul>
+<h3 id="38-core-单机容量规划与调参">3.8 Core 单机容量规划与调参</h3>
+<p>Core 内存由四块组成：write buffer / WAL 内存、查询执行内存池、Parquet 文件缓存、last cache。参数名以 3.12 为准。</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>默认</th><th>作用</th><th>调整方向</th></tr></thead><tbody><tr><td><code>--exec-mem-pool-size</code></td><td><code>20%</code></td><td>查询执行内存池（旧名 <code>--exec-mem-pool-bytes</code>）</td><td>大聚合/Join 调高；OOM 先降并发</td></tr><tr><td><code>--file-cache-size</code></td><td><code>20%</code></td><td>Parquet 内存缓存（旧名 <code>--parquet-mem-cache-size</code>）</td><td>热数据查询多则调高</td></tr><tr><td><code>--query-file-limit</code></td><td><code>432</code></td><td>单查询可触碰的 Parquet 文件数</td><td>调高换范围，代价是内存与 GET 数</td></tr><tr><td><code>--wal-max-buffered-writes</code></td><td><code>100000</code></td><td>WAL 缓冲写请求数，超出 429</td><td>按写入峰值与内存调</td></tr><tr><td><code>--wal-flush-interval</code></td><td><code>1s</code></td><td>WAL 刷盘间隔</td><td>本地盘可降到 <code>100ms</code></td></tr><tr><td><code>--gen1-duration</code></td><td><code>10m</code></td><td>gen1 文件跨度（1m/5m/10m）</td><td>缩短→文件多、延迟低</td></tr><tr><td><code>--max-http-request-size</code></td><td><code>10mb</code></td><td>单请求体上限</td><td>大 batch 写入时调高</td></tr><tr><td><code>--max-concurrent-queries</code></td><td><code>max(50, 4×并行度)</code></td><td>并发查询上限，超出排队</td><td>按 CPU 与内存调</td></tr><tr><td><code>--force-snapshot-mem-size</code></td><td><code>50%</code></td><td>内存达阈值强制快照</td><td>控制 buffer 上限</td></tr></tbody></table></div>
+<p>起步估算（粗略）：<code>write buffer ≈ 写入速率(点/秒) × 单点字节 × gen1 秒数</code>；<code>WAL 常驻 ≈ 1 秒写入量 × 保留 WAL 文件数</code>；<code>查询内存 ≈ 并发数 × 单查询扫描列宽 × 批大小</code>。例：5 万点/秒、单点 200 B、gen1 600 秒 → 原始 buffer 约 6 GB；列式压缩后实际更低，但峰值不能按压缩后估。256 GB 单机，exec pool 与 file cache 各 20% 已占 100 GB，剩余要留给 buffer 与系统。</p>
+<p>取舍：调高 <code>--query-file-limit</code> 换更长范围，代价是更多对象存储 GET（官方口径最多每文件 2 次）与更高内存；缩短 <code>--gen1-duration</code> 降低可见延迟，但文件数成倍增加、更早撞上限；调高 <code>--file-cache-size</code> 减少往返但挤压执行内存；<code>--exec-mem-pool-size</code> 是硬池，超限查询失败而不是拖垮进程；Core 无 Compactor，文件数只增不减，容量规划必须算“查询窗口 × 写入时长”。</p>
 <hr>
 
 </section>
@@ -435,25 +706,48 @@ influxdb3 plugin list</code></pre>
   </div>
 <div class="table-wrap"><table><thead><tr><th>能力</th><th>Core（开源）</th><th>Enterprise</th></tr></thead><tbody><tr><td>近期数据查询（WAL/内存/last cache）</td><td>✅ 低延迟</td><td>✅</td></tr><tr><td>历史查询范围</td><td>受 <code>--query-file-limit</code>（默认 432 个 Parquet 文件，约 3 天@10min 粒度，可调大但吃内存）</td><td>✅ Compactor 合并 + 完整历史</td></tr><tr><td>高可用 / 多节点</td><td>❌ 单进程</td><td>✅</td></tr><tr><td>后台 Compaction</td><td>❌</td><td>✅</td></tr><tr><td>安全增强（审计等）</td><td>基础</td><td>✅</td></tr></tbody></table></div>
 <blockquote><p>Core 的"72 小时"限制本质是<strong>单次查询可触碰的 Parquet 文件数</strong>（432），不是时间硬编码；写入持续、查询范围小的时候存得远不止 72h 的数据，只是查询受限。需要长期廉价保留 + 全量历史查询 → Enterprise 或自行把 Parquet 交给 DuckDB/Spark 生态。</p></blockquote>
+<h3 id="41-72-小时限制的本质">4.1 「72 小时」限制的本质</h3><div class="tip"><b>💡 别被「72 小时」误导：</b><span>Core 的限制本质是<b>单次查询可触碰的 Parquet 文件数</b>（432），不是时间硬编码——432 × 10 分钟 ≈ 72 小时只是默认文件粒度下的换算。写入持续、查询范围小的时候，Core 存得远不止 72 小时的数据，只是查询受限。需要「长期廉价保留 + 全量历史查询」→ Enterprise，或自行把 Parquet 交给 DuckDB / Spark 生态。</span></div>
+<p>432 是文件数上限，不是保留期。换算依赖 <code>--gen1-duration</code>：</p>
+<div class="table-wrap"><table><thead><tr><th>gen1 粒度</th><th>432 个文件覆盖的时长</th><th>说明</th></tr></thead><tbody><tr><td><code>10m</code>（默认）</td><td>72 小时</td><td>官方默认口径</td></tr><tr><td><code>5m</code></td><td>36 小时</td><td>文件更小、可见更快</td></tr><tr><td><code>1m</code></td><td>7.2 小时</td><td>适合低延迟、短查询窗口</td></tr></tbody></table></div>
+<ul><li><strong>不是“只能存 72 小时”</strong>。数据仍在对象存储，保留期由 database retention 决定；查 30 天前的 1 小时数据完全可以，只要该次查询触碰的文件数小于 432。</li><li><strong>不是精确 72 小时</strong>。同一时间窗的迟到写入会额外生成文件，实际可查询范围可能小于 432 × 10 分钟。</li><li><strong>不是“调大就一定行”</strong>。调高上限带来更多对象存储 GET（官方口径最多每文件 2 次）、更高内存、更慢查询，极端情况 OOM。</li></ul>
+<p>Core 官方定位是“最近数据引擎”，建议查询窗口保持在小时级。超过这个量级，正确解法是 Enterprise 的 Compaction，或把 Parquet 交给外部引擎做长历史分析。</p>
+<h3 id="42-能力对照表">4.2 能力对照表</h3>
+<div class="table-wrap"><table><thead><tr><th>能力</th><th>Core 3.12</th><th>Enterprise 3.12</th></tr></thead><tbody><tr><td>部署形态</td><td>单进程、单节点</td><td>单机或多节点，<code>--cluster-id</code> 组集群</td></tr><tr><td>查询范围</td><td>单查询约 72 小时（432 文件）</td><td>Compaction 后支持月/年级历史</td></tr><tr><td>Compaction</td><td>无，仅 gen1</td><td>后台多层合并；3.12 分布式 Compaction beta</td></tr><tr><td>HA / 只读副本</td><td>无</td><td>多写入节点、只读副本、故障切换</td></tr><tr><td>写入限速 / 背压</td><td>WAL 缓冲上限，超出 429</td><td>无服务级配额；按集群资源与许可 CPU</td></tr><tr><td>Token 与权限</td><td>仅 admin token</td><td>资源级 token、过期时间、RBAC、SSO</td></tr><tr><td>备份</td><td>无内置命令，按对象存储顺序手工复制</td><td>内置全量/增量备份、异步恢复</td></tr><tr><td>行级删除 / 批量导入</td><td>无（仅删库/表）</td><td>按时间或 tag 谓词删除；Parquet 批量导入</td></tr><tr><td>可观测</td><td><code>/health</code>、<code>/ready</code>、system 表、日志</td><td>增加查询日志、审计、集群级指标</td></tr><tr><td>升级路径</td><td>版本内升级；3.12 起 Catalog 只能前进（3.11 无法读取）</td><td>滚动升级；跨 Catalog 版本需全节点同步</td></tr><tr><td>许可</td><td>MIT / Apache-2</td><td>按集群 CPU 核数商业许可</td></tr></tbody></table></div>
+<h3 id="43-许可与商业条款">4.3 许可与商业条款</h3>
+<ul><li><strong>Core</strong>：MIT / Apache-2 双许可，免费，无 CPU 限制，社区支持。</li><li><strong>Enterprise</strong>：按集群授权、按 CPU 核数计价，不区分物理/虚拟核。Trial 30 天、最多 256 核、全功能；At-Home 2 核、永久、仅限家庭/非商业；Commercial 按合同，按 8/16/32/64/128 核批次售卖，支持多节点与商业使用。</li><li>许可文件是 JWT，存在对象存储固定路径；启动参数 <code>--license-type</code>、<code>--license-email</code>、<code>--license-file</code>。没有有效许可，服务不启动。</li><li>Core → Enterprise 不需要迁移数据：同一 bucket、同一 <code>--node-id</code>，加 <code>--cluster-id</code> 与许可参数；历史数据随后由 Compactor 或升级流程重写。</li><li><strong>Cloud Serverless</strong> 按用量计费，公开牌价量级（2026-11）：写入 $0.0025/MB、查询 $0.012/100 次、存储 $0.002/GB-小时、流出 $0.09/GB；有服务配额，无 HA。</li></ul>
+<h3 id="44-什么信号出现时必须上-enterprise">4.4 什么信号出现时必须上 Enterprise</h3>
+<ol><li><strong>查询窗口稳定超过 24 小时</strong>，或仪表盘需要“本月/本季度”聚合；调大 <code>--query-file-limit</code> 只能短期续命。</li><li><strong>写入节点需要多于一个</strong>，或要求写入不中断（RPO 近零 / RTO 分钟级）；Core 单进程没有故障切换。</li><li><strong>合规要求备份与恢复演练</strong>；Core 只有手工复制对象存储，做不到一致性备份与时间点恢复。</li><li><strong>需要按用户/团队隔离权限</strong>；Core 只有 admin token，无法做最小权限与审计。</li><li><strong>需要行级删除或批量回填</strong>；Core 只能删库/表，历史纠错成本极高。</li><li><strong>单机文件数已影响启动与查询</strong>；表数量上百、文件数上万时，Compactor 与分布式 Compaction 是结构解。</li><li><strong>需要商业支持与安全认证</strong>（ISO 27001、SOC 2）；Core 只有社区支持。</li></ol>
+<p>反向信号：单机、近期数据、开发测试、边缘网关、预算为零——Core 足够，不要为“以后可能”提前付许可费。</p>
 <hr>
 
-<div class="tip"><b>💡 别被「72 小时」误导：</b><span>Core 的限制本质是<b>单次查询可触碰的 Parquet 文件数</b>（432），不是时间硬编码——432 × 10 分钟 ≈ 72 小时只是默认文件粒度下的换算。写入持续、查询范围小的时候，Core 存得远不止 72 小时的数据，只是查询受限。需要「长期廉价保留 + 全量历史查询」→ Enterprise，或自行把 Parquet 交给 DuckDB / Spark 生态。</span></div>
 </section>
 <section data-anchor="5-版本演进速览">
 <h2 id="5-版本演进速览">5. 版本演进速览<span class="lvl b">版本</span></h2>
-<ul><li><strong>2020–2024</strong>：IOx 项目验证 Arrow/Parquet 路线；</li><li><strong>2025.1</strong> Alpha、<strong>2025.3</strong> Beta、<strong>2025.4 GA</strong>（Core + Enterprise）；</li><li>2025 内核迭代：last cache 优化、InfluxQL 兼容扩展、处理引擎插件丰富；</li><li><strong>2026（Enterprise）</strong>：新一代升级存储引擎（<code>.pt</code> 文件格式、column families、Gorilla/delta-delta 压缩回归时序特化路线，<code>--upgrade-pacha-tree</code> 平滑迁移）——解决 Parquet 通用格式在单序列高频查询上的短板；</li><li><strong>Flux 于 3.x 正式终止</strong>；v2→v3 迁移以 bucket→database 重写为主（官方迁移工具覆盖常见 Flux 查询）。</li></ul>
+<div class="table-wrap"><table><thead><tr><th>时间</th><th>版本</th><th>关键变化</th></tr></thead><tbody><tr><td>2020–2024</td><td>IOx</td><td>验证 Arrow / Parquet / DataFusion 路线，Rust 重写</td></tr><tr><td>2025-04</td><td>3.0 GA</td><td>Core + Enterprise 首发；SQL、InfluxQL、Processing Engine</td></tr><tr><td>2025-07</td><td>3.3</td><td>早期功能补齐，Catalog 与查询稳定性迭代</td></tr><tr><td>2026-06</td><td>3.10</td><td>性能 Beta（<code>.pt</code> 预览）、<code>/ready</code> 端点、并行 Compaction、跨库插件查询</td></tr><tr><td>2026-07</td><td>3.11</td><td>Enterprise：升级存储引擎 GA；新集群默认 <code>.pt</code>（以启动日志为准）；单序列查询最高 4×；备份/恢复、批量导入、行级删除</td></tr><tr><td>2026 下半年</td><td>3.12</td><td>Enterprise：分布式 Compaction beta、批量导入约 3×、按库 schema 强制、RBAC GA；Core：<code>--max-concurrent-queries</code> 有限默认</td></tr></tbody></table></div>
+<p>Core 版本节奏：语义化版本，minor 大约按月/双月推进；不是每个版本都有 GitHub Release，部分只发 git tag 与 release notes。3.11 调整一批参数名（<code>--exec-mem-pool-bytes</code> → <code>--exec-mem-pool-size</code>、<code>--wal-max-write-buffer-size</code> → <code>--wal-max-buffered-writes</code>、<code>--parquet-mem-cache-size</code> → <code>--file-cache-size</code>），旧名保留为弃用别名；大小参数开始要求单位后缀（<code>mb</code>/<code>gb</code>/<code>%</code>）。3.12 的 Catalog 记录新 feature level，3.11.x 无法读取，升级前必须备份 <code>catalog/</code>，回滚只能恢复备份，Core 与 Enterprise 都适用。</p>
+<p>2026 的存储引擎升级（PachaTree）：</p>
+<ul><li>新文件格式 <code>.pt</code>，替代 Parquet 作为 Enterprise 默认持久格式；Core 仍是 Parquet。</li><li>文件内按 column family key、series key、timestamp 排序；line protocol 用 <code>字段族::字段名</code> 指定 column family。</li><li>压缩回到时序特化：时间戳 delta-delta RLE、浮点 Gorilla、低基数 string 字典编码。</li><li>目标：单序列高选择性查询更快、宽稀疏表（百万列级）可用、Compaction 内存有界。</li><li>迁移：<code>--upgrade-pacha-tree</code>（旧 <code>--use-pacha-tree</code> 已弃用），启动时把 Parquet 转 <code>.pt</code>，迁移期间混合查询；迁移不可逆，需先备份。</li><li>性能口径：官方称 3.11 对单序列查询最高 4×，3.12 批量导入约 3×（导入耗时下降 64–70%）；均为官方博客口径，实际取决于 schema 与硬件。</li></ul>
+<p>Flux 的终局：3.x 不再执行 Flux；v2 与 Cloud TSM 仍在维护期支持。v2 → v3 迁移以 bucket → database 重写为主；Flux 查询由官方工具转 SQL/InfluxQL，复杂管线需手工重写为 Processing Engine 插件。</p>
 <hr>
 
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>Core 别当长期库用</strong>：Core 定位是"最近数据引擎"，把 90 天查询需求压给 Core 必然撞文件数限制——要么 Enterprise，要么 Parquet 出湖给分析引擎；</li><li><strong>tag/field 选型习惯保留</strong>：过滤列（tag）仍决定谓词下推效率；高基数不再是禁区但会放大存储；</li><li><strong>写入仍走 Line Protocol 批量化</strong>：单点 HTTP 写入的性能浪费与 v2 时代相同；</li><li><strong>时间谓词必须带</strong>：无 time 过滤的查询会扫全部文件——SQL 方言没变，代价还在；</li><li><strong>对象存储选型</strong>：S3/R2/MinIO 均可（file 模式仅适合试验）；MinIO 是自托管常见组合；</li><li><strong>内存管理</strong>：write buffer 与 last cache 常驻内存，容量规划按写入速率 × gen1 周期估算；</li><li><strong>Arrow 生态红利</strong>：分析场景直接 DuckDB 查 Parquet、Python 用 Flight SQL 拿 Arrow 批——比 REST JSON 快一个量级；</li><li><strong>迁移策略</strong>：双写并行（v2 + v3）观察查询等价性，Flux 查询用官方转换工具过一遍再人工修；</li><li><strong>版本跟进</strong>：3.x 迭代快，升级前读 changelog（Core 的配置项偶有更名）。</li></ol>
+<h3 id="61-写入">6.1 写入</h3>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>症状</th><th>根因</th><th>对策</th></tr></thead><tbody><tr><td>W1</td><td>写入 p99 高，CPU 低</td><td>单条/小批 HTTP，固定开销占主导</td><td>攒批 5,000 行 / 1 秒；用 3.4 的 Writer</td></tr><tr><td>W2</td><td>突然大量 429</td><td><code>--wal-max-buffered-writes</code> 打满</td><td>客户端指数退避；降速或扩写入节点；勿无界重试</td></tr><tr><td>W3</td><td>时间戳整体偏移</td><td><code>precision</code> 与数据实际精度不匹配</td><td>显式传 <code>precision=nanosecond</code>，或统一上游精度</td></tr><tr><td>W4</td><td>部分行静默缺失</td><td><code>accept_partial=true</code>，坏行只报统计</td><td>解析 <code>PartialWriteError</code> 行号；监控 invalid lines</td></tr></tbody></table></div>
+<h3 id="62-建模">6.2 建模</h3>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>症状</th><th>根因</th><th>对策</th></tr></thead><tbody><tr><td>M1</td><td>存储暴涨，压缩比差</td><td>高基数 tag 当维度，字典编码失效</td><td>高基数 ID 评估放 field 或拆表；先算基数</td></tr><tr><td>M2</td><td>列数失控、查询变慢</td><td>动态 schema 把异常字段写成新列</td><td>Enterprise 3.12 可开启按库 schema 强制；或预建表</td></tr><tr><td>M3</td><td>同时间点数据“消失”</td><td>主键相同（tag set + time），field 被覆盖</td><td>上游加唯一维度或错开 1ns；理解并集语义</td></tr></tbody></table></div>
+<h3 id="63-查询">6.3 查询</h3>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>症状</th><th>根因</th><th>对策</th></tr></thead><tbody><tr><td>Q1</td><td>查询超时/报文件数超限</td><td>无时间谓词或范围过大，触碰 &gt;432 文件</td><td>必带 <code>time</code> 上下界；缩小窗口；Enterprise Compaction</td></tr><tr><td>Q2</td><td>宽表查询慢</td><td><code>SELECT *</code> 让列裁剪失效</td><td>显式列清单；EXPLAIN 看 <code>projection</code></td></tr><tr><td>Q3</td><td>gapfill 报错</td><td>缺少上界或用了月/年窗口</td><td>补 <code>time &lt; now()</code>；窗口用秒到周</td></tr><tr><td>Q4</td><td>JSON 结果解析 CPU 高</td><td>大结果逐行 map 序列化</td><td>改 <code>jsonl</code> 流式，或 Flight SQL 取 Arrow</td></tr></tbody></table></div>
+<h3 id="64-运维">6.4 运维</h3>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>症状</th><th>根因</th><th>对策</th></tr></thead><tbody><tr><td>O1</td><td>单机磁盘爆</td><td><code>file</code> 模式把对象存储当本地盘，未设 retention</td><td>生产用 S3/MinIO；设 retention；监控目录</td></tr><tr><td>O2</td><td>进程被 OOM killer 杀</td><td>exec pool + file cache + buffer 超内存</td><td>降 <code>--exec-mem-pool-size</code> / <code>--file-cache-size</code>；限并发</td></tr><tr><td>O3</td><td>升级后无法回滚</td><td>3.12 Catalog 无法回退到 3.11</td><td>升级前备份 <code>catalog/</code> 与 <code>_catalog_checkpoint</code></td></tr><tr><td>O4</td><td>插件拖慢写入</td><td>WAL 触发器里做重查询/外部调用</td><td>重逻辑放定时触发器；WAL 只做轻量过滤</td></tr><tr><td>O5</td><td>last cache 内存高</td><td>key 组合基数大 × count</td><td>精简 key 列；降 count；缩短 TTL</td></tr></tbody></table></div>
 <hr>
 
 </section>
 <section data-anchor="7-选型小结">
 <h2 id="7-选型小结">7. 选型小结<span class="lvl a">决策</span></h2><div class="tip"><b>💬 一句话：</b><span><b>v3 用「开放格式 + 标准 SQL」换掉了 v2 的「自研孤岛」</b>，代价是近期 / 历史的分层架构需要你理解 Core 与 Enterprise 的边界。</span></div>
-<div class="table-wrap"><table><thead><tr><th>场景</th><th>建议</th></tr></thead><tbody><tr><td>新监控/可观测项目、想用 SQL</td><td>InfluxDB 3 Core 起步</td></tr><tr><td>高基数（成千上万维度组合）事件数据</td><td>v3（v2 请直接跳过）</td></tr><tr><td>长保留 + 全量历史 + HA</td><td>InfluxDB 3 Enterprise；或 Core + Parquet 外部分析</td></tr><tr><td>已有大量 Flux 资产</td><td>先评估迁移成本；v2.7 维护期内规划</td></tr><tr><td>纯指标采集 + PromQL</td><td>Prometheus/VictoriaMetrics 更对口（v3 不是 PromQL 替代品）</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>InfluxDB 3</th><th>TimescaleDB</th><th>ClickHouse</th><th>Prometheus</th><th>VictoriaMetrics</th></tr></thead><tbody><tr><td>数据模型</td><td>表 + tag/field 列</td><td>Postgres 表 + hypertable</td><td>宽表 / MergeTree</td><td>metric + label</td><td>metric + label</td></tr><tr><td>查询语言</td><td>SQL + InfluxQL</td><td>完整 SQL</td><td>完整 SQL</td><td>PromQL</td><td>PromQL / MetricsQL</td></tr><tr><td>高基数</td><td>强（无 series 索引）</td><td>中（依赖 B-tree/索引）</td><td>强</td><td>弱（active series 限制）</td><td>较强</td></tr><tr><td>长历史成本</td><td>对象存储，低</td><td>Postgres 存储，中</td><td>本地/对象存储，中</td><td>本地，需 Thanos/Mimir</td><td>本地/对象存储，低</td></tr><tr><td>写入模型</td><td>HTTP/Line Protocol、Flight</td><td>SQL/COPY、Postgres 协议</td><td>批量 INSERT、Kafka 等</td><td>Pull scrape</td><td>Pull/Push</td></tr><tr><td>运维复杂度</td><td>低（单二进制）/ 中（集群）</td><td>中（Postgres 运维）</td><td>高</td><td>低（单机）/ 高（长期）</td><td>低</td></tr><tr><td>最佳场景</td><td>近期时序 + SQL + 高基数</td><td>已有 Postgres、关系+时序混合</td><td>海量 OLAP、日志/事件</td><td>K8s 指标、告警</td><td>Prometheus 替代、高基数指标</td></tr></tbody></table></div>
+<ol><li>需要 PromQL 与告警生态 → Prometheus / VictoriaMetrics；v3 不是 PromQL 替代品。</li><li>已有 Postgres、需要关系表与时序表 JOIN → TimescaleDB。</li><li>海量事件分析、离线 OLAP、SQL 大宽表 → ClickHouse。</li><li>需要 line protocol、SQL、高基数、对象存储成本，且能接受“近期/历史分层” → InfluxDB 3。</li><li>单机、近期数据、开发/边缘 → Core；长历史 + HA + 权限 + 备份 → Enterprise。</li></ol>
 <p>一句话：<strong>v3 用"开放格式 + 标准SQL"换掉了 v2 的"自研孤岛"，代价是近期/历史的分层架构需要你理解 Core 与 Enterprise 的边界</strong>。</p>
 </section>
 <footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
@@ -484,7 +778,7 @@ influxdb3 plugin list</code></pre>
       return m;
     });
   });
-  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
   document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
     var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
     var label = labels[lang] || lang.toUpperCase();

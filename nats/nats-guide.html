@@ -95,21 +95,47 @@
   <div class="logo">NATS<span class="ver">v2.15</span></div>
   <div class="sub">JetStream 消息系统指南</div>
   <a href="#1-项目简介">1. 项目简介</a>
-  <a class="sub-link" href="#启动">启动</a>
+  <a class="sub-link" href="#11-功能总览">1.1 功能总览</a>
+  <a class="sub-link" href="#12-与-kafka-rabbitmq-redis-streams-pulsar-的坐标">1.2 与 Kafka / RabbitMQ / Redis Streams / Pulsar 的坐标</a>
+  <a class="sub-link" href="#13-启动与最小验证">1.3 启动与最小验证</a>
   <a href="#2-核心概念">2. 核心概念</a>
   <a class="sub-link" href="#21-subject消息的地址">2.1 Subject：消息的地址</a>
   <a class="sub-link" href="#22-core-nats-三种通信模式">2.2 Core NATS 三种通信模式</a>
   <a class="sub-link" href="#23-jetstream流与消费者">2.3 JetStream：流与消费者</a>
-  <a class="sub-link" href="#24-jetstream-之上的高层-api">2.4 JetStream 之上的高层 API</a>
-  <a class="sub-link" href="#25-集群与超大集群">2.5 集群与超大集群</a>
+  <a class="sub-link" href="#24-retention三种保留策略">2.4 Retention：三种保留策略</a>
+  <a class="sub-link" href="#25-jetstream-之上的高层-api">2.5 JetStream 之上的高层 API</a>
+  <a class="sub-link" href="#26-集群与超大集群">2.6 集群与超大集群</a>
+  <a class="sub-link" href="#27-ack-语义与重投递控制">2.7 Ack 语义与重投递控制</a>
+  <a class="sub-link" href="#28-消费者形态全谱">2.8 消费者形态全谱</a>
+  <a class="sub-link" href="#29-账户鉴权与多租户">2.9 账户、鉴权与多租户</a>
+  <a class="sub-link" href="#210-安全tlsmtls-与部署暴露面">2.10 安全：TLS、mTLS 与部署暴露面</a>
+  <a class="sub-link" href="#211-可观测性端点事件与追踪">2.11 可观测性：端点、事件与追踪</a>
   <a href="#3-原理速览">3. 原理速览</a>
+  <a class="sub-link" href="#31-协议与连接生命周期">3.1 协议与连接生命周期</a>
+  <a class="sub-link" href="#32-路由与兴趣传播">3.2 路由与兴趣传播</a>
+  <a class="sub-link" href="#33-jetstream-的存储与复制">3.3 JetStream 的存储与复制</a>
+  <a class="sub-link" href="#34-去重与-exactly-once-的边界">3.4 去重与 exactly-once 的边界</a>
   <a href="#4-使用实战go">4. 使用实战（Go）</a>
   <a class="sub-link" href="#41-core-natspubsub队列组请求响应">4.1 Core NATS：pub/sub、队列组、请求响应</a>
   <a class="sub-link" href="#42-jetstream发布与流管理">4.2 JetStream：发布与流管理</a>
   <a class="sub-link" href="#43-jetstream持久消费者生产范式">4.3 JetStream：持久消费者（生产范式）</a>
   <a class="sub-link" href="#44-kv一行配置中心">4.4 KV：一行配置中心</a>
   <a class="sub-link" href="#45-cli-常用命令">4.5 CLI 常用命令</a>
-  <a href="#5-nats-21x-版本要点211-起">5. NATS 2.1x 版本要点（2.11 起）</a>
+  <a class="sub-link" href="#46-发布确认与失败重试">4.6 发布确认与失败重试</a>
+  <a class="sub-link" href="#47-死信队列与重放">4.7 死信队列与重放</a>
+  <a class="sub-link" href="#48-有序消费与单写者">4.8 有序消费与单写者</a>
+  <a class="sub-link" href="#49-消费侧幂等">4.9 消费侧幂等</a>
+  <a class="sub-link" href="#410-请求-响应做微服务">4.10 请求-响应做微服务</a>
+  <a class="sub-link" href="#411-kv-进阶cashistory-与-watch">4.11 KV 进阶：CAS、history 与 watch</a>
+  <a class="sub-link" href="#412-object-store">4.12 Object Store</a>
+  <a class="sub-link" href="#413-kubernetes-部署与优雅关闭">4.13 Kubernetes 部署与优雅关闭</a>
+  <a class="sub-link" href="#414-压测与容量规划">4.14 压测与容量规划</a>
+  <a href="#5-nats-21x-版本要点">5. NATS 2.1x 版本要点</a>
+  <a class="sub-link" href="#v211">v2.11</a>
+  <a class="sub-link" href="#v212">v2.12</a>
+  <a class="sub-link" href="#v213">v2.13</a>
+  <a class="sub-link" href="#v214">v2.14</a>
+  <a class="sub-link" href="#v215">v2.15</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
 </nav>
@@ -120,27 +146,11 @@
 <p style="opacity:.8;font-size:13.5px">JetStream 消息系统指南</p>
 <div class="meta"><span>单二进制 ~15MB</span><span>Subject 寻址</span><span>v2.11 · 2025.3</span><span>KV + Object Store</span><span>at-most-once → exactly-once</span></div>
 </div>
-<blockquote><p>云原生时代的轻量级消息系统：单二进制、Subject 寻址、核心即双向消息总线，JetStream 补齐持久化。 仓库：<a href="https://github.com/nats-io/nats-server">https://github.com/nats-io/nats-server</a>　|　当前主线：v2.15（2026.11；v2.11 为 2025.3）</p></blockquote>
+<blockquote><p>云原生时代的轻量级消息系统：单二进制、Subject 寻址、核心即双向消息总线，JetStream 补齐持久化。 仓库：<a href="https://github.com/nats-io/nats-server">https://github.com/nats-io/nats-server</a>　|　当前主线：v2.15.3（2026-11-11；v2.11 为 2025-03-19，2.13 未发布）</p></blockquote>
 <section data-anchor="1-项目简介">
 <h2 id="1-项目简介">1. 项目简介<span class="lvl b">入门</span></h2><div class="tip"><b>💡 与 Kafka 的取舍：</b><span>NATS 胜在<b>运维成本几乎为零、协议简单、延迟低</b>；Kafka 胜在<b>超大规模吞吐、生态连接器、流处理</b>。中小规模微服务 / AI Agent 总线，NATS 是当下热门选择。</span></div>
-<p>NATS 起源于 2010 年（被 Apcera 捐赠，后成立 Synadia 维护），设计哲学是<strong>极简与性能</strong>：</p>
-<ul><li><strong>单二进制</strong>约 15MB，<code>nats-server</code> 一条命令即启动，无外部依赖；</li><li><strong>Subject 寻址</strong>：<code>orders.new</code>、<code>orders.*</code>、<code>orders.&gt;</code>——发布订阅即开即用；</li><li><strong>Core NATS</strong>（核心模式）是 <strong>at-most-once</strong> 的极低延迟总线（进程内同级的开销）；</li><li><strong>JetStream</strong>（2.2+ 内置）在核心之上提供<strong>持久化流存储</strong>：at-least-once / exactly-once、重放、副本复制——对标 Kafka/RabbitMQ 的持久化能力。</li></ul>
-<p>常见定位：</p>
-<div class="table-wrap"><table><thead><tr><th>模式</th><th>替代/对标</th></tr></thead><tbody><tr><td>Core NATS 请求-响应</td><td>轻量 RPC（替代裸 HTTP/gRPC 内网调用）</td></tr><tr><td>Core NATS 发布订阅</td><td>事件总线</td></tr><tr><td>JetStream</td><td>轻量级 Kafka / RabbitMQ</td></tr><tr><td>KV / Object Store</td><td>分布式 KV / 小对象存储（建在 JetStream 上）</td></tr></tbody></table></div>
-<p>与 Kafka 的取舍：NATS 胜在<strong>运维成本几乎为零、协议简单、延迟低</strong>；Kafka 胜在<strong>超大规模吞吐、生态连接器、流处理</strong>。中小规模微服务/AI Agent 总线，NATS 是当下热门选择。</p>
-<h3 id="启动">启动</h3>
-<pre><code class="lang-bash"># 纯核心模式
-nats-server
-
-# 开启 JetStream（-js）+ 监控端口（-m 8222）
-nats-server -js -m 8222
-
-# 安装 CLI（强烈推荐）
-# nats stream add / nats consumer add / nats pub / nats sub ...</code></pre>
-<p>Go 客户端：<code>go get github.com/nats-io/nats.go</code></p>
-<hr>
-
-<div class="features">
+<p>NATS 诞生于 2010 年，2018 年进入 CNCF。核心设计是<strong>极简文本协议 + Subject 寻址 + 单二进制</strong>：服务端约十几 MB、无外部依赖，Core NATS 负责低延迟总线，JetStream 自 2.2 起内置，补齐持久化、重放与副本。</p>
+<h3 id="11-功能总览">1.1 功能总览</h3><div class="features">
     <div class="feature"><div class="ft">发布订阅 · 广播</div><div class="fd">Subject 通配订阅，所有匹配者各得一份，at-most-once 极低延迟。</div></div>
     <div class="feature"><div class="ft">队列组</div><div class="fd">同名组内自动负载均衡，工作队列语义，水平扩展 worker。</div></div>
     <div class="feature"><div class="ft">请求-响应</div><div class="fd">内置 inbox 回环，微服务 RPC 开箱即用，支持超时与扇出。</div></div>
@@ -148,6 +158,28 @@ nats-server -js -m 8222
     <div class="feature"><div class="ft">KV Store</div><div class="fd">最终一致的分布式 KV，Watch 秒级推送，天然配置中心。</div></div>
     <div class="feature"><div class="ft">Object Store</div><div class="fd">小对象分片入流，建在 JetStream 之上的低成本对象存储。</div></div>
   </div>
+<ul><li><strong>Core pub/sub</strong>：发布者按 Subject 广播，在线订阅者各得一份；适合事件通知、缓存失效、遥测扇出。边界：无持久化、无 ack，订阅者离线期间的消息不保留。</li><li><strong>队列组与请求响应</strong>：同名队列组内单成员消费，天然做 worker 水平扩展；<code>Request</code> 借助 <code>_INBOX</code> 临时主题完成 RPC。边界：队列组只保证“组内至少一个成员收到”，不保证顺序与恰好一次。</li><li><strong>JetStream 持久化</strong>：Stream 按 Subject 落盘，Consumer 记录游标并支持 ack/重投；<code>R1/R3</code> 副本、回放、去重、TTL 齐全。边界：不是数据库，不提供跨 Stream 事务与任意查询。</li><li><strong>KV / Object Store</strong>：二者都是预配置 Stream 的封装，KV 存小值并带 revision，Object Store 分片存大对象。边界：KV 面向小值；Object Store 不是 S3 替代品，缺少生命周期、桶策略与无限容量。</li></ul>
+<h3 id="12-与-kafka-rabbitmq-redis-streams-pulsar-的坐标">1.2 与 Kafka / RabbitMQ / Redis Streams / Pulsar 的坐标</h3>
+<div class="table-wrap"><table><thead><tr><th>系统</th><th>核心模型</th><th>交付语义</th><th>强项</th><th>主要边界</th></tr></thead><tbody><tr><td>NATS Core</td><td>Subject pub/sub + 队列组</td><td>at-most-once</td><td>亚毫秒级、零运维、原生 RPC</td><td>无持久化</td></tr><tr><td>NATS JetStream</td><td>Stream + Consumer</td><td>at-least-once；发布去重逼近 exactly-once</td><td>轻量持久化、KV/Object Store 同栈</td><td>超大吞吐与流处理生态弱于 Kafka</td></tr><tr><td>Kafka</td><td>分区日志 + consumer group</td><td>at-least-once / 事务 exactly-once</td><td>超高吞吐、生态、流处理</td><td>运维重，RPC 与低延迟不擅长</td></tr><tr><td>RabbitMQ</td><td>Exchange/Queue + ack</td><td>at-least-once</td><td>路由灵活、管理界面成熟</td><td>大吞吐与云原生弹性一般</td></tr><tr><td>Redis Streams</td><td>Stream + consumer group</td><td>at-least-once</td><td>复用 Redis、部署简单</td><td>持久化与副本语义受 Redis 约束</td></tr><tr><td>Pulsar</td><td>Topic + 分层存储 + subscription</td><td>at-least-once / exactly-once</td><td>存算分离、多租户、队列+流统一</td><td>组件多、运维复杂</td></tr></tbody></table></div>
+<p>坐标结论：内网总线、RPC、轻量持久化选 NATS；超大规模数据管道与流处理选 Kafka；需要存算分离与多租户分层存储评估 Pulsar。</p>
+<h3 id="13-启动与最小验证">1.3 启动与最小验证</h3>
+<pre><code class="lang-bash"># 单节点，开启 JetStream 与监控端口
+nats-server -js -m 8222
+# 安装 CLI 后确认账户与 JetStream 状态
+nats account info
+nats server report jetstream   # 需系统账户</code></pre>
+<pre><code class="lang-bash"># 终端 A：订阅
+nats sub 'demo.&gt;'
+# 终端 B：发布，终端 A 应立即打印
+nats pub demo.hello 'hello'
+# JetStream 连通性自检
+nats stream add DEMO --subjects 'demo.&gt;' --storage file --replicas 1 --defaults
+nats pub demo.persist 'durable'
+nats stream info DEMO
+nats stream get DEMO 1</code></pre>
+<p>判定：<code>nats stream info</code> 的 Messages ≥ 1 且 <code>nats stream get</code> 能取回 payload，说明 JetStream 可用；<code>nats account info</code> 出现 <code>JetStream Account Information</code> 说明当前账户已启用 JetStream。</p>
+<hr>
+
 </section>
 <section data-anchor="2-核心概念">
 <h2 id="2-核心概念">2. 核心概念<span class="lvl b">速览</span></h2>
@@ -223,10 +255,10 @@ nats-server -js -m 8222
     </svg>
     <figcaption>图 1 · Subject 通配符匹配树：<code>*</code> 恰好匹配一层 token（所以收不到 orders.eu.new），<code>&gt;</code> 匹配一层或多层 token 且只能作为最后一个 token</figcaption>
   </div>
-<pre><code class="lang-text">orders.new          精确
-orders.*            * 匹配一个 token：orders.new / orders.paid（不匹配 orders.eu.new）
-orders.&gt;            &gt; 匹配多级 token：orders.eu.new 也可</code></pre>
-<ul><li>以 <code>.</code> 分隔 token，<code>*</code> 与 <code>&gt;</code> 只能作为<strong>整个 token</strong> 出现；</li><li>无需预先声明 topic——发往没人订阅的 subject 就是"发了个寂寞"（Core NATS 直接丢弃）。</li></ul>
+<pre><code class="lang-text">orders.new          精确匹配
+orders.*            * 匹配一个 token：orders.new / orders.paid，不匹配 orders.eu.new
+orders.&gt;            &gt; 匹配一个或多个尾部 token：orders.eu.new 也匹配</code></pre>
+<ul><li>Subject 以 <code>.</code> 分隔 token，大小写敏感，禁止空白；<code>*</code>、<code>&gt;</code> 只能作为完整 token，<code>&gt;</code> 只能在末尾；命名建议 <code>&lt;domain&gt;.&lt;entity&gt;.&lt;action&gt;</code>，控制在约 16 个 token、256 字符以内。</li><li>保留前缀：<code>$SYS</code> 系统事件、<code>$JS</code> JetStream API、<code>$KV</code> KV、<code>$O</code> Object Store、<code>$SRV</code> 服务 API、<code>_INBOX</code> 请求响应收件箱；业务 subject 不要以这些开头。</li><li>基数成本：发布侧的新 subject 近乎免费，官方口径可承载数百万唯一 subject；真正的内存成本在<strong>订阅表、Stream 过滤器与 Consumer 过滤器</strong>，不是消息 subject 本身。</li></ul>
 <h3 id="22-core-nats-三种通信模式">2.2 Core NATS 三种通信模式</h3><div class="figure">
     <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs>
@@ -292,15 +324,10 @@ orders.&gt;            &gt; 匹配多级 token：orders.eu.new 也可</code></pr
     <figcaption>图 2 · Core NATS 三种通信模式：发布订阅广播、队列组负载均衡、请求-响应 RPC（内置 inbox 回环）——全部开箱即用，无需部署任何额外组件</figcaption>
   </div>
 <div class="warn"><b>⚠️ Core NATS 是 at-most-once：</b><span>无持久化、无 ack、订阅者断线期间的消息不保留——要可靠性请上 JetStream。</span></div>
-<pre><code class="lang-text">① 发布订阅：           ② 队列组（负载均衡）：      ③ 请求-响应：
-   pub                  pub                    requester
-    │ msg                │ msg                    │ request("user.get", payload)
-    ├─► sub A            └─► queue group          ▼
-    ├─► sub B                  ├─► sub A      service: sub "user.get"
-    └─► sub C                  └─► sub B           │ reply msg
-                                                      └─► requester (m.Respond)</code></pre>
-<ul><li><strong>发布订阅</strong>：所有匹配订阅者各得一份（广播）；</li><li><strong>队列组（Queue Group）</strong>：同名组内只有一个成员收到（工作队列语义），自动负载均衡；</li><li><strong>请求-响应</strong>：内置 inbox 机制（<code>_INBOX.xxxx</code>），天然支持微服务 RPC，支持超时与多应答扇出。</li></ul>
-<p><strong>Core NATS 是 at-most-once</strong>：无持久化、无 ack、订阅者断线期间的消息不保留——要可靠性上 JetStream。</p>
+<pre><code class="lang-text">① 发布订阅              ② 队列组                  ③ 请求-响应
+pub → sub A/B/C         pub → group: A 或 B       requester → service
+                        同名组内仅一个成员          reply 走 _INBOX.&lt;nuid&gt;</code></pre>
+<ul><li>发布订阅：所有匹配订阅者各得一份，广播语义；无订阅者时消息被直接丢弃。交付语义是 at-most-once，订阅者断线期间消息不保留，可靠性需求一律走 JetStream。</li><li>队列组：<code>QueueSubscribe(subject, "workers", cb)</code>，同名组内随机选一个成员；成员可跨服务器，分布近似公平，<strong>不支持权重与严格顺序</strong>。</li><li>请求响应：<code>nc.Request(subject, data, timeout)</code> 自动创建 <code>_INBOX</code> 订阅，服务端用 <code>msg.Respond()</code> 回复；无订阅者时支持 headers 的服务端立即返回 no responders，Go 侧用 <code>errors.Is(err, nats.ErrNoResponders)</code> 判定，避免等满超时。</li></ul>
 <h3 id="23-jetstream流与消费者">2.3 JetStream：流与消费者</h3><div class="figure">
     <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs>
@@ -373,19 +400,13 @@ orders.&gt;            &gt; 匹配多级 token：orders.eu.new 也可</code></pr
     </svg>
     <figcaption>图 3 · JetStream 架构：Stream 用 subject 通配符圈定收录范围，把消息持久化为全局递增的日志序列；Consumer 是各自独立进度（durable）的读取视图，ack 回执驱动删除与重投</figcaption>
   </div>
-<pre><code class="lang-text">Stream: ORDERS（subjects: orders.*）
-  [seq 1][seq 2][seq 3][seq 4]...   ← 全局递增序列，按保留策略持久化
-        ▲
-        └── Consumer: billing（filter: orders.paid，durable，ack explicit）
-        └── Consumer: audit（filter: orders.*，durable，ack all）</code></pre>
-<ul><li><strong>Stream</strong>：消息的持久化日志（类似 Kafka topic），用 <strong>subject 通配符</strong>圈定收录哪些消息（一条流可对应多个 subject——比 Kafka 灵活）；</li><li><strong>Retention（保留策略）</strong>：</li><ul><li><code>Limits</code>：按条数/大小/时间保留（Kafka 式）；</li><li><code>Interest</code>：所有（当前）消费者 ack 后即删；</li><li><code>WorkQueue</code>：一条消息被一个消费者 ack 即删（队列语义）；</li></ul><li><strong>Consumer（消费者）</strong>：从流中读的视图，两种交付方式：</li><ul><li><strong>Push</strong>：服务端推给客户端（旧主推，简单场景）；</li><li><strong>Pull</strong>：客户端主动拉（生产推荐，背压可控）；</li><li>持久化（durable）消费者记录自己的进度（类似 consumer group offset）；</li></ul><li><strong>Ack 策略</strong>：explicit（处理完逐条 ack）/ none / all（批量 ack）——<strong>ack explicit + durable = at-least-once</strong>；</li><li><strong>Exactly-once</strong>：发布去重（<code>Nats-Msg-Id</code> 头 + duplicate window）+ 双重确认窗口。</li></ul>
-<h3 id="24-jetstream-之上的高层-api">2.4 JetStream 之上的高层 API</h3>
-<ul><li><strong>KV Store</strong>：<code>nats.KV("config")</code>——最终一致的分布式 KV，<code>Watch</code> 监听变更（配置中心）；</li><li><strong>Object Store</strong>：小对象存储（分片进流）；</li><li><strong>两者本质都是特殊配置的 Stream</strong>——一套内核多种用法。</li></ul>
-<h3 id="25-集群与超大集群">2.5 集群与超大集群</h3>
-<ul><li><strong>Cluster</strong>：3/5 节点，流以 Raft 副本形式复制（<code>replay</code>/<code>R3</code>）；</li><li><strong>Supercluster / Gateways</strong>：跨地域联邦，客户端就近接入；</li><li><strong>Leaf Nodes</strong>：边缘节点桥接到中心集群——物联网/边缘场景利器，2.11 还支持 TLS-first 握手。</li></ul>
-<hr>
-
-<div class="figure">
+<pre><code class="lang-text">Stream ORDERS（subjects: orders.&gt;）
+  seq 1   seq 2   seq 3   seq 4 ...
+    ▲
+    ├── Consumer billing（filter orders.paid，durable，explicit ack）
+    └── Consumer audit  （filter orders.&gt;，durable，ack all）</code></pre>
+<ul><li>Stream：持久化日志，按 subject 通配符收录；一条流可覆盖多个 subject，容量由 <code>MaxMsgs/MaxBytes/MaxAge</code> 与保留策略共同约束。Stream 内全局递增 <code>stream_seq</code>，Consumer 另有 <code>consumer_seq</code>，排查 lag 要看 <code>stream_seq</code>。</li><li>Consumer：服务端游标，记录投递位置与 ack 状态；<code>Durable</code> 名称让游标跨客户端重启保留。</li><li>交付方式：Push 由服务端推，适合单订阅者与旧代码；Pull 由客户端拉，背压可控，生产默认。</li><li>ack 与重投：<code>AckExplicitPolicy</code> 逐条确认；未在 <code>AckWait</code> 内确认会重投，超过 <code>MaxDeliver</code> 停止并发布 advisory。去重与 exactly-once 边界见 3.4，不要把“服务端去重”等同于“端到端只处理一次”。</li></ul>
+<h3 id="24-retention三种保留策略">2.4 Retention：三种保留策略</h3><div class="figure">
     <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <!-- 面板 1：Limits -->
       <rect x="22" y="22" width="268" height="306" rx="16" fill="#ffffff" stroke="#dbe1f9" stroke-width="1.6"/>
@@ -457,8 +478,11 @@ orders.&gt;            &gt; 匹配多级 token：orders.eu.new 也可</code></pr
     </svg>
     <figcaption>图 4 · Retention 三策略：Limits 与消费无关（Kafka 式）；Interest 等所有消费者确认；WorkQueue 被任一消费者确认即删——实心方块 = 保留，虚线方块 = 已删除</figcaption>
   </div>
-<div class="tip"><b>💡 配置中心示例：</b><span>KV 的 Put / Get / Watch 完整代码见 <a href="#44-kv一行配置中心">4.4</a>。</span></div>
-<div class="figure">
+<div class="table-wrap"><table><thead><tr><th>策略</th><th>删除时机</th><th>与 consumer ack 的关系</th><th>典型场景</th></tr></thead><tbody><tr><td><code>Limits</code></td><td>达到 <code>MaxMsgs/MaxBytes/MaxAge</code> 任一上限</td><td>不依赖 ack，ack 只推进游标</td><td>事件日志、回放、审计</td></tr><tr><td><code>Interest</code></td><td>所有匹配过滤器的 consumer 都 ack 后</td><td>强依赖 ack；无匹配 consumer 的消息会被立即删除</td><td>只保留仍被消费的数据</td></tr><tr><td><code>WorkQueue</code></td><td>任一 consumer ack 即删除</td><td>一条消息只被一个 consumer 处理；consumer 过滤器必须不重叠</td><td>任务队列、命令分发</td></tr></tbody></table></div>
+<ul><li><code>Discard Old</code>（默认）到上限删最旧消息，<code>Discard New</code> 到上限拒绝新消息；<code>MaxMsgsPerSubject=1</code> 可做 last-value 缓存，再加 <code>DiscardNewPerSubject</code> 才变成“存在即拒绝”的插入语义。</li><li><code>WorkQueue</code> 下多个 consumer 的 <code>FilterSubject</code> 必须互斥，否则创建失败；<code>Interest</code> 下没有 consumer 的消息不会长期保留，先建 consumer 再发布，避免“发完即删”。</li><li>保留策略与 <code>MaxAge</code> 可叠加：即使 <code>Interest/WorkQueue</code> 已满足删除条件，<code>MaxAge</code> 仍会兜底清理。</li></ul>
+<h3 id="25-jetstream-之上的高层-api">2.5 JetStream 之上的高层 API</h3><div class="tip"><b>💡 配置中心示例：</b><span>KV 的 Put / Get / Watch 完整代码见 <a href="#44-kv一行配置中心">4.4</a>。</span></div>
+<ul><li><strong>KV</strong>：bucket 对应 Stream <code>KV_&lt;bucket&gt;</code>，key 映射到 <code>$KV.&lt;bucket&gt;.&lt;key&gt;</code>；写入即追加一条消息，读取取该 subject 最新值。revision 为 bucket 级单调递增，不按 key 连续，<code>Update(key, value, revision)</code> 做 CAS，冲突返回 <code>ErrKeyRevisionMismatch</code>。</li><li><strong>history</strong>：<code>KeyValueConfig.History</code> 默认 1，上限 64；TTL 分两层，bucket 级 <code>TTL</code> 映射为 Stream <code>MaxAge</code>，per-key TTL 需 2.11+ 且只能在 <code>Create</code> 时设置。</li><li><strong>watch</strong>：<code>Watch</code> 底层是 ordered consumer，先发每个 key 的当前值，再发增量；初始快照结束会发送一个 <code>nil</code> 条目。</li><li><strong>Object Store</strong>：bucket 对应 Stream <code>OBJ_&lt;bucket&gt;</code>，chunk subject 为 <code>$O.&lt;bucket&gt;.C.&gt;</code>，元数据为 <code>$O.&lt;bucket&gt;.M.&gt;</code>；默认 chunk 128 KiB，SHA-256 校验。</li><li>二者都不是独立存储引擎：副本、保留、限流、监控全部复用 JetStream，能力边界也继承 JetStream。</li></ul>
+<h3 id="26-集群与超大集群">2.6 集群与超大集群</h3><div class="figure">
     <svg viewBox="0 0 880 410" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
       <defs>
         <marker id="ar5v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
@@ -534,109 +558,424 @@ orders.&gt;            &gt; 匹配多级 token：orders.eu.new 也可</code></pr
     </svg>
     <figcaption>图 5 · 集群与边缘拓扑：集群内 Raft 多数派复制（R3），Gateway 跨地域联邦组成 Supercluster，Leaf Node 把工厂 / 门店等边缘就近接入</figcaption>
   </div>
+<div class="table-wrap"><table><thead><tr><th>拓扑</th><th>规模</th><th>作用</th><th>关键配置</th></tr></thead><tbody><tr><td>单节点</td><td>1</td><td>开发、边缘、无 HA 场景</td><td><code>jetstream { store_dir }</code></td></tr><tr><td>Cluster</td><td>3/5</td><td>同域内 Raft 复制与水平扩展</td><td><code>cluster { name, listen, routes }</code></td></tr><tr><td>Supercluster</td><td>多 Cluster</td><td>跨地域联邦，客户端就近接入</td><td><code>gateway { name, gateways }</code></td></tr><tr><td>Leaf Node</td><td>大量边缘</td><td>单向出站桥接，穿透防火墙</td><td><code>leafnodes { remotes: [{ urls }] }</code></td></tr></tbody></table></div>
+<ul><li>端口约定：客户端 <code>4222</code>、集群路由 <code>6222</code>、网关 <code>7222</code>、Leaf <code>7422</code>、监控 <code>8222</code>。Cluster 用 3 或 5 个 JetStream 节点，quorum = 多数派，R3 容忍 1 节点故障，R5 容忍 2。</li><li>Gateway 连接两个都能主动拨号的集群；Leaf 只要求边缘能出站，适合工厂、门店、IoT。Leaf 运行独立 JetStream 时必须设置 <code>jetstream { domain }</code>，否则会并入 Hub 的 JetStream 域。</li><li>跨地域不要用 stretch cluster 硬扛 Raft 延迟；优先 gateway + 本地 R3 + mirror/source。</li></ul>
+<h3 id="27-ack-语义与重投递控制">2.7 Ack 语义与重投递控制</h3>
+<div class="table-wrap"><table><thead><tr><th>ack 策略</th><th>语义</th><th>适用</th></tr></thead><tbody><tr><td><code>AckExplicit</code></td><td>每条消息单独 ack/nak/term</td><td>生产默认，at-least-once</td></tr><tr><td><code>AckAll</code></td><td>ack 某条即确认其之前全部</td><td>批量顺序处理，减少 ack 流量</td></tr><tr><td><code>AckNone</code></td><td>不确认，投递即视为完成</td><td>可丢、只读回放</td></tr><tr><td><code>AckFlowControl</code></td><td>持久化后按流控确认，2.14+</td><td>WorkQueue/Interest 的 mirror/source 内部使用</td></tr></tbody></table></div>
+<ul><li><code>AckWait</code> 默认 30s，超时未 ack 触发重投；<code>BackOff</code> 为每次重投设置独立等待，设置后覆盖 <code>AckWait</code>。<code>MaxDeliver</code> 默认 -1（无限），生产必须设上限，否则毒消息会无限循环。</li><li><code>MaxAckPending</code> 默认 1000，限制单 consumer 未 ack 的消息数；调小形成背压，调大提高吞吐但扩大重复处理窗口。<code>Nak()</code> 立即重投，<code>NakWithDelay(d)</code> 延迟重投，<code>Term()</code> 终止投递并触发 terminated advisory，<code>InProgress()</code> 重置 ack 计时。</li><li><code>AckSync()</code> 等待服务端确认 ack 落盘，成本更高；普通 <code>Ack()</code> 是异步的。</li><li>组合建议：<code>AckExplicit + AckWait 30s + MaxDeliver 5 + BackOff [1s,5s,30s,2m,10m] + MaxAckPending 100~1000</code>。</li></ul>
+<h3 id="28-消费者形态全谱">2.8 消费者形态全谱</h3>
+<div class="table-wrap"><table><thead><tr><th>形态</th><th>游标</th><th>适用</th><th>注意</th></tr></thead><tbody><tr><td>Ephemeral Pull</td><td>不保留</td><td>临时批处理、调试</td><td>断线即丢进度</td></tr><tr><td>Durable Pull</td><td>保留</td><td>生产 worker、批量拉取</td><td>推荐默认</td></tr><tr><td>Push</td><td>保留/临时</td><td>单订阅者、低延迟推送</td><td>背压弱，易慢消费者</td></tr><tr><td>Ordered</td><td>临时</td><td>单写者顺序回放</td><td>自动重建，不能多实例并行</td></tr><tr><td>Priority Group</td><td>保留</td><td>主备/就近故障转移</td><td><code>overflow</code>/<code>pinned_client</code> 需显式 ack；<code>prioritized</code> 不需要</td></tr></tbody></table></div>
+<ul><li><code>MaxAckPending</code> 是 pull 侧背压核心：达到上限后服务端不再投递，直到有 ack 释放额度；<code>MaxWaiting</code> 限制并发 pull 请求数，默认 512。</li><li><code>InactiveThreshold</code> 控制 ephemeral consumer 的回收时间，durable 不因客户端离线删除；Push 的 <code>FlowControl</code> 与 <code>IdleHeartbeat</code> 用于大回放防冲垮客户端，新系统优先 pull。</li><li>多实例共享同一 durable consumer 即竞争消费；需要广播则每个实例独立 consumer 或独立 durable。</li></ul>
+<h3 id="29-账户鉴权与多租户">2.9 账户、鉴权与多租户</h3>
+<ul><li>Account 是隔离边界：subject 空间、JetStream 配额、连接数、导入导出都按账户隔离；User 只是账户内凭据。默认全局账户 <code>$G</code> 适合单机试用，生产显式建账户，并为每个账户单独开 <code>jetstream: enabled</code>。</li><li>凭据形态：user/password、token、NKey（公钥 + 私钥签名 nonce）、JWT（Operator/Account/User 三层，配 <code>nsc</code> 或 <code>nats auth</code>）；subject 级权限用 <code>permissions.publish/subscribe</code> 的 <code>allow/deny</code>，deny 优先。</li><li>系统账户 <code>$SYS</code> 承载服务端事件、监控查询与运维 API，业务账户不应能订阅 <code>$SYS.&gt;</code>。</li><li>跨账户通信只允许显式 <code>exports/imports</code>：stream 导出对应单向订阅，service 导出对应请求响应。</li></ul>
+<pre><code class="lang-conf">system_account: SYS
+accounts {
+  ORDERS {
+    jetstream: enabled
+    users: [
+      {
+        user: order-svc
+        password: "change-me"
+        permissions: {
+          publish:   { allow: ["orders.&gt;"], deny: ["orders.admin.&gt;"] }
+          subscribe: { allow: ["orders.&gt;", "_INBOX.&gt;"] }
+        }
+      }
+    ]
+  }
+  SYS {
+    users: [ { user: sys-admin, password: "change-me" } ]
+  }
+}</code></pre>
+<h3 id="210-安全tlsmtls-与部署暴露面">2.10 安全：TLS、mTLS 与部署暴露面</h3>
+<pre><code class="lang-conf">tls {
+  cert_file: "/etc/nats/server.pem"
+  key_file:  "/etc/nats/server-key.pem"
+  ca_file:   "/etc/nats/ca.pem"
+  verify_and_map: true   # 要求并校验客户端证书，映射为 NATS 用户
+  timeout: 2
+}</code></pre>
+<ul><li>只配 <code>cert_file/key_file/ca_file</code> 是“加密 + 客户端验证服务端”，不要求客户端证书；<code>verify: true</code> 强制客户端证书，<code>verify_and_map: true</code> 进一步把证书 SAN/subject 映射为用户。Cluster route 与 Gateway 始终双向 TLS，同一张证书既要 <code>serverAuth</code> 也要 <code>clientAuth</code>。</li><li>Leaf 的 <code>handshake_first: true</code> 在协议首字节前完成 TLS，适合严格防火墙，迁移期可用 <code>"auto"</code> 兼容旧客户端。证书轮换不会自动生效：替换文件后需 <code>nats-server --signal reload</code>，已有连接继续用旧证书。</li><li>暴露面：<code>4222</code> 无鉴权即等于开放 pub/sub 与 JetStream API；<code>8222</code> 默认无鉴权，<code>/connz</code> 会泄露用户名、subject 与流量。生产只监听内网或加 TLS/反向代理。</li><li>最小权限：业务用户只允许必要的 publish/subscribe；运维 API 只给 <code>$SYS</code> 账户；禁用匿名连接。</li></ul>
+<h3 id="211-可观测性端点事件与追踪">2.11 可观测性：端点、事件与追踪</h3>
+<div class="table-wrap"><table><thead><tr><th>端点</th><th>内容</th><th>常用参数</th></tr></thead><tbody><tr><td><code>/varz</code></td><td>进程、连接数、消息计数、<code>slow_consumers</code></td><td>无</td></tr><tr><td><code>/connz</code></td><td>客户端连接、RTT、订阅、账户/用户</td><td><code>acc</code>、<code>subs</code>、<code>auth</code>、<code>sort</code>、<code>limit</code></td></tr><tr><td><code>/routez</code></td><td>集群路由与 RTT</td><td>无</td></tr><tr><td><code>/jsz</code></td><td>Stream/Consumer 状态、lag、leader</td><td><code>acc</code>、<code>streams</code>、<code>consumers</code></td></tr><tr><td><code>/healthz</code></td><td>健康布尔值</td><td><code>js-enabled-only</code>、<code>js-server-only</code></td></tr></tbody></table></div>
+<ul><li><code>/varz</code> 的 <code>connections</code> 是当前连接，<code>total_connections</code> 是累计值；告警用前者，排查重连风暴看两者差值。<code>$SYS</code> 事件包括 <code>$SYS.ACCOUNT.&lt;account&gt;.CONNECT</code>、<code>.DISCONNECT</code>、<code>$SYS.SERVER.&lt;id&gt;.CLIENT.AUTH.ERR</code>，需系统账户订阅。</li><li>JetStream advisory：<code>$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.&lt;stream&gt;.&lt;consumer&gt;</code>、<code>MSG_TERMINATED</code>、<code>STREAM.QUORUM_LOST</code> 等，适合驱动 DLQ 与告警。</li><li>Prometheus：<code>nats-server -m 8222</code> 只提供 JSON，指标需 <code>prometheus-nats-exporter</code> 抓取后暴露 <code>/metrics</code>，默认 <code>7777</code>；2.11+ 可用 <code>Nats-Trace-Dest</code> 开启消息级追踪，<code>Nats-Trace-Only: true</code> 只追踪不投递。</li><li>关键告警：<code>slow_consumers</code>、consumer lag、<code>/healthz</code> 503、JetStream 磁盘使用率、Raft quorum lost、max-deliveries advisory 速率。</li></ul>
+<hr>
+
 </section>
 <section data-anchor="3-原理速览">
 <h2 id="3-原理速览">3. 原理速览<span class="lvl m">核心</span></h2>
-<ul><li>通信基于自定义 TCP 文本协议（<code>PUB orders.new 5\r\nhello\r\n</code>），实现极简——这是低延迟的来源；</li><li>服务器间（cluster route）使用 gossip 同步订阅兴趣，消息按需转发（<strong>interest-driven</strong>），Core 模式不落盘；</li><li>JetStream 写入路径：请求 → leader 判断（subject 归属）→ Raft 复制到副本 → 文件存储（filestore，消息按块顺序写 + 索引）→ ack 应答；</li><li>每个 stream 在集群内有 leader 节点，写入需多数派确认（与 etcd 类似的 quorum 语义）。</li></ul>
+<h3 id="31-协议与连接生命周期">3.1 协议与连接生命周期</h3>
+<pre><code class="lang-text">S: INFO {"server_id":"N...","version":"2.15.0","max_payload":1048576,"proto":1}\r\n
+C: CONNECT {"verbose":false,"pedantic":false,"lang":"go","version":"1.44.0","headers":true}\r\n
+C: PING\r\n
+S: PONG\r\n
+C: SUB orders.new 1\r\n
+C: PUB orders.new 5\r\nhello\r\n
+S: MSG orders.new 1 5\r\nhello\r\n
+C: HPUB orders.new 18 23\r\nNATS/1.0\r\nX: y\r\n\r\nhello\r\n
+S: -ERR 'Authorization Violation'\r\n</code></pre>
+<ul><li>协议是文本行 + 长度前缀 payload；<code>HPUB/HMSG</code> 携带 headers，<code>#header bytes</code> 与 <code>#total bytes</code> 都必须精确，否则 <code>-ERR Parser Error</code>。</li><li><code>INFO</code> 可在连接期间异步重发，用于下发拓扑变化与 <code>connect_urls</code>；<code>PING/PONG</code> 是双向保活，服务端默认 <code>ping_interval 2m</code>、<code>ping_max 2</code>，无流量且连续失联即断链。</li><li><code>Flush()</code> 等待写缓冲清空并收到 PONG，<code>RTT()</code> 返回最近一次往返时延；重连由 <code>MaxReconnects</code>、<code>ReconnectWait</code>、<code>ReconnectJitter</code> 控制退避，<code>DisconnectErrHandler</code>/<code>ReconnectHandler</code> 做状态切换。</li><li><code>Drain()</code> 先退订、处理在途消息、flush 再关闭；<code>Close()</code> 立即断开。生产关停用 <code>Drain()</code>。</li></ul>
+<h3 id="32-路由与兴趣传播">3.2 路由与兴趣传播</h3>
+<ul><li>Core NATS 是 interest-driven：订阅兴趣在服务器间传播，只有存在下游订阅的 subject 才转发。每个服务器维护订阅表（subject trie + queue group），通配符订阅用 trie 匹配，发布路径只走命中分支。</li><li>Cluster 内 route 全互联；消息从入口服务器转到有订阅的服务器，跨 route 复制次数取决于兴趣分布，不取决于节点总数。</li><li>Queue group 跨服务器时仍是全局选一个成员；入口服务器按兴趣与路由选择转发目标，组越大单成员概率越低。</li><li>Gateway 只在两个 supercluster 都有兴趣时转发，按兴趣摘要聚合，避免全量泛洪；Leaf 只传有跨链路兴趣的 subject，本地发布、本地消费不出链路。</li></ul>
+<h3 id="33-jetstream-的存储与复制">3.3 JetStream 的存储与复制</h3>
+<ul><li>filestore：每个 Stream 一个目录，消息按块顺序写（<code>.blk</code>），索引与元数据在 <code>index.db</code>；写入先追加块，再更新索引。每个 Stream 是一个 Raft 组，集群另有 meta 组管理元数据与放置，leader 处理写入，follower 复制日志。</li><li>R1：leader 写本地 filestore 后即 ack，延迟最低，节点故障即丢数据。R3：leader 追加本地日志 → 复制到 follower → 多数派持久化后提交 → 返回 PubAck，客户端多等一次网络往返，容忍 1 节点故障。</li><li><code>sync: always</code> 每次写入强制 fsync，断电也不丢已 ack 数据，但吞吐显著下降；默认依赖周期 fsync 与副本兜底。</li><li>2.12 起复制流异步刷盘，但 Raft WAL 仍在提交前同步写；2.11 起删除提案也走 Raft，避免副本删除顺序不一致。</li><li>读路径：普通 consumer 从 leader 读；<code>AllowDirect</code> 允许任意副本响应直读，降低 leader 压力但可能读到略旧数据。</li></ul>
+<h3 id="34-去重与-exactly-once-的边界">3.4 去重与 exactly-once 的边界</h3>
+<ul><li>发布去重：消息带 <code>Nats-Msg-Id</code>，服务端在 <code>duplicate_window</code>（默认 2m）内只存第一条，重复发布返回同一 PubAck 但不重复落盘。</li><li>期望条件：<code>Nats-Expected-Stream</code>、<code>Nats-Expected-Last-Sequence</code>、<code>Nats-Expected-Last-Subject-Sequence</code>、<code>Nats-Expected-Last-Msg-Id</code>；不满足即拒绝，Go 对应 <code>WithExpectStream</code>、<code>WithExpectLastSequence</code>、<code>WithExpectLastSequenceForSubject</code>、<code>WithExpectLastMsgID</code>。</li><li>重复窗口是时间边界：超窗重发会再次落盘，重试必须复用同一个 <code>Msg-Id</code>；消费侧 exactly-once 需要“处理 + ack”原子化，NATS 不提供跨业务库事务，通用做法是消费侧幂等表（见 4.9）。</li><li>结论：JetStream 能保证“发布不重复落盘”和“至少一次投递”；端到端 exactly-once 由业务幂等闭合。</li></ul>
 <hr>
 
 </section>
 <section data-anchor="4-使用实战go">
 <h2 id="4-使用实战go">4. 使用实战（Go）<span class="lvl m">实战</span></h2>
 <h3 id="41-core-natspubsub队列组请求响应">4.1 Core NATS：pub/sub、队列组、请求响应</h3>
-<pre><code class="lang-go">nc, _ := nats.Connect(nats.DefaultURL) // nats://127.0.0.1:4222
-defer nc.Drain()
-
-// 订阅
-nc.Subscribe("orders.*", func(m *nats.Msg) {
-    fmt.Printf("收到 %s: %s\n", m.Subject, string(m.Data))
-})
-
-// 发布
-nc.Publish("orders.new", []byte(`{"id":1}`))
-
-// 队列组：同组只有一个收到（水平扩展 worker）
-nc.QueueSubscribe("jobs.email", "email-workers", func(m *nats.Msg) {
-    m.Respond([]byte("done")) // 可选应答
-})
-
-// 请求-响应（超时 2s）
-msg, err := nc.Request("user.get", []byte(`{"id":42}`), 2*time.Second)</code></pre>
-<h3 id="42-jetstream发布与流管理">4.2 JetStream：发布与流管理</h3>
-<pre><code class="lang-go">js, _ := jetstream.New(nc)
-
-// 创建/更新流
-js.CreateStream(context.Background(), jetstream.StreamConfig{
-    Name:     "ORDERS",
-    Subjects: []string{"orders.*"},
-    Storage:  jetstream.FileStorage,  // 文件存储（还有 MemoryStorage）
-    Replicas: 3,                      // R3 集群副本
-    MaxAge:   72 * time.Hour,         // Limits 保留 72h
-})
-
-// 发布（带去重 ID + 消息级 TTL，2.11+）
-js.Publish(context.Background(), "orders.paid", []byte(`{"id":1}`),
-    jetstream.WithMsgID("order-1"),      // 服务端按 MsgID 去重
-    jetstream.WithTTL(10*time.Minute),   // 单条消息 TTL（需流开启 per-message TTL）
-)</code></pre>
-<h3 id="43-jetstream持久消费者生产范式">4.3 JetStream：持久消费者（生产范式）</h3><div class="tip"><b>💡 at-least-once 的公式：</b><span><code>AckExplicitPolicy + Durable</code> —— 进度落在服务端，处理失败 <code>Nak()</code> 触发重投，成功 <code>Ack()</code> 推进位点。</span></div>
-<pre><code class="lang-go">// 创建持久 pull 消费者（相当于 Kafka 消费组 + 订阅过滤合体）
-cons, _ := js.CreateOrUpdateConsumer(context.Background(), "ORDERS",
-    jetstream.ConsumerConfig{
-        Durable:       "billing",
-        FilterSubject: "orders.paid",
-        AckPolicy:     jetstream.AckExplicitPolicy, // at-least-once
-        MaxDeliver:    5,                           // 最多投递 5 次（超过进 DLQ 自建）
-    },
+<pre><code class="lang-go">nc, err := nats.Connect(nats.DefaultURL,
+    nats.MaxReconnects(-1),
+    nats.ReconnectWait(2*time.Second),
 )
-
-// 消费循环
-cc, _ := cons.Consume(func(msg jetstream.Msg) {
-    if err := process(msg); err != nil {
-        msg.Nak() // nak：重新投递
+if err != nil { log.Fatal(err) }
+defer nc.Drain()
+// 广播
+nc.Subscribe("orders.*", func(m *nats.Msg) {
+    log.Printf("event %s: %s", m.Subject, m.Data)
+})
+// 队列组：同名组内只有一个 worker 收到
+nc.QueueSubscribe("jobs.email", "email-workers", func(m *nats.Msg) {
+    defer m.Respond([]byte(`{"ok":true}`))
+    // process...
+})
+// 请求响应，2s 超时
+_, err = nc.Request("user.get", []byte(`{"id":42}`), 2*time.Second)
+if errors.Is(err, nats.ErrNoResponders) {
+    // 服务未注册，快速降级
+}</code></pre>
+<h3 id="42-jetstream发布与流管理">4.2 JetStream：发布与流管理</h3>
+<pre><code class="lang-go">js, err := jetstream.New(nc)
+if err != nil { log.Fatal(err) }
+ctx := context.Background()
+_, err = js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+    Name:        "ORDERS",
+    Subjects:    []string{"orders.&gt;"},
+    Storage:     jetstream.FileStorage,
+    Replicas:    3,
+    Retention:   jetstream.LimitsPolicy,
+    MaxAge:      72 * time.Hour,
+    Duplicates:  2 * time.Minute,
+    AllowMsgTTL: true, // 允许 per-message TTL
+})
+if err != nil { log.Fatal(err) }
+ack, err := js.Publish(ctx, "orders.paid", []byte(`{"id":1}`),
+    jetstream.WithMsgID("order-1"),
+    jetstream.WithMsgTTL(10*time.Minute),
+)
+log.Printf("stream=%s seq=%d duplicate=%v", ack.Stream, ack.Sequence, ack.Duplicate)</code></pre>
+<h3 id="43-jetstream持久消费者生产范式">4.3 JetStream：持久消费者（生产范式）</h3><div class="tip"><b>💡 at-least-once 的公式：</b><span><code>AckExplicitPolicy + Durable</code> —— 进度落在服务端，处理失败 <code>Nak()</code> 触发重投，成功 <code>Ack()</code> 推进位点。</span></div>
+<pre><code class="lang-go">cons, err := js.CreateOrUpdateConsumer(ctx, "ORDERS", jetstream.ConsumerConfig{
+    Durable:       "billing",
+    FilterSubject: "orders.paid",
+    AckPolicy:     jetstream.AckExplicitPolicy,
+    AckWait:       30 * time.Second,
+    MaxDeliver:    5,
+    MaxAckPending: 500,
+    BackOff:       []time.Duration{time.Second, 5 * time.Second, 30 * time.Second},
+})
+if err != nil { log.Fatal(err) }
+cc, err := cons.Consume(func(msg jetstream.Msg) {
+    if err := process(msg.Data()); err != nil {
+        msg.NakWithDelay(5 * time.Second)
         return
     }
-    msg.Ack()     // ack：确认
-})
+    msg.Ack()
+}, jetstream.PullMaxMessages(20))
+if err != nil { log.Fatal(err) }
 defer cc.Stop()</code></pre>
 <h3 id="44-kv一行配置中心">4.4 KV：一行配置中心</h3>
-<pre><code class="lang-go">kv, _ := js.CreateKeyValue(context.Background(), jetstream.KeyValueConfig{
-    Bucket: "app-config",
+<pre><code class="lang-go">kv, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{
+    Bucket:  "app-config",
+    History: 5,
+    TTL:     time.Hour,
 })
-kv.Put(ctx, "db.host", []byte("mysql-1"))
-v, _ := kv.Get(ctx, "db.host")
-watch, _ := kv.Watch(ctx, "db.host")
-for upd := range watch.Updates() { /* 配置热更新 */ }</code></pre>
+if err != nil { log.Fatal(err) }
+if _, err := kv.Put(ctx, "db.host", []byte("mysql-1")); err != nil { log.Fatal(err) }
+entry, err := kv.Get(ctx, "db.host")
+log.Printf("value=%s revision=%d", entry.Value(), entry.Revision())</code></pre>
 <h3 id="45-cli-常用命令">4.5 CLI 常用命令</h3>
 <pre><code class="lang-bash">nats pub orders.new '{"id":1}'
-nats sub 'orders.*'
+nats sub 'orders.&gt;'
 nats request user.get '{"id":42}'
+nats stream add ORDERS --subjects 'orders.&gt;' --storage file --replicas 3 --max-age 72h
+nats stream ls
+nats stream info ORDERS
+nats stream report
+nats consumer add ORDERS billing --filter orders.paid --ack explicit --pull --deliver all
+nats consumer report ORDERS
+nats consumer next ORDERS billing --count 10 --ack
+nats account info
+nats server list
+nats server report jetstream
+nats stream get ORDERS 1
+nats stream view ORDERS</code></pre>
+<h3 id="46-发布确认与失败重试">4.6 发布确认与失败重试</h3>
+<pre><code class="lang-go">const batch = 1000
+futures := make([]jetstream.PubAckFuture, 0, batch)
+for i := 0; i &lt; batch; i++ {
+    f, err := js.PublishAsync("orders.paid", payload(i),
+        jetstream.WithMsgID(fmt.Sprintf("order-%d", i)),
+    )
+    if err != nil { log.Fatal(err) }
+    futures = append(futures, f)
+}
+for _, f := range futures {
+    select {
+    case ack := &lt;-f.Ok():
+        _ = ack
+    case err := &lt;-f.Err():
+        // 记录失败，按同一 Msg-Id 重发
+        log.Printf("publish failed: %v", err)
+    case &lt;-time.After(5 * time.Second):
+        // 超时同样按同一 Msg-Id 重发
+    }
+}
+&lt;-js.PublishAsyncComplete()</code></pre>
+<ul><li>异步发布提高吞吐，但必须在关停前等待 <code>PublishAsyncComplete()</code>，否则缓冲区中的消息会丢；<code>WithPublishAsyncMaxPending</code> 限制在途确认数，防止内存无限增长。</li><li>重发必须复用同一个 <code>Msg-Id</code>，否则去重窗口无法识别为同一条；超窗后重发会再次落盘。</li></ul>
+<h3 id="47-死信队列与重放">4.7 死信队列与重放</h3>
+<pre><code class="lang-go">// 1) 把 max-deliveries advisory 捕获进 DLQ 流
+_, _ = js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+    Name:     "DLQ",
+    Subjects: []string{"$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.&gt;", "dlq.orders"},
+    Storage:  jetstream.FileStorage,
+    Replicas: 3,
+})
+// 2) 消费 advisory，按 stream_seq 取回原消息并转投
+dlq, _ := js.CreateOrUpdateConsumer(ctx, "DLQ", jetstream.ConsumerConfig{
+    Durable:       "dlq-router",
+    FilterSubject: "$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.&gt;",
+    AckPolicy:     jetstream.AckExplicitPolicy,
+})
+_, _ = dlq.Consume(func(msg jetstream.Msg) {
+    var adv struct {
+        Stream    string `json:"stream"`
+        StreamSeq uint64 `json:"stream_seq"`
+    }
+    if err := json.Unmarshal(msg.Data(), &amp;adv); err != nil {
+        msg.Term()
+        return
+    }
+    src, err := js.Stream(ctx, adv.Stream)
+    if err != nil { msg.Nak(); return }
+    raw, err := src.GetMsg(ctx, adv.StreamSeq)
+    if err != nil { msg.Nak(); return }
+    if _, err := js.Publish(ctx, "dlq.orders", raw.Data); err != nil {
+        msg.Nak(); return
+    }
+    msg.Ack()
+})</code></pre>
+<pre><code class="lang-bash"># 全量恢复（同集群/同账户）
+nats stream restore ./orders-backup
+# 单条查看：取回 JSON 后按原 subject 重新发布
+nats stream get ORDERS 42 --json</code></pre>
+<ul><li><code>MaxDeliver</code> 超限后原消息仍在流中（WorkQueue/Interest 可能已被删除）；需要保留原文时给源流加 mirror 或缩短保留窗口。</li><li>advisory 是 Core 发布，订阅者离线会漏，生产先把 advisory 收进 DLQ 流再用 durable consumer 处理；重放前先修消费者代码，否则同一毒消息会再次进入 DLQ。</li></ul>
+<h3 id="48-有序消费与单写者">4.8 有序消费与单写者</h3>
+<pre><code class="lang-go">// ordered consumer：单写者顺序回放，自动重建，不保留游标
+oc, err := js.OrderedConsumer(ctx, "ORDERS", jetstream.OrderedConsumerConfig{
+    FilterSubjects: []string{"orders.&gt;"},
+    DeliverPolicy:  jetstream.DeliverAllPolicy,
+})
+if err != nil { log.Fatal(err) }
+cc, err := oc.Consume(func(msg jetstream.Msg) {
+    // 单线程处理，严禁并发
+    handle(msg.Data())
+})
+if err != nil { log.Fatal(err) }
+defer cc.Stop()</code></pre>
+<ul><li>ordered consumer 是 ephemeral + 自动 ack，适合回放、索引构建、单写者状态机；进程重启后从指定位置重建。</li><li>需要断点续跑时用 durable + <code>MaxAckPending=1</code>，代价是吞吐降到单条串行；多实例并行必须按 key 分区（<code>orders.&lt;shard&gt;.&gt;</code>），每个 shard 一个单写者。</li><li>不要对 ordered consumer 做 <code>Ack</code>/<code>Nak</code>；它不走显式 ack 语义。</li></ul>
+<h3 id="49-消费侧幂等">4.9 消费侧幂等</h3>
+<pre><code class="lang-go">// 去重表：key = 业务幂等键；Create 成功才处理，失败释放
+dedup, err := js.CreateOrUpdateKeyValue(ctx, jetstream.KeyValueConfig{
+    Bucket: "dedup",
+    TTL:    24 * time.Hour,
+})
+if err != nil { log.Fatal(err) }
+handleOnce := func(key string, fn func() error) error {
+    if _, err := dedup.Create(ctx, key, []byte("processing")); err != nil {
+        if errors.Is(err, jetstream.ErrKeyExists) {
+            return nil // 已处理或处理中，直接跳过
+        }
+        return err
+    }
+    if err := fn(); err != nil {
+        _ = dedup.Delete(ctx, key) // 失败释放，允许重试
+        return err
+    }
+    _, err = dedup.Put(ctx, key, []byte("done"))
+    return err
+}
+// revision CAS：读-改-写冲突时重读重试
+casTouch := func(key string) error {
+    for i := 0; i &lt; 3; i++ {
+        e, err := dedup.Get(ctx, key)
+        if err != nil { return err }
+        if _, err := dedup.Update(ctx, key, append(e.Value(), '!'), e.Revision()); err == nil {
+            return nil
+        } else if !errors.Is(err, jetstream.ErrKeyRevisionMismatch) {
+            return err
+        }
+    }
+    return errors.New("revision conflict")
+}</code></pre>
+<ul><li>去重键用业务主键（订单号、消息 ID），不要用随机 UUID；TTL 要覆盖最大重投窗口。</li><li><code>Create</code> 后崩溃会留下 <code>processing</code> 标记，直到 TTL 过期；对长事务要加心跳或缩短 TTL。幂等表本身也是 KV，高频场景改用业务库唯一索引更稳。</li></ul>
+<h3 id="410-请求-响应做微服务">4.10 请求-响应做微服务</h3>
+<pre><code class="lang-go">// 服务端：队列组 + 统一错误载荷
+sub, err := nc.QueueSubscribe("svc.user.get", "user-svc", func(m *nats.Msg) {
+    var req struct{ ID int `json:"id"` }
+    if err := json.Unmarshal(m.Data, &amp;req); err != nil {
+        m.Respond(errorPayload("bad_request", err))
+        return
+    }
+    user, err := repo.Get(req.ID)
+    if err != nil {
+        m.Respond(errorPayload("not_found", err))
+        return
+    }
+    m.Respond(mustJSON(user))
+})
+if err != nil { log.Fatal(err) }
+defer sub.Drain()
+// 客户端：超时 + no responders 降级
+_, err = nc.Request("svc.user.get", body, 800*time.Millisecond)
+switch {
+case errors.Is(err, nats.ErrNoResponders):
+    return cachedUser(id) // 服务未注册，走本地缓存
+case err != nil:
+    return err
+}</code></pre>
+<ul><li>错误载荷统一 <code>{"code":"...","message":"..."}</code>，HTTP/gRPC 网关可直接映射状态码；不同版本用不同 subject 后缀（<code>svc.user.get.v2</code>）灰度。</li><li>超时预算要小于上游超时；重试只在幂等接口上做，并带退避与抖动。</li><li>no responders 是“服务不存在”而不是“处理失败”，应快速失败并触发降级或告警。</li></ul>
+<h3 id="411-kv-进阶cashistory-与-watch">4.11 KV 进阶：CAS、history 与 watch</h3>
+<pre><code class="lang-go">// CAS 更新：失败即重读重试
+func bump(ctx context.Context, kv jetstream.KeyValue, key string) error {
+    for i := 0; i &lt; 5; i++ {
+        e, err := kv.Get(ctx, key)
+        if err != nil { return err }
+        n, _ := strconv.Atoi(string(e.Value()))
+        if _, err := kv.Update(ctx, key, []byte(strconv.Itoa(n+1)), e.Revision()); err == nil {
+            return nil
+        } else if !errors.Is(err, jetstream.ErrKeyRevisionMismatch) {
+            return err
+        }
+    }
+    return errors.New("cas retry exhausted")
+}
+// 历史：按 revision 读取旧值
+if _, err := kv.GetRevision(ctx, "db.host", 3); err != nil { log.Printf("history: %v", err) }
 
-nats stream add ORDERS --subjects 'orders.*' --storage file --replicas 3 --max-age 72h
-nats stream ls &amp;&amp; nats stream info ORDERS
-nats consumer add ORDERS billing --filter orders.paid --ack explicit --durable
-nats consumer report ORDERS            # 看 pending/ack 等状态
-nats server report jetstream           # 集群 JS 健康一览
-nats bench --pub 8 orders.test --size 1KB --msgs 100000   # 压测</code></pre>
+// watch：先快照，再增量；nil 表示初始快照结束
+watchKV := func(kv jetstream.KeyValue) error {
+    w, err := kv.Watch(ctx, "db.&gt;", jetstream.IncludeHistory())
+    if err != nil { return err }
+    defer w.Stop()
+    for {
+        select {
+        case e := &lt;-w.Updates():
+            if e == nil { continue } // 初始快照结束
+            log.Printf("%s=%s rev=%d", e.Key(), e.Value(), e.Revision())
+        case &lt;-ctx.Done():
+            return ctx.Err()
+        }
+    }
+}</code></pre>
+<ul><li><code>Watch</code> 默认先发当前快照；只要增量用 <code>jetstream.UpdatesOnly()</code>，从指定版本续传用 <code>jetstream.ResumeFromRevision(n)</code>。</li><li>history 不是无限审计日志，超过 <code>History</code> 的旧版本会被裁掉；CAS 失败不是异常，是并发冲突，必须重读重试。</li></ul>
+<h3 id="412-object-store">4.12 Object Store</h3>
+<pre><code class="lang-go">store, err := js.CreateOrUpdateObjectStore(ctx, jetstream.ObjectStoreConfig{
+    Bucket:   "assets",
+    Storage:  jetstream.FileStorage,
+    Replicas: 3,
+})
+if err != nil { log.Fatal(err) }
+// 流式上传：客户端按 128 KiB 分片，服务端逐片落流
+f, err := os.Open("invoice.pdf")
+if err != nil { log.Fatal(err) }
+defer f.Close()
+info, err := store.Put(ctx, jetstream.ObjectMeta{
+    Name:        "invoice-1001.pdf",
+    Description: "order invoice",
+}, f)
+if err != nil { log.Fatal(err) }
+log.Printf("size=%d chunks=%d digest=%s", info.Size, info.Chunks, info.Digest)
+// 流式读取：ObjectResult 实现 io.Reader
+obj, err := store.Get(ctx, "invoice-1001.pdf")
+if err != nil { log.Fatal(err) }
+defer obj.Close()
+_, err = io.Copy(dst, obj)</code></pre>
+<ul><li>分片大小默认 128 KiB，可在 <code>ObjectMeta.Opts.ChunkSize</code> 调整；分片过小增加消息数，过大增加单条延迟。</li><li>读取时客户端按元数据顺序拉取分片并做 SHA-256 校验；不支持 S3 的 Range GET、生命周期、桶策略与跨区域复制，适用整对象读写，不适用数据湖与海量小文件。</li></ul>
+<h3 id="413-kubernetes-部署与优雅关闭">4.13 Kubernetes 部署与优雅关闭</h3>
+<pre><code class="lang-yaml"># values.yaml（nats/nats Helm chart 的关键项）
+config:
+  cluster:
+    enabled: true
+    replicas: 3
+  jetstream:
+    enabled: true
+    fileStore:
+      enabled: true
+      pvc:
+        enabled: true
+        size: 100Gi
+        storageClassName: fast-ssd
+  merge:
+    system_account: SYS
+podTemplate:
+  terminationGracePeriodSeconds: 90</code></pre>
+<pre><code class="lang-go">// SIGTERM 后先 Drain，再退出
+sig := make(chan os.Signal, 1)
+signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+&lt;-sig
+_ = nc.Drain() // 退订 + 处理在途 + flush</code></pre>
+<ul><li>用 StatefulSet，每 Pod 独立 PVC；<code>storageClassName</code> 选本地 SSD 或高 IOPS 云盘，不要用共享 NFS。</li><li>readiness 用 <code>/healthz?js-server-only=true</code>，liveness 用 <code>/healthz?js-enabled-only=true</code>；启动慢时加 startupProbe。</li><li><code>GOMEMLIMIT</code> 设为容器内存限制的 80% 左右；NATS 默认倾向使用宿主机内存，不设限易被 OOM kill。</li><li>preStop 先 <code>sleep</code> 让 Service 摘流，再触发应用 <code>Drain()</code>；<code>terminationGracePeriodSeconds</code> ≥ preStop + drain + 20s；滚动升级逐 Pod 保持 quorum，配 PDB <code>minAvailable: 2</code>。</li></ul>
+<h3 id="414-压测与容量规划">4.14 压测与容量规划</h3>
+<pre><code class="lang-bash"># Core 发布：4 个并发发布者，1KB，100 万条
+nats bench orders.bench --pub 4 --size 1024 --msgs 1000000
+# JetStream 文件存储 + R3
+nats bench orders.bench --js --pub 4 --size 1024 --msgs 1000000 \
+  --storage file --replicas 3 --purge
+# Pull 消费回放
+nats bench orders.bench --js --sub 4 --msgs 1000000 --pull</code></pre>
+<ul><li>量级参考（硬件/版本相关）：Core 16B 单节点可达数百万 msgs/s；JetStream file R1 常见十万级 msgs/s；R3 受网络 RTT 与 fsync 影响，吞吐下降、延迟上升。消息越小越受 CPU/系统调用限制，越大越受带宽/磁盘限制，1KB 左右通常是吞吐甜点。</li><li>磁盘：R3 每节点独立本地盘；网络：跨 AZ 的 RTT 直接叠加到 PubAck。</li><li>容量：按 <code>峰值 msg/s × 平均大小 × 保留时长 × 副本数</code> 估算，再留 30% 余量；<code>max_file_store</code> 要显式设置。</li><li>压测必须用与生产相同的 <code>storage</code>、<code>replicas</code>、<code>sync</code>、消息大小与 consumer ack 模式。</li></ul>
 <hr>
 
 </section>
-<section data-anchor="5-nats-21x-版本要点211-起">
-<h2 id="5-nats-21x-版本要点211-起">5. NATS 2.1x 版本要点（2.11 起）<span class="lvl b">版本</span></h2>
-<ul><li><strong>2.15（2026.11）</strong>：当前主线，延续 JetStream 的优先级组、暂停投递与消息追踪能力，重点在稳定性与运维接口；新集群直接上 2.15，2.11 → 2.15 属小版本升级；</li><li><strong>按消息 TTL</strong>：<code>Nats-TTL</code> 头让单条消息独立于流限制过期（ADR-43）；</li><li><strong>分布式消息追踪</strong>：<code>Nats-Trace-Dest</code> 头开启消息级追踪，事件回报 ingress/映射/路由全链路；</li><li><strong>Pull 消费者优先级组</strong>：主备消费者故障转移（pinning/overflow 策略）；</li><li><strong>消费者暂停</strong>：<code>PauseUntil</code>——维护窗口挂起投递，到点自动恢复；</li><li><strong>流摄入限速</strong>：<code>max_buffered_msgs/size</code> 防过载；</li><li><strong><code>cluster_traffic</code> 隔离</strong>：Raft 复制流量可隔离到资产所在 account，避免多租户头阻塞；</li><li>其他：MQTT 3.1.1/5 支持、Windows TPM 密钥存储、配置摘要指纹（<code>-t</code>）。</li></ul>
+<section data-anchor="5-nats-21x-版本要点">
+<h2 id="5-nats-21x-版本要点">5. NATS 2.1x 版本要点<span class="lvl b">版本</span></h2>
+<blockquote><p>版本节奏：2.11（2025-03-19）→ 2.12（2025-09-22）→ 2.13（未发布）→ 2.14（2026-04-30）→ 2.15（2026-09-17）。2.13 被跳过，2.14 是 2.12 的直接后继。</p></blockquote>
+<h3 id="v211">v2.11</h3>
+<ul><li>per-message TTL：<code>Nats-TTL</code> 头，单条消息独立过期；<code>SubjectDeleteMarkerTTL</code> + <code>Nats-Marker-Reason</code> 在 <code>MaxAge</code> 删除最后一条时留标记。</li><li>消费端：pull consumer priority groups（<code>overflow</code>、<code>pinned_client</code>）、<code>PauseUntil</code> / <code>$JS.API.CONSUMER.PAUSE</code>。</li><li>观测：<code>Nats-Trace-Dest</code> / <code>Nats-Trace-Only</code> 消息追踪；<code>-t</code> 生成配置摘要，<code>/varz</code> 暴露 <code>config_digest</code>。</li><li>运维：<code>cluster_traffic</code> 把 Raft 复制流量隔离到资产账户；<code>handshake_first</code> 支持 Leaf TLS-first。限流方面 <code>max_buffered_msgs</code> 默认 10000、<code>max_buffered_size</code> 默认 128MB，超限返回 429 <code>JSStreamTooManyRequests</code>。</li></ul>
+<h3 id="v212">v2.12</h3>
+<ul><li><code>AllowAtomicPublish</code>：批量消息全有或全无。</li><li><code>AllowMsgCounter</code>：subject 级分布式计数器（CRDT），可镜像/聚合。</li><li><code>AllowMsgSchedules</code>：延迟消息调度；新 <code>prioritized</code> pull 策略在本地无拉取时立即让远端接管。</li><li><code>server_metadata</code>、mirror 提升为主流、offline assets、<code>connect_backoff</code>、strict JetStream API 默认开启。</li></ul>
+<h3 id="v213">v2.13</h3>
+<ul><li>未发布。官方版本表标注 <code>Skipped / Never released</code>，不要在生产中寻找该版本。</li></ul>
+<h3 id="v214">v2.14</h3>
+<ul><li><code>AllowBatchPublish</code>：快速批量发布，边到边持久化 + 流控，支持 <code>gap:fail</code> / <code>gap:ok</code>。</li><li><code>AllowMsgSchedules</code> 扩展：<code>@every</code>、cron、按 subject 采样。</li><li>WorkQueue/Interest 的 mirror/source 可靠性修复，新增 <code>AckFlowControl</code> ack 策略。</li><li>Consumer reset API、<code>feature_flags</code>、<code>traceparent</code> 不再被改写、<code>sync: always</code> 批量同步优化；leafnode remote 可热重载，filestore I/O 错误会冻结流并反映到 health check，新增 Raft overrun 保护。</li></ul>
+<h3 id="v215">v2.15</h3>
+<ul><li>desired-state metalayer：stream/consumer 扩缩、搬移、增删 peer 走期望状态协调（ADR-62）。</li><li>evacuate 端点：批量把资产迁出待下线节点；metalayer rescue 用于灾难恢复降 quorum（ADR-61）。</li><li>每 Stream 默认 consumer 上限 1000，可用 <code>max_consumers</code> 或 <code>default_max_consumers</code> 调整。</li><li>Stream backup/restore v2：备份格式可由 CLI 解析，支持内存流（ADR-63）；可取消 stream move，复制流 <code>sync: always</code> 批量同步，<code>js_raft_delete_range</code> 默认开启。</li></ul>
 <hr>
 
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2><div class="danger"><b>🚫 事故率最高的一条：</b><span>把 Core NATS 当可靠队列用（<code>nc.Publish</code> 发关键消息）。Core 是 at-most-once 的总线，任何"不能丢"的消息都必须走 <code>js.Publish</code>。</span></div>
-<ol><li><strong>Core NATS 无持久化</strong>：直接用 <code>nc.Publish</code> 发关键业务消息而没接 JetStream，订阅者一掉线消息就没了——可靠性需求一律 <code>js.Publish</code>；</li><li><strong>消费者忘配 durable</strong>：非持久消费者断线即丢进度，重连从头/最新开始，可能漏消息；</li><li><strong>FilterSubject 别省</strong>：消费者不配过滤会吃进整个流，挤占带宽与处理能力；</li><li><strong>一个流装天下</strong>：不同域（订单/工具调用/审计）分流建 stream——保留策略、副本数、TTL 需求不同；</li><li><strong>ack 忘记调</strong>：ack explicit 下不 ack 会触发 <code>MaxDeliver</code> 上限内的反复投递，处理失败要显式 <code>Nak()</code>/<code>Term()</code>；</li><li><strong>重试与死信要自建</strong>：<code>MaxDeliver</code> 超限后消息停止投递，标准做法是建 <code>DLQ.&lt;domain&gt;</code> 流 + republish/转发；</li><li><strong>流副本数</strong>：单节点（R1）磁盘坏 = 数据丢，生产 R3；</li><li><strong>监控</strong>：<code>/healthz</code>（带 <code>js=true</code> 检查 JetStream）、Prometheus 指标（<code>-m 8222</code> 或专用 7777 端口导出）。</li></ol>
+<p><strong>可靠性</strong></p>
+<ol><li><strong>症状</strong>：订阅者重启期间消息丢失。<strong>根因</strong>：把 <code>nc.Publish</code> 当可靠队列，Core NATS 是 at-most-once。<strong>对策</strong>：关键路径改 <code>js.Publish</code> 并等待 PubAck。</li><li><strong>症状</strong>：单节点磁盘故障后数据全丢。<strong>根因</strong>：Stream 用默认 <code>Replicas: 1</code>。<strong>对策</strong>：生产 R3，至少 3 个 JetStream 节点。</li><li><strong>症状</strong>：发布端以为成功，实际未落盘。<strong>根因</strong>：忽略 <code>Publish</code> 返回的 error 或未等待 PubAck。<strong>对策</strong>：同步发布检查 error，异步发布收集 <code>PubAckFuture</code> 并在关停前 <code>PublishAsyncComplete()</code>。</li><li><strong>症状</strong>：写入突然被拒。<strong>根因</strong>：未设 <code>MaxBytes/max_file_store</code> 或磁盘满。<strong>对策</strong>：显式设置上限、监控磁盘、配置 <code>Discard New</code> 与告警。</li></ol>
+<p><strong>消费语义</strong></p>
+<ol><li><strong>症状</strong>：消息反复投递。<strong>根因</strong>：<code>AckExplicit</code> 下忘记 <code>Ack()</code>，或处理时间超过 <code>AckWait</code>。<strong>对策</strong>：确保每条路径都 ack；长任务用 <code>InProgress()</code> 续期。</li><li><strong>症状</strong>：毒消息无限循环。<strong>根因</strong>：<code>MaxDeliver</code> 为默认 -1，无 <code>BackOff</code>。<strong>对策</strong>：设 <code>MaxDeliver</code> 与退避，超限转 DLQ。</li><li><strong>症状</strong>：重启后重复消费或漏消费。<strong>根因</strong>：使用 ephemeral consumer。<strong>对策</strong>：生产用命名 durable consumer。</li><li><strong>症状</strong>：一个 consumer 吃掉整条流。<strong>根因</strong>：未设 <code>FilterSubject</code>，或 WorkQueue 下过滤器重叠。<strong>对策</strong>：按域过滤；WorkQueue 保证 consumer 过滤器互斥；不同保留需求拆流。</li></ol>
+<p><strong>集群运维</strong></p>
+<ol><li><strong>症状</strong>：集群失去 quorum。<strong>根因</strong>：只用 2 个 JetStream 节点，或同时重启多数节点。<strong>对策</strong>：3/5 节点，滚动升级，PDB 保护。</li><li><strong>症状</strong>：跨地域写入延迟高。<strong>根因</strong>：stretch cluster 把 Raft 复制跨 AZ/Region。<strong>对策</strong>：本地 R3 + gateway，跨域用 mirror/source 异步复制。</li><li><strong>症状</strong>：升级后 stream 卡住。<strong>根因</strong>：混合版本期间执行了搬移/扩缩。<strong>对策</strong>：升级完成后再做 move/scale；2.15 从 2.14.7+ 升级。</li><li><strong>症状</strong>：监控缺失或端口泄露。<strong>根因</strong>：未开 <code>-m 8222</code>，或把 8222 暴露公网。<strong>对策</strong>：开监控但只监听内网；抓 <code>/jsz</code> lag、<code>slow_consumers</code>、<code>/healthz</code>。</li></ol>
+<p><strong>安全</strong></p>
+<ol><li><strong>症状</strong>：任何人都能 pub/sub。<strong>根因</strong>：4222 无鉴权、未配账户。<strong>对策</strong>：启用 accounts/users 或 JWT，禁用匿名。</li><li><strong>症状</strong>：租户互相看到数据。<strong>根因</strong>：所有业务共用 <code>$G</code>。<strong>对策</strong>：一租户一 Account，按需 exports/imports。</li><li><strong>症状</strong>：凭据泄露后可操作全量 subject。<strong>根因</strong>：权限用 <code>&gt;</code> 通配。<strong>对策</strong>：按前缀最小授权，deny 敏感 subject。</li><li><strong>症状</strong>：客户端 TLS 正常但集群路由失败。<strong>根因</strong>：只配了客户端 <code>tls</code>，route/gateway 仍明文，或证书缺 <code>clientAuth</code>。<strong>对策</strong>：为 <code>cluster/gateway</code> 单独配 TLS，证书同时含 <code>serverAuth</code> 与 <code>clientAuth</code>。</li></ol>
 <hr>
 
 </section>
 <section data-anchor="7-选型对比">
 <h2 id="7-选型对比">7. 选型对比<span class="lvl a">决策</span></h2><div class="tip"><b>💡 一句话：</b><span><b>内网总线 / RPC / 轻量持久化选 NATS；大数据管道与流处理生态选 Kafka</b>。两者也可共存（边缘 NATS 汇聚到中心 Kafka）。</span></div>
-<div class="table-wrap"><table><thead><tr><th>维度</th><th>NATS (Core)</th><th>NATS JetStream</th><th>Kafka</th><th>RabbitMQ</th></tr></thead><tbody><tr><td>交付语义</td><td>at-most-once</td><td>at-least/exactly-once</td><td>at-least/exactly-once</td><td>at-least-once</td></tr><tr><td>持久化/回放</td><td>无</td><td>有（文件/Raft 副本）</td><td>有（强项）</td><td>弱</td></tr><tr><td>运维成本</td><td>极低</td><td>低</td><td>中</td><td>低</td></tr><tr><td>请求响应/RPC</td><td>原生</td><td>—</td><td>不适合</td><td>RPC 模式</td></tr><tr><td>吞吐天花板</td><td>极高（无落盘）</td><td>高</td><td>极高</td><td>中</td></tr><tr><td>生态（连接器/流处理）</td><td>少</td><td>少</td><td>极丰富</td><td>中</td></tr></tbody></table></div>
-<p>一句话：<strong>内网总线/RPC/轻量持久化选 NATS；大数据管道与流处理生态选 Kafka</strong>。两者也可共存（边缘 NATS 汇聚到中心 Kafka）。</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>NATS Core</th><th>NATS JetStream</th><th>Kafka</th><th>RabbitMQ</th><th>Pulsar</th><th>Redis Streams</th></tr></thead><tbody><tr><td>交付语义</td><td>at-most-once</td><td>at-least-once / 发布去重</td><td>at-least-once / 事务 exactly-once</td><td>at-least-once</td><td>at-least-once / exactly-once</td><td>at-least-once</td></tr><tr><td>持久化/回放</td><td>无</td><td>有（文件/Raft 副本）</td><td>有（强项）</td><td>弱</td><td>有（分层存储）</td><td>有（受 Redis 约束）</td></tr><tr><td>运维成本</td><td>极低</td><td>低</td><td>中</td><td>低</td><td>高</td><td>低</td></tr><tr><td>请求响应/RPC</td><td>原生</td><td>可用 Core 层</td><td>不适合</td><td>RPC 模式</td><td>需封装</td><td>弱</td></tr><tr><td>吞吐天花板</td><td>极高（无落盘）</td><td>高</td><td>极高</td><td>中</td><td>高</td><td>中</td></tr><tr><td>生态（连接器/流处理）</td><td>少</td><td>少</td><td>极丰富</td><td>中</td><td>中</td><td>少</td></tr></tbody></table></div>
+<p><strong>什么情况下不要选 NATS</strong></p>
+<ul><li>需要成熟的流处理生态（Kafka Streams、Flink Connector、Schema Registry）与超大规模数据管道。</li><li>需要存算分离、分层存储、跨地域无限保留与强多租户配额（Pulsar 更合适）。</li><li>需要复杂 Exchange 路由、延迟插件、成熟管理界面与大量现成插件（RabbitMQ 更合适）。</li><li>已经重度使用 Redis，只需要轻量 Stream 且能接受其持久化边界。</li><li>需要 S3 级对象存储、数据湖、CDN 直出或海量小文件。</li><li>团队无法接受“无内置 DLQ、无跨流事务”，也不愿在应用侧补幂等与重放逻辑。</li></ul>
+<p>一句话：<strong>内网总线/RPC/轻量持久化选 NATS；大数据管道与流处理生态选 Kafka</strong>。两者可共存：边缘 NATS 汇聚，中心 Kafka 做数据湖入口。</p>
 </section>
 <footer>由 <code>tools/build_html.py</code> 从同名 Markdown 生成 · Markdown 为唯一真源 · open-guide</footer>
 </main>
@@ -666,7 +1005,7 @@ nats bench --pub 8 orders.test --size 1KB --msgs 100000   # 压测</code></pre>
       return m;
     });
   });
-  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua"};
+  var labels = {"go": "Go", "bash": "Shell", "sh": "Shell", "shell": "Shell", "yaml": "YAML", "yml": "YAML", "json": "JSON", "js": "JavaScript", "javascript": "JavaScript", "protobuf": "Protobuf", "proto": "Protobuf", "python": "Python", "text": "Text", "txt": "Text", "conf": "Config", "toml": "TOML", "sql": "SQL", "dockerfile": "Dockerfile", "promql": "PromQL", "gitignore": "Gitignore", "ini": "INI", "logql": "LogQL", "alloy": "Alloy", "nginx": "Nginx", "graphql": "GraphQL", "lua": "Lua", "flux": "Flux"};
   document.querySelectorAll('pre code[class^="lang-"]').forEach(function(b){
     var lang = (b.className.match(/lang-([\w+-]+)/) || [])[1];
     var label = labels[lang] || lang.toUpperCase();
