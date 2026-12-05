@@ -171,7 +171,50 @@ gtid_mode                = ON
 enforce_gtid_consistency = ON
 binlog_expire_logs_seconds = 604800   # 7 天，必须大于「最长可接受停机时间」</code></pre>
 <p>两个容易漏的参数：<code>binlog_row_image=MINIMAL</code> 只记主键和被修改列，<code>before</code> 里没有未变的列，下游无法构造完整旧文档（<code>NOBLOB</code> 会省略未改的 TEXT/BLOB），要审计或全量同步必须 <code>FULL</code>；<code>binlog_row_metadata=FULL</code> 让 binlog 自带列名、类型、精度（8.0.1+），否则 Debezium 只能靠 DDL 历史推断，遇到不支持的语法更容易出错。</p>
-<h3 id="32-快照与增量的衔接位点一致性与那把全局锁">3.2 快照与增量的衔接：位点、一致性与那把全局锁</h3>
+<h3 id="32-快照与增量的衔接位点一致性与那把全局锁">3.2 快照与增量的衔接：位点、一致性与那把全局锁</h3><div class="figure">
+  <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="cd1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+      <marker id="cd1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="cd1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">快照与增量的衔接：锁、位点与一致性快照的先后顺序</text>
+    <text x="170" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">CDC 连接器</text>
+    <text x="470" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">MySQL</text>
+    <text x="760" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">下游（Kafka / 表）</text>
+    <line x1="170" y1="64" x2="170" y2="362" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="470" y1="64" x2="470" y2="362" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="760" y1="64" x2="760" y2="362" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <rect x="462" y="88" width="16" height="100" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+    <text x="490" y="140" font-size="10.5" fill="#92400e">全局锁窗口（T0–T2，几十毫秒）</text>
+    <text x="30" y="104" font-size="11" fill="#475569">T0</text>
+    <line x1="170" y1="100" x2="458" y2="100" stroke="#2563eb" stroke-width="1.6" marker-end="url(#cd1b)"/>
+    <text x="314" y="92" text-anchor="middle" font-size="10.5" fill="#1e40af">FLUSH TABLES WITH READ LOCK</text>
+    <text x="30" y="144" font-size="11" fill="#475569">T1</text>
+    <line x1="170" y1="140" x2="458" y2="140" stroke="#2563eb" stroke-width="1.6" marker-end="url(#cd1b)"/>
+    <text x="314" y="132" text-anchor="middle" font-size="10.5" fill="#1e40af">SHOW BINARY LOG STATUS → file,pos / gtid_executed</text>
+    <text x="30" y="184" font-size="11" fill="#475569">T2</text>
+    <line x1="470" y1="180" x2="178" y2="180" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#cd1a)"/>
+    <text x="324" y="172" text-anchor="middle" font-size="10.5" fill="#92400e">UNLOCK TABLES（锁到此释放）</text>
+    <text x="30" y="224" font-size="11" fill="#475569">T3</text>
+    <line x1="170" y1="220" x2="458" y2="220" stroke="#2563eb" stroke-width="1.6" marker-end="url(#cd1b)"/>
+    <text x="314" y="212" text-anchor="middle" font-size="10.5" fill="#1e40af">START TRANSACTION WITH CONSISTENT SNAPSHOT</text>
+    <text x="30" y="264" font-size="11" fill="#475569">T4</text>
+    <line x1="470" y1="260" x2="178" y2="260" stroke="#64748b" stroke-width="1.6" marker-end="url(#cd1g)"/>
+    <text x="324" y="252" text-anchor="middle" font-size="10.5" fill="#475569">分块 SELECT 每张表（快照读，不再持全局锁）</text>
+    <line x1="170" y1="290" x2="752" y2="290" stroke="#0f766e" stroke-width="1.6" marker-end="url(#cd1g)"/>
+    <text x="460" y="282" text-anchor="middle" font-size="10.5" fill="#134e4a">op=r 快照事件</text>
+    <text x="30" y="324" font-size="11" fill="#475569">T5</text>
+    <line x1="470" y1="320" x2="178" y2="320" stroke="#64748b" stroke-width="1.6" marker-end="url(#cd1g)"/>
+    <text x="324" y="312" text-anchor="middle" font-size="10.5" fill="#475569">从 T1 记录的位点开始读 binlog</text>
+    <line x1="170" y1="350" x2="752" y2="350" stroke="#0f766e" stroke-width="1.6" marker-end="url(#cd1g)"/>
+    <text x="460" y="342" text-anchor="middle" font-size="10.5" fill="#134e4a">op=c/u/d 增量事件</text>
+    <text x="30" y="388" font-size="11" fill="#475569">锁只覆盖 T0–T2，不锁整个快照；snapshot.lock.timeout.ms 默认 10s，拿不到锁就让快照失败重试。</text>
+    <text x="30" y="408" font-size="11" fill="#475569">位点用 GTID（gtid_mode=ON）才能在主从切换后续上；file+pos 在新主库上会直接错位。</text>
+    <text x="30" y="428" font-size="11" fill="#475569">快照读到的行可能比随后重放的 binlog 事件更新 → 下游按 ts_ms / version 单调覆盖，丢弃旧事件。</text>
+  </svg>
+  <figcaption>读位点与确定快照起点必须在同一个锁窗口内完成；快照过程本身不再持锁</figcaption>
+</div>
 <p>CDC 冷启动要回答两个问题：<strong>历史数据怎么拿</strong>、<strong>从哪个位点开始追增量</strong>。两者必须对得上，否则中间会丢一段或重一段。</p>
 <pre><code class="lang-text">T0  FLUSH TABLES WITH READ LOCK          -- 只在这一步持锁
 T1  SHOW BINARY LOG STATUS（8.4+；旧版 SHOW MASTER STATUS）→ file, pos, gtid_executed
@@ -476,7 +519,40 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 curl -s -X DELETE localhost:8083/connectors/inventory-connector
 # 共享 Connect 集群禁止删 connect-offsets；换新连接器名 + 新 topic.prefix 更安全</code></pre>
 <p>下游一律按主键 upsert 去重；不要用 <code>SET GLOBAL gtid_purged</code> 把缺失区间标成已执行，能启动但变更永久消失。</p>
-<h3 id="47-位点失效与重放kafka-offset-不是-binlog-位点">4.7 位点失效与重放：Kafka offset 不是 binlog 位点</h3>
+<h3 id="47-位点失效与重放kafka-offset-不是-binlog-位点">4.7 位点失效与重放：Kafka offset 不是 binlog 位点</h3><div class="figure">
+  <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="cd2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">四层位点：谁表示什么、失效后怎么办</text>
+    <rect x="30" y="80" width="190" height="76" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="125" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">① 源库 binlog</text>
+    <text x="125" y="124" text-anchor="middle" font-size="10" fill="#1e3a8a">file + pos / GTID set</text>
+    <text x="125" y="144" text-anchor="middle" font-size="10" fill="#1e3a8a">失效：轮转、purge、主从切换</text>
+    <rect x="240" y="80" width="190" height="76" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="335" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#134e4a">② connector offset</text>
+    <text x="335" y="124" text-anchor="middle" font-size="10" fill="#115e59">connect-offsets</text>
+    <text x="335" y="144" text-anchor="middle" font-size="10" fill="#115e59">失效：删连接器、清内部 topic</text>
+    <rect x="450" y="80" width="190" height="76" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="545" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">③ consumer offset</text>
+    <text x="545" y="124" text-anchor="middle" font-size="10" fill="#92400e">__consumer_offsets</text>
+    <text x="545" y="144" text-anchor="middle" font-size="9.5" fill="#92400e">失效：rebalance、reset、retention</text>
+    <rect x="660" y="80" width="190" height="76" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="755" y="102" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">④ 下游表</text>
+    <text x="755" y="124" text-anchor="middle" font-size="10" fill="#065f46">version + src_ts_ms</text>
+    <text x="755" y="144" text-anchor="middle" font-size="10" fill="#065f46">条件覆盖，旧事件丢弃</text>
+    <line x1="220" y1="118" x2="236" y2="118" stroke="#64748b" stroke-width="1.6" marker-end="url(#cd2g)"/>
+    <line x1="430" y1="118" x2="446" y2="118" stroke="#64748b" stroke-width="1.6" marker-end="url(#cd2g)"/>
+    <line x1="640" y1="118" x2="656" y2="118" stroke="#64748b" stroke-width="1.6" marker-end="url(#cd2g)"/>
+    <rect x="30" y="180" width="820" height="48" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="440" y="201" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">connector offset 前进 ≠ 下游处理完；下游提交 offset ≠ 业务已落库</text>
+    <text x="440" y="219" text-anchor="middle" font-size="10.5" fill="#991b1b">提交早于业务会丢，晚于业务会重</text>
+    <text x="30" y="258" font-size="11" fill="#475569">稳定去重键：(table, pk, version) 优先，其次 source.ts_ms，再次 source.gtid；不能用 offset 去重。</text>
+    <text x="30" y="280" font-size="11" fill="#475569">重做快照、重启、rebalance 都会让同一条变更以不同 offset 出现多次。</text>
+    <text x="30" y="302" font-size="11" fill="#475569">消费者先落库再提交 offset；tombstone 正常消费，版本回退直接忽略。</text>
+  </svg>
+  <figcaption>四层位点各自独立失效，重放是否安全取决于最右一层的幂等覆盖</figcaption>
+</div>
 <div class="table-wrap"><table><thead><tr><th>位点</th><th>存在哪</th><th>表示什么</th><th>失效方式</th></tr></thead><tbody><tr><td>binlog file + pos</td><td>源库 binlog</td><td>单文件字节偏移</td><td>轮转、purge、主从切换</td></tr><tr><td>GTID set</td><td><code>gtid_executed</code></td><td>已提交事务集合</td><td>purge 后缺口</td></tr><tr><td>connector offset</td><td><code>connect-offsets</code></td><td>连接器读到源的哪里</td><td>删连接器、清内部 topic</td></tr><tr><td>consumer offset</td><td><code>__consumer_offsets</code></td><td>下游读到 Kafka 的哪里</td><td>rebalance、reset、retention</td></tr></tbody></table></div>
 <p>连接器 offset 前进不代表下游处理完，下游提交也不代表业务落库；提交早于业务会丢，晚于业务会重。同一条变更可能以不同 offset 出现多次（重做快照、重启、rebalance），<strong>不能用 offset 去重</strong>。稳定键按 <code>(table, pk, version)</code> 优先，其次 <code>source.ts_ms</code>，再次 <code>source.gtid</code>。</p>
 <p>下游表带 <code>version</code> 与 <code>src_ts_ms</code>，更新时条件覆盖，老事件自然被丢弃：</p>

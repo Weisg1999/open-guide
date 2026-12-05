@@ -179,7 +179,45 @@
 </section>
 <section data-anchor="3-核心概念与原理">
 <h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
-<h3 id="31-告警生命周期状态机与滞后">3.1 告警生命周期：状态机与滞后</h3>
+<h3 id="31-告警生命周期状态机与滞后">3.1 告警生命周期：状态机与滞后</h3><div class="figure">
+  <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="al1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="al1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">告警判定状态机：for、恢复与抖动</text>
+    <rect x="30" y="90" width="170" height="52" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="115" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#334155">Inactive</text>
+    <text x="115" y="131" text-anchor="middle" font-size="10" fill="#64748b">条件未成立</text>
+    <rect x="250" y="90" width="170" height="52" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="335" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#92400e">Pending</text>
+    <text x="335" y="131" text-anchor="middle" font-size="10" fill="#92400e">成立但未满 for，不通知</text>
+    <rect x="470" y="90" width="170" height="52" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="555" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991b1b">Firing</text>
+    <text x="555" y="131" text-anchor="middle" font-size="10" fill="#991b1b">已通知，进入收敛与路由</text>
+    <rect x="690" y="90" width="160" height="52" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="770" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">Resolved</text>
+    <text x="770" y="131" text-anchor="middle" font-size="10" fill="#065f46">恢复通知，回到未激活</text>
+    <line x1="200" y1="116" x2="246" y2="116" stroke="#64748b" stroke-width="1.6" marker-end="url(#al1g)"/>
+    <text x="223" y="80" text-anchor="middle" font-size="10.5" fill="#64748b">条件成立</text>
+    <line x1="420" y1="116" x2="466" y2="116" stroke="#d97706" stroke-width="1.6" marker-end="url(#al1a)"/>
+    <text x="443" y="80" text-anchor="middle" font-size="10.5" fill="#92400e">持续满 for</text>
+    <line x1="640" y1="116" x2="686" y2="116" stroke="#64748b" stroke-width="1.6" marker-end="url(#al1g)"/>
+    <text x="663" y="80" text-anchor="middle" font-size="10.5" fill="#64748b">条件不再成立</text>
+    <path d="M335 142 V186 H115 V146" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#al1g)"/>
+    <text x="225" y="178" text-anchor="middle" font-size="10.5" fill="#64748b">for 内恢复 → 静默丢弃，不告警</text>
+    <rect x="30" y="206" width="410" height="48" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="235" y="226" text-anchor="middle" font-size="10.5" fill="#475569">keep_firing_for：恢复后继续保留一段时间再发 resolved</text>
+    <text x="235" y="244" text-anchor="middle" font-size="10.5" fill="#475569">用于压制 flapping（反复触发 / 恢复）</text>
+    <rect x="460" y="206" width="390" height="48" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="655" y="226" text-anchor="middle" font-size="10.5" fill="#475569">抑制 / 静默：只影响是否通知</text>
+    <text x="655" y="244" text-anchor="middle" font-size="10.5" fill="#475569">不改变判定状态，状态机照常运转</text>
+    <text x="30" y="288" font-size="11" fill="#475569">for 是滞后：Pending 期间不发通知，避免瞬时抖动直接 page；for 太短噪声大，太长又错过真故障。</text>
+    <text x="30" y="310" font-size="11" fill="#475569">恢复必须有 resolved 通知，否则值班人无法判断问题是否真的结束。</text>
+    <text x="30" y="332" font-size="11" fill="#475569">状态机只负责判定；分组、抑制、路由、升级都发生在通知层，不要用静默掩盖判定问题。</text>
+  </svg>
+  <figcaption>判定与通知分离：状态机决定「是否成立」，通知层决定「是否打扰谁」</figcaption>
+</div>
 <p>Prometheus 规则实例有 inactive → pending → firing 三态；resolved 是通知侧对事件结束的表达，由 endsAt 落在当前时刻之前表示。条件满足进入 pending，连续满足且超过 for 才 firing；条件短暂消失退回 inactive，持续消失才 resolved。</p>
 <ul><li>for：首次命中到 firing 的等待期，期间为 pending，不发通知，用于过滤瞬时毛刺。</li><li>keep_firing_for：for 的镜像，条件最后一次满足后继续保持 firing，对抗 flapping 与缺数据导致的假恢复。</li><li>连续次数与持续时间必须同时表达：只看「持续 5 分钟」而评估周期 5 分钟，中间抖动一次就重新计时；只看「连续 3 次」则与采样节奏强耦合。</li></ul>
 <p>经验取值：for 至少覆盖 2 个评估周期；keep_firing_for 取 for 的 1～2 倍。两者均为经验值，以业务容忍度为准。</p>

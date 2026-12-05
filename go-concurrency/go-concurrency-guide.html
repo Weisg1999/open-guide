@@ -395,7 +395,34 @@ func main() {
 <h3 id="45-syncpoolatomic-与检测">4.5 sync.Pool、atomic 与检测</h3>
 <p><code>sync.Pool</code> 只解决「短命对象的分配压力」，不承担缓存职责——每次 GC 都会清空（Go 1.13 起保留两个周期）。用法三条：<code>Get</code> 后当脏对象处理先 <code>Reset</code>；<code>Put</code> 之前不要继续持有引用；取出的大对象若返回给调用方，<strong>必须拷贝</strong>（Pool 里的实例随时会被别人取走）。<code>sync/atomic</code> 的适用边界是<strong>单个变量的读写</strong>：计数器用 <code>atomic.Int64</code>，无锁读配置用 <code>atomic.Pointer[T]</code>；一旦涉及「多个字段要保持一致」，就必须退回 mutex，原子操作组合不出事务。</p>
 <p>检测三件套：<code>go test -race -count=1 ./...</code>（CI 常态；需 cgo 工具链、慢 2~20 倍，不要带到生产）、<code>go vet ./...</code>（抓 <code>copylocks</code> 复制锁与 <code>lostcancel</code> 漏调 cancel）、<code>pprof</code> 的 <code>/debug/pprof/goroutine?debug=2</code>（看全部 goroutine 栈）。</p>
-<h3 id="46-goroutine-泄漏四类">4.6 goroutine 泄漏四类</h3>
+<h3 id="46-goroutine-泄漏四类">4.6 goroutine 泄漏四类</h3><div class="figure">
+  <svg viewBox="0 0 880 370" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">goroutine 泄漏四类：卡在哪一行、栈顶长什么样</text>
+    <rect x="30" y="70" width="400" height="104" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="48" y="94" font-size="12" font-weight="700" fill="#991b1b">① 阻塞发送</text>
+    <text x="48" y="116" font-size="10.5" fill="#991b1b">栈顶帧：chan send</text>
+    <text x="48" y="136" font-size="10.5" fill="#991b1b">复现：无缓冲或满缓冲 ch &lt;- v，接收方已退出</text>
+    <text x="48" y="156" font-size="10.5" fill="#991b1b">修法：发送包一层 select + ctx.Done()</text>
+    <rect x="450" y="70" width="400" height="104" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="468" y="94" font-size="12" font-weight="700" fill="#92400e">② 永不关闭的接收</text>
+    <text x="468" y="116" font-size="10.5" fill="#92400e">栈顶帧：chan receive</text>
+    <text x="468" y="136" font-size="10.5" fill="#92400e">复现：for range ch，上游忘记 close</text>
+    <text x="468" y="156" font-size="10.5" fill="#92400e">修法：明确唯一关闭方，defer close(out)</text>
+    <rect x="30" y="190" width="400" height="104" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="48" y="214" font-size="12" font-weight="700" fill="#1e40af">③ context 未取消</text>
+    <text x="48" y="236" font-size="10.5" fill="#1e3a8a">栈顶帧：ctx.Done / select</text>
+    <text x="48" y="256" font-size="10.5" fill="#1e3a8a">复现：WithTimeout 返回的 cancel 被丢弃</text>
+    <text x="48" y="276" font-size="10.5" fill="#1e3a8a">修法：派生下一行立刻 defer cancel()</text>
+    <rect x="450" y="190" width="400" height="104" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.2"/>
+    <text x="468" y="214" font-size="12" font-weight="700" fill="#5b21b6">④ ticker 未 Stop</text>
+    <text x="468" y="236" font-size="10.5" fill="#5b21b6">栈顶帧：runtime.gopark（定时器）</text>
+    <text x="468" y="256" font-size="10.5" fill="#5b21b6">复现：循环退出但 *time.Ticker 继续触发</text>
+    <text x="468" y="276" font-size="10.5" fill="#5b21b6">修法：defer t.Stop()</text>
+    <text x="30" y="324" font-size="11" fill="#475569">四段都能编译、都不 panic —— 泄漏最麻烦的地方是静默，只能靠证据发现。</text>
+    <text x="30" y="346" font-size="11" fill="#475569">压测结束或请求返回后抓 goroutine 快照，debug=1 按栈聚合，第一行就是「这种栈有多少个」。</text>
+  </svg>
+  <figcaption>按栈顶帧分类，能把「goroutine 涨了」直接翻译成「哪一行没写对」</figcaption>
+</div>
 <p>泄漏是「已无业务意义、却仍被 runtime 引用」：栈不回收，还被 GC 扫描，栈上逃逸的对象一起被带住。按「卡在哪一行」分四类，每类都有稳定可辨的栈顶：</p>
 <div class="table-wrap"><table><thead><tr><th>类型</th><th>栈顶帧</th><th>最小复现</th><th>修法</th></tr></thead><tbody><tr><td>阻塞发送</td><td><code>chan send</code></td><td>无缓冲或满缓冲的 <code>ch &lt;- v</code>，接收方已退出</td><td>发送包一层 <code>select</code> + <code>ctx.Done()</code></td></tr><tr><td>永不关闭的接收</td><td><code>chan receive</code></td><td><code>for range ch</code>，上游忘记 <code>close</code></td><td>明确唯一关闭方，<code>defer close(out)</code></td></tr><tr><td>context 未取消</td><td><code>ctx.Done</code> / <code>select</code></td><td><code>WithTimeout</code> 返回的 <code>cancel</code> 被丢弃</td><td>派生下一行 <code>defer cancel()</code></td></tr><tr><td>ticker 未 Stop</td><td><code>runtime.gopark</code>（定时器）</td><td>循环退出但 <code>*time.Ticker</code> 继续触发</td><td><code>defer t.Stop()</code></td></tr></tbody></table></div>
 <pre><code class="lang-go">func blockedSend() {

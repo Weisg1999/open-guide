@@ -155,7 +155,40 @@
   └─ 放行   → (*SentinelEntry, nil)
 e.Exit(...) 回写 RT/错误/并发数并归还 context，sync.Once 只执行一次</code></pre>
 <p>三个必须遵守的约束：<strong>先判 <code>blockErr</code> 再 defer <code>Exit</code></strong>（blocked 时 entry 为 nil，defer 会 panic）；<code>Exit</code> 必须 defer（panic 或提前 return 都会漏掉统计）；错误要通过 <code>Exit(base.WithError(err))</code> 回填（否则熔断的异常比例永远是 0）。</p>
-<h3 id="32-滑动窗口leaparray-的桶与精度">3.2 滑动窗口：LeapArray 的桶与精度</h3>
+<h3 id="32-滑动窗口leaparray-的桶与精度">3.2 滑动窗口：LeapArray 的桶与精度</h3><div class="figure">
+  <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="sn1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">LeapArray 环形桶：窗口、桶长与精度</text>
+    <rect x="80" y="96" width="175" height="54" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="167" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">B0</text>
+    <rect x="255" y="96" width="175" height="54" rx="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="342" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">B1</text>
+    <rect x="430" y="96" width="175" height="54" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="517" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">B0（复用）</text>
+    <rect x="605" y="96" width="175" height="54" rx="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="692" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">B1（复用）</text>
+    <rect x="780" y="96" width="50" height="54" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="805" y="128" text-anchor="middle" font-size="11" fill="#475569">B0</text>
+    <line x1="60" y1="160" x2="840" y2="160" stroke="#94a3b8" stroke-width="1.4"/>
+    <text x="80" y="178" text-anchor="middle" font-size="10" fill="#64748b">0</text>
+    <text x="255" y="178" text-anchor="middle" font-size="10" fill="#64748b">500</text>
+    <text x="430" y="178" text-anchor="middle" font-size="10" fill="#64748b">1000</text>
+    <text x="605" y="178" text-anchor="middle" font-size="10" fill="#64748b">1500</text>
+    <text x="780" y="178" text-anchor="middle" font-size="10" fill="#64748b">2000</text>
+    <line x1="605" y1="70" x2="605" y2="166" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="605" y="62" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">now = 1500</text>
+    <rect x="430" y="88" width="175" height="8" rx="4" fill="#059669"/>
+    <text x="517" y="208" text-anchor="middle" font-size="10.5" fill="#065f46">读取窗口：最近 2 个未过期桶之和 = 最近 1s</text>
+    <line x1="517" y1="196" x2="517" y2="156" stroke="#059669" stroke-width="1.2" marker-end="url(#sn1g)"/>
+    <text x="30" y="250" font-size="11" fill="#475569">idx = (now / bucketLengthInMs) % sampleCount；bucketStart = now - now % bucketLengthInMs；同一个数组循环复用。</text>
+    <text x="30" y="272" font-size="11" fill="#475569">写路径只对当前桶做原子累加，跨周期复用旧桶时才 TryLock + CAS 重置，读路径无锁遍历。</text>
+    <text x="30" y="294" font-size="11" fill="#475569">精度是桶长不是毫秒：500ms 桶意味着窗口交界处仍可能多放接近一个桶的量。</text>
+    <text x="30" y="316" font-size="11" fill="#475569">固定窗口在交界处能放过 2 倍阈值（200ms 内 200 QPS），这正是滑动窗口存在的理由。</text>
+  </svg>
+  <figcaption>默认 1000ms 窗口、2 个桶、桶长 500ms；桶数由全局统计配置决定，不能按规则单独调</figcaption>
+</div>
 <p>Sentinel 用环形数组做滑动窗口，核心是三个量：<code>intervalInMs</code>（窗口长度）、<code>sampleCount</code>（桶数）、<code>bucketLengthInMs = intervalInMs / sampleCount</code>。全局统计默认 <strong>1000ms 窗口、2 个桶</strong>，即每桶 500ms。</p>
 <pre><code class="lang-text">idx = (now / bucketLengthInMs) % sampleCount
 bucketStart = now - now % bucketLengthInMs

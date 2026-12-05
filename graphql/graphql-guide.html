@@ -170,7 +170,41 @@ autobind: [example.com/shop/internal/domain]   # 复用领域模型，不生成�
 <h3 id="32-resolver-的执行模型">3.2 Resolver 的执行模型</h3>
 <p>查询被解析成字段树后自顶向下遍历。每个字段有两种取值方式：<strong>默认 resolver</strong>（反射读父对象同名字段，零成本，如 <code>User.name</code>）与<strong>自定义 resolver</strong>（生成的方法，可能查库或调下游，如 <code>User.orders</code>）。同一层字段并发执行，所以 resolver 里<strong>不能写共享可变状态</strong>，也不能假设执行顺序。</p>
 <ul><li><strong>mutation 顶层串行</strong>。规范要求按文档顺序执行，<code>createOrder</code> 与 <code>payOrder</code> 不会并发；其内部子字段仍是普通字段，可以并发。</li><li><strong>resolver 的 <code>ctx</code> 就是 HTTP 请求的 ctx</strong>。客户端断开后 <code>ctx.Done()</code> 立即关闭，下游调用必须传它，否则用户早走了查询还在跑。</li></ul>
-<h3 id="33-n1-问题与-dataloader">3.3 N+1 问题与 DataLoader</h3>
+<h3 id="33-n1-问题与-dataloader">3.3 N+1 问题与 DataLoader</h3><div class="figure">
+  <svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="gq1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">N+1 的产生与 DataLoader 的批量合并</text>
+    <rect x="30" y="70" width="400" height="130" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="230" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">无 DataLoader：N+1</text>
+    <text x="50" y="120" font-size="10.5" fill="#991b1b">1 × SELECT orders LIMIT 20</text>
+    <text x="50" y="142" font-size="10.5" font-weight="700" fill="#991b1b">20 × SELECT users WHERE id = ?</text>
+    <text x="50" y="164" font-size="10.5" fill="#991b1b">每个 resolver 各自发一次查询</text>
+    <text x="50" y="186" font-size="10.5" fill="#991b1b">20 个字段 → 20 次数据库往返</text>
+    <rect x="450" y="70" width="400" height="130" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="650" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">有 DataLoader：批量合并</text>
+    <text x="470" y="120" font-size="10.5" fill="#065f46">1 × SELECT orders LIMIT 20</text>
+    <text x="470" y="142" font-size="10.5" font-weight="700" fill="#065f46">1 × SELECT users WHERE id IN (...)</text>
+    <text x="470" y="164" font-size="10.5" fill="#065f46">Load(id) 先入队，等这批字段跑完</text>
+    <text x="470" y="186" font-size="10.5" fill="#065f46">合并成一次查询，再按 key 顺序分发</text>
+    <rect x="30" y="230" width="180" height="44" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="120" y="257" text-anchor="middle" font-size="10.5" fill="#334155">resolver × 20 调 Load(id)</text>
+    <rect x="240" y="230" width="180" height="44" rx="9" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="330" y="257" text-anchor="middle" font-size="10.5" fill="#1e40af">请求级批量队列</text>
+    <rect x="450" y="230" width="180" height="44" rx="9" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="540" y="257" text-anchor="middle" font-size="10.5" fill="#134e4a">一次 IN 查询</text>
+    <rect x="660" y="230" width="190" height="44" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="755" y="257" text-anchor="middle" font-size="10.5" fill="#92400e">按 key 顺序分发回调用方</text>
+    <line x1="210" y1="252" x2="236" y2="252" stroke="#64748b" stroke-width="1.6" marker-end="url(#gq1g)"/>
+    <line x1="420" y1="252" x2="446" y2="252" stroke="#64748b" stroke-width="1.6" marker-end="url(#gq1g)"/>
+    <line x1="630" y1="252" x2="656" y2="252" stroke="#64748b" stroke-width="1.6" marker-end="url(#gq1g)"/>
+    <text x="30" y="308" font-size="11" fill="#475569">loader 必须每请求一个并放在 context 里；全局单例会把不同用户的请求混进同一批，既是泄露也是污染。</text>
+    <text x="30" y="330" font-size="11" fill="#475569">批量大小要封顶（如 200），否则 first: 5000 会生成 5000 个占位符的 SQL，直接超参数上限。</text>
+    <text x="30" y="352" font-size="11" fill="#475569">结果按 key 顺序对齐，缺失的 key 返回 nil ——「用户被删了」和「查询失败」是两件事。</text>
+  </svg>
+  <figcaption>DataLoader 的本质是请求级批量队列：把 N 次单键查询合并成一次 IN 查询</figcaption>
+</div>
 <pre><code class="lang-text">query { orders(first: 20) { id  user { name } } }
 
 无 DataLoader：1 次 SELECT orders LIMIT 20 + 20 次 SELECT users WHERE id = ?   ← N+1

@@ -151,7 +151,33 @@
 </section>
 <section data-anchor="3-核心概念与原理">
 <h2 id="3-核心概念与原理">3. 核心概念与原理<span class="lvl m">核心</span></h2>
-<h3 id="31-雪花的位布局">3.1 雪花的位布局</h3>
+<h3 id="31-雪花的位布局">3.1 雪花的位布局</h3><div class="figure">
+  <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">雪花 64 位布局、容量上限与时钟回拨</text>
+    <text x="40" y="82" font-size="10.5" fill="#475569">1 bit 符号位（恒 0）</text>
+    <rect x="40" y="92" width="13" height="58" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2"/>
+    <rect x="53" y="92" width="512" height="58" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="309" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">41 bit 毫秒时间戳</text>
+    <rect x="565" y="92" width="125" height="58" rx="4" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="627" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">10 bit 机器号</text>
+    <rect x="690" y="92" width="150" height="58" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="765" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">12 bit 序列号</text>
+    <text x="309" y="170" text-anchor="middle" font-size="10.5" fill="#1e3a8a">69.7 年（2^41 ms，从自定义 epoch 起算）</text>
+    <text x="627" y="170" text-anchor="middle" font-size="10.5" fill="#115e59">1024 台</text>
+    <text x="765" y="170" text-anchor="middle" font-size="10.5" fill="#92400e">4096 个 / 毫秒 / 台</text>
+    <text x="440" y="200" text-anchor="middle" font-size="11" fill="#334155">id = (now_ms - epoch) &lt;&lt; 22 | machine_id &lt;&lt; 12 | sequence</text>
+    <text x="30" y="228" font-size="11" font-weight="700" fill="#334155">时钟回拨的三种处理（要组合，不要单选）</text>
+    <rect x="30" y="238" width="250" height="44" rx="9" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="155" y="265" text-anchor="middle" font-size="10.5" fill="#065f46">等待：回拨 ≤ 5ms 自旋追上</text>
+    <rect x="315" y="238" width="250" height="44" rx="9" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="440" y="265" text-anchor="middle" font-size="10.5" fill="#991b1b">抛错：超过阈值 fail-fast + 告警</text>
+    <rect x="600" y="238" width="250" height="44" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="725" y="265" text-anchor="middle" font-size="10.5" fill="#92400e">借位：透支未来，必须限制上限</text>
+    <text x="30" y="312" font-size="11" fill="#475569">系统层用 chrony 平滑校时（slew 而不是 step），代码层小回拨等待、大回拨抛错并打点告警。</text>
+    <text x="30" y="334" font-size="11" fill="#475569">epoch 选项目启动那年，不要用 1970；epoch 一旦上线不能改，改了全表 ID 冲突。</text>
+  </svg>
+  <figcaption>一个整数编码「什么时候、哪台机器、第几个」；唯一性依赖时间戳单调不减</figcaption>
+</div>
 <p>雪花把 64 位有符号整数切成四段，本质是<strong>在一个整数里编码"什么时候、哪台机器、第几个"</strong>：</p>
 <pre><code class="lang-text"> 0 | 41 bit 毫秒时间戳 | 10 bit 机器号 | 12 bit 序列号
  ^   ^                   ^              ^

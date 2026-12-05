@@ -399,7 +399,49 @@ ORDER BY tx_age DESC;</code></pre>
 	return pool, nil
 }</code></pre>
 <blockquote><p>接 PgBouncer 的 transaction pooling 时，服务端 prepared statement 会跨事务错配：pgx v5 设 <code>statement_cache_capacity=0</code> 或 <code>default_query_exec_mode=simple_protocol</code>，同时把应用侧 <code>MaxConns</code> 调小。</p></blockquote>
-<h3 id="48-长事务vacuum-失效与表膨胀">4.8 长事务、VACUUM 失效与表膨胀</h3>
+<h3 id="48-长事务vacuum-失效与表膨胀">4.8 长事务、VACUUM 失效与表膨胀</h3><div class="figure">
+  <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="pg2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="pg2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+      <marker id="pg2r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">长事务如何拖垮 VACUUM：从 xmin horizon 到回卷</text>
+    <rect x="30" y="66" width="210" height="42" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="135" y="92" text-anchor="middle" font-size="11" fill="#334155">idle in transaction（忘记提交）</text>
+    <rect x="30" y="118" width="210" height="42" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="135" y="144" text-anchor="middle" font-size="11" fill="#334155">长报表 / 导出（只读长事务）</text>
+    <rect x="30" y="170" width="210" height="42" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="135" y="196" text-anchor="middle" font-size="11" fill="#334155">备库 hot_standby_feedback</text>
+    <rect x="30" y="222" width="210" height="42" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="135" y="248" text-anchor="middle" font-size="11" fill="#334155">失效复制槽 / 两阶段事务</text>
+    <line x1="240" y1="87" x2="262" y2="87" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="240" y1="139" x2="262" y2="139" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="240" y1="191" x2="262" y2="191" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="240" y1="243" x2="262" y2="243" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="262" y1="87" x2="262" y2="243" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="262" y1="165" x2="286" y2="165" stroke="#64748b" stroke-width="1.6" marker-end="url(#pg2g)"/>
+    <rect x="290" y="136" width="180" height="58" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="380" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">钉住 xmin horizon</text>
+    <text x="380" y="180" text-anchor="middle" font-size="10" fill="#1e3a8a">最老的 backend_xmin 决定</text>
+    <rect x="510" y="136" width="180" height="58" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="600" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">死元组无法回收</text>
+    <text x="600" y="180" text-anchor="middle" font-size="10" fill="#92400e">n_dead_tup 单调上升</text>
+    <rect x="730" y="136" width="130" height="58" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="795" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">表膨胀</text>
+    <text x="795" y="180" text-anchor="middle" font-size="10" fill="#92400e">autovacuum 反复跳过</text>
+    <line x1="470" y1="165" x2="506" y2="165" stroke="#d97706" stroke-width="1.6" marker-end="url(#pg2a)"/>
+    <line x1="690" y1="165" x2="726" y2="165" stroke="#d97706" stroke-width="1.6" marker-end="url(#pg2a)"/>
+    <rect x="560" y="222" width="300" height="48" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="710" y="244" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">极端：age(datfrozenxid) 逼近 20 亿</text>
+    <text x="710" y="261" text-anchor="middle" font-size="10" fill="#991b1b">写入被拒绝，必须立即处理</text>
+    <line x1="795" y1="194" x2="795" y2="218" stroke="#dc2626" stroke-width="1.6" marker-end="url(#pg2r)"/>
+    <text x="30" y="300" font-size="11" fill="#475569">识别：pg_stat_activity.backend_xmin / pg_stat_user_tables.n_dead_tup / pg_replication_slots。</text>
+    <text x="30" y="322" font-size="11" fill="#475569">只读长事务、备库反馈、复制槽、两阶段事务都会钉住 xmin，与是否写数据无关。</text>
+    <text x="30" y="344" font-size="11" fill="#475569">处置：终止连接 + 事务超时；长报表挪只读副本并加 statement_timeout；失效 slot 恢复订阅或删除。</text>
+  </svg>
+  <figcaption>VACUUM 清不掉死元组，通常不是 VACUUM 的问题，而是有东西钉住了 xmin horizon</figcaption>
+</div>
 <p>现象：表只涨不缩、<code>n_dead_tup</code> 单调上升、autovacuum 反复跳过；极端时 <code>age(datfrozenxid)</code> 逼近 20 亿，写入被拒绝。</p>
 <p>xmin horizon 由最老快照决定：</p>
 <pre><code class="lang-sql">SELECT pid, usename, application_name, state, now() - xact_start AS tx_age,
@@ -422,7 +464,44 @@ ORDER BY n_dead_tup DESC LIMIT 20;
 SELECT * FROM pgstattuple_approx('public.orders');</code></pre>
 <div class="table-wrap"><table><thead><tr><th>根因</th><th>识别</th><th>处置</th></tr></thead><tbody><tr><td>忘记提交</td><td><code>idle in transaction</code>，<code>tx_age</code> 长</td><td>终止连接 + 事务超时</td></tr><tr><td>长报表 / 导出</td><td>active 只读事务，xmin 老</td><td>挪只读副本，分批 + <code>statement_timeout</code></td></tr><tr><td>备库反馈</td><td><code>pg_stat_replication.backend_xmin</code> 老</td><td>缩短备库查询，评估 <code>hot_standby_feedback</code></td></tr><tr><td>复制槽 / 两阶段事务</td><td>slot <code>active = false</code>；<code>pg_prepared_xacts</code> 有行</td><td>恢复订阅或删槽；<code>ROLLBACK PREPARED</code></td></tr><tr><td>autovacuum 跟不上</td><td><code>n_dead_tup</code> 持续上升</td><td>调低表级 <code>autovacuum_vacuum_scale_factor</code>，低峰 <code>VACUUM (VERBOSE)</code></td></tr><tr><td>回卷逼近</td><td><code>pct_to_wraparound &gt; 80</code></td><td>立即 <code>vacuumdb --freeze</code>，必要时停写</td></tr></tbody></table></div>
 <p>预防：事务内不做 RPC、文件 IO、大循环；批量删除分批；监控 <code>n_dead_tup</code> 与 <code>age(datfrozenxid)</code> 两条曲线。</p>
-<h3 id="49-锁等待与死锁">4.9 锁等待与死锁</h3>
+<h3 id="49-锁等待与死锁">4.9 锁等待与死锁</h3><div class="figure">
+  <svg viewBox="0 0 880 410" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="pg3g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="pg3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">锁等待链、死锁环与 DDL 阻塞</text>
+    <rect x="40" y="96" width="190" height="56" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="135" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">会话 A</text>
+    <text x="135" y="139" text-anchor="middle" font-size="9.5" fill="#065f46">UPDATE orders，持 RowExclusiveLock</text>
+    <rect x="290" y="96" width="190" height="56" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="385" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">会话 B</text>
+    <text x="385" y="139" text-anchor="middle" font-size="10" fill="#92400e">UPDATE 同行 → 等待 A</text>
+    <rect x="540" y="96" width="190" height="56" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="635" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">会话 C</text>
+    <text x="635" y="139" text-anchor="middle" font-size="10" fill="#92400e">等待 B，形成等待链</text>
+    <line x1="290" y1="124" x2="234" y2="124" stroke="#64748b" stroke-width="1.6" marker-end="url(#pg3g)"/>
+    <text x="262" y="82" text-anchor="middle" font-size="10" fill="#64748b">pg_blocking_pids(B) = A</text>
+    <line x1="540" y1="124" x2="484" y2="124" stroke="#64748b" stroke-width="1.6" marker-end="url(#pg3g)"/>
+    <text x="512" y="82" text-anchor="middle" font-size="10" fill="#64748b">pg_blocking_pids(C) = B</text>
+    <rect x="40" y="200" width="190" height="50" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="135" y="222" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">会话 A：持锁等 B</text>
+    <text x="135" y="240" text-anchor="middle" font-size="10" fill="#991b1b">先拿 orders，再等 coupon</text>
+    <rect x="290" y="200" width="190" height="50" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.2"/>
+    <text x="385" y="222" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">会话 B：持锁等 A</text>
+    <text x="385" y="240" text-anchor="middle" font-size="10" fill="#991b1b">先拿 coupon，再等 orders</text>
+    <line x1="230" y1="216" x2="286" y2="216" stroke="#dc2626" stroke-width="1.6" marker-end="url(#pg3r)"/>
+    <line x1="290" y1="234" x2="234" y2="234" stroke="#dc2626" stroke-width="1.6" marker-end="url(#pg3r)"/>
+    <text x="500" y="222" font-size="10.5" fill="#991b1b">40P01 deadlock detected</text>
+    <text x="500" y="240" font-size="10.5" fill="#991b1b">PG 杀掉一方，整体重试事务</text>
+    <rect x="40" y="276" width="790" height="44" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="435" y="303" text-anchor="middle" font-size="10.5" fill="#475569">DDL（ALTER / DROP / TRUNCATE）取 AccessExclusiveLock，会阻塞所有读写；执行前先 SET lock_timeout = '3s'</text>
+    <text x="40" y="350" font-size="11" fill="#475569">锁强度：AccessExclusiveLock > ShareLock > ShareUpdateExclusiveLock > RowExclusiveLock > AccessShareLock。</text>
+    <text x="40" y="372" font-size="11" fill="#475569">只重试整个事务，不在事务内逐条重试；外部副作用（发消息、扣款）必须带幂等键。</text>
+    <text x="40" y="394" font-size="11" fill="#475569">57014 超时与 23505 唯一键冲突不重试；缩短事务、避免大事务是根本解法。</text>
+  </svg>
+  <figcaption>先看 pg_blocking_pids 找到链头，再决定是等、终止还是重排加锁顺序</figcaption>
+</div>
 <p>现象：接口超时但 CPU 不高，<code>pg_stat_activity</code> 大量 <code>wait_event_type = Lock</code>；日志出现 <code>deadlock detected</code>（40P01）。</p>
 <pre><code class="lang-sql">SELECT blocked.pid, blocked.application_name, now() - blocked.query_start AS wait_for,
        blocked.wait_event_type, blocked.wait_event,

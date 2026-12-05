@@ -457,7 +457,42 @@ func markPaid(ctx context.Context, db *sql.DB, bizNo string) (string, error) {
 <p>重复请求不是一种东西。定位第一步不是加锁，而是<strong>确认重复从哪来</strong>——不同来源的窗口、幂等键和修法完全不同。</p>
 <div class="table-wrap"><table><thead><tr><th>来源</th><th>触发条件</th><th>识别信号</th><th>观测手段</th><th>处理位置</th></tr></thead><tbody><tr><td>客户端重试</td><td>超时、弱网、用户连点</td><td>同 <code>Idempotency-Key</code>、同 IP/UA、间隔等于超时值</td><td>入口日志记 <code>idem_key + payload_hash + attempt</code></td><td>HTTP 中间件</td></tr><tr><td>网关 / SDK 重试</td><td>上游超时、LB 重试、gRPC 重试策略</td><td>同 request-id，时间差固定在 100ms/1s</td><td>网关 access log、mesh 指标</td><td>网关 + 中间件</td></tr><tr><td>MQ 重投</td><td>位点回拨、rebalance、消费失败</td><td>同 <code>event_id</code>、同 partition 相邻 offset</td><td>消费日志、<code>consumed_events</code> 命中</td><td>消费者去重表</td></tr><tr><td>CDC 重放</td><td>snapshot 阶段、位点丢失</td><td>同主键的业务快照重复出现</td><td>Connector 位点与 <code>event_id</code></td><td>消费端幂等</td></tr><tr><td>人工重放</td><td>运维补数、DLQ 重投</td><td>后台操作日志有记录，payload 可能被改</td><td>操作审计表</td><td>补偿接口</td></tr></tbody></table></div>
 <p>判定的关键字段只有四个：<code>idem_key</code>、<code>payload_hash</code>、<code>source</code>、<code>attempt</code>。少一个就只能靠猜。</p>
-<h3 id="48-并发重复请求的完整中间件">4.8 并发重复请求的完整中间件</h3>
+<h3 id="48-并发重复请求的完整中间件">4.8 并发重复请求的完整中间件</h3><div class="figure">
+  <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="id1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+      <marker id="id1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="id1t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">并发重复请求：占位、等待、回放与崩溃窗口</text>
+    <text x="110" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">客户端</text>
+    <text x="330" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">幂等中间件</text>
+    <text x="570" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Redis</text>
+    <text x="790" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">DB</text>
+    <line x1="110" y1="64" x2="110" y2="358" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="330" y1="64" x2="330" y2="358" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="570" y1="64" x2="570" y2="358" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="790" y1="64" x2="790" y2="358" stroke="#e3e9f2" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <line x1="110" y1="100" x2="322" y2="100" stroke="#2563eb" stroke-width="1.6" marker-end="url(#id1b)"/>
+    <text x="216" y="92" text-anchor="middle" font-size="10.5" fill="#1e40af">POST + Idempotency-Key</text>
+    <line x1="330" y1="140" x2="562" y2="140" stroke="#0f766e" stroke-width="1.6" marker-end="url(#id1t)"/>
+    <text x="446" y="132" text-anchor="middle" font-size="10.5" fill="#134e4a">SETNX idem:{key} = PROCESSING（成功 = 拿到执行权）</text>
+    <line x1="330" y1="180" x2="782" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#id1b)"/>
+    <text x="556" y="172" text-anchor="middle" font-size="10.5" fill="#1e40af">执行业务 + 写结果快照（同一事务）</text>
+    <line x1="330" y1="220" x2="562" y2="220" stroke="#0f766e" stroke-width="1.6" marker-end="url(#id1t)"/>
+    <text x="446" y="212" text-anchor="middle" font-size="10.5" fill="#134e4a">写 DONE + 结果，续 TTL</text>
+    <line x1="330" y1="260" x2="562" y2="260" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#id1g)"/>
+    <text x="446" y="252" text-anchor="middle" font-size="10.5" fill="#64748b">并发请求 B：SETNX 失败 → 读到 PROCESSING</text>
+    <line x1="570" y1="300" x2="338" y2="300" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#id1g)"/>
+    <text x="454" y="292" text-anchor="middle" font-size="10.5" fill="#64748b">轮询等待；超时返回 425 Too Early</text>
+    <line x1="570" y1="340" x2="338" y2="340" stroke="#0f766e" stroke-width="1.6" marker-end="url(#id1t)"/>
+    <text x="454" y="332" text-anchor="middle" font-size="10.5" fill="#134e4a">读到 DONE → 回放同一响应，不重复执行</text>
+    <text x="30" y="388" font-size="11" fill="#475569">崩溃窗口：DB 已提交但 Redis 状态丢失 → 后续请求回查 DB 快照，所以 DB 快照才是真相，Redis 只是前置闸门。</text>
+    <text x="30" y="408" font-size="11" fill="#475569">5xx → Abort 释放占位，允许重试；不能把 5xx 缓存成终态。同 key 不同 payload → 409。</text>
+    <text x="30" y="428" font-size="11" fill="#475569">等待要有上限（425），否则并发请求会一直挂在中间件上，把连接池拖垮。</text>
+  </svg>
+  <figcaption>Redis 只负责抢执行权与缓存结果；真相在 DB 快照，崩溃后靠回查兜底</figcaption>
+</div>
 <p>4.2 的 SETNX 版本能用，但缺三件事：payload 冲突校验、崩溃窗口回查、等待上限。完整版把存储抽象成接口，Redis 只做前置闸门，<strong>DB 快照才是真相</strong>。</p>
 <pre><code class="lang-go">package idem
 

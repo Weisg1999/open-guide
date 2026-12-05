@@ -351,7 +351,44 @@ func OpenProxy() (*sql.DB, error) {
 }</code></pre>
 <p>四条实战约束：</p>
 <ol><li><strong>SQL 里必须带分片键</strong>。ORM 生成的 <code>WHERE id = ?</code> 若 <code>id</code> 不是分片键，就是全分片广播；GORM 场景下要显式加条件，别指望中间件猜。</li><li><strong><code>LastInsertId()</code> 不可靠</strong>。<code>order_id</code> 由 Proxy 的雪花生成器产生，单条插入能拿到，批量插入在部分版本上只返回第一个或 0；重要链路用业务唯一键回查。</li><li><strong>事务不要跨片</strong>。默认 LOCAL 模式下跨片 <code>BEGIN</code> 等于两个独立事务，失败即脏数据；确实需要就把同一聚合根的数据设计到同一片。</li><li><strong><code>SHOW</code> / <code>SET</code> 会被转发但语义可能不同</strong>。<code>SET autocommit=0</code> 这类会话状态在 Proxy 上行为受限，用标准 <code>BeginTx</code> 而不是手写事务语句。</li></ol>
-<h3 id="43-双写迁移单库-分片的三阶段">4.3 双写迁移：单库 → 分片的三阶段</h3>
+<h3 id="43-双写迁移单库-分片的三阶段">4.3 双写迁移：单库 → 分片的三阶段</h3><div class="figure">
+  <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="sh1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+      <marker id="sh1t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">单库迁分片：四个阶段、校验门与回滚</text>
+    <rect x="30" y="70" width="180" height="72" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2"/>
+    <text x="120" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#075985">阶段 0 存量同步</text>
+    <text x="120" y="113" text-anchor="middle" font-size="10.5" fill="#075985">全量导出 + binlog 追平</text>
+    <text x="120" y="129" text-anchor="middle" font-size="10.5" fill="#075985">按分片键重算目标片</text>
+    <rect x="250" y="70" width="180" height="72" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="340" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">阶段 1 双写</text>
+    <text x="340" y="113" text-anchor="middle" font-size="10.5" fill="#1e40af">旧库 = 事实源，失败即失败</text>
+    <text x="340" y="129" text-anchor="middle" font-size="10.5" fill="#1e40af">新库失败 → 补偿队列</text>
+    <rect x="470" y="70" width="180" height="72" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="560" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#134e4a">阶段 2 灰度切读</text>
+    <text x="560" y="113" text-anchor="middle" font-size="10.5" fill="#134e4a">1% → 10% → 50% → 100%</text>
+    <text x="560" y="129" text-anchor="middle" font-size="10.5" fill="#134e4a">双读比对</text>
+    <rect x="690" y="70" width="160" height="72" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="770" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">阶段 3 停旧写</text>
+    <text x="770" y="113" text-anchor="middle" font-size="10.5" fill="#065f46">旧库转只读</text>
+    <text x="770" y="129" text-anchor="middle" font-size="10.5" fill="#065f46">保留 7~30 天回滚窗口</text>
+    <line x1="210" y1="106" x2="246" y2="106" stroke="#64748b" stroke-width="1.6" marker-end="url(#sh1g)"/>
+    <line x1="430" y1="106" x2="466" y2="106" stroke="#64748b" stroke-width="1.6" marker-end="url(#sh1g)"/>
+    <line x1="650" y1="106" x2="686" y2="106" stroke="#64748b" stroke-width="1.6" marker-end="url(#sh1g)"/>
+    <rect x="250" y="190" width="400" height="50" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+    <text x="450" y="212" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">校验门：行数 / 金额汇总 / 最大主键 三项一致</text>
+    <text x="450" y="230" text-anchor="middle" font-size="10.5" fill="#065f46">差异率低于十万分之一才允许切读，不要凭感觉</text>
+    <line x1="340" y1="142" x2="340" y2="186" stroke="#64748b" stroke-width="1.5" marker-end="url(#sh1g)"/>
+    <line x1="560" y1="186" x2="560" y2="146" stroke="#0f766e" stroke-width="1.5" marker-end="url(#sh1t)"/>
+    <text x="30" y="280" font-size="11" fill="#475569">旧库失败 → 直接返回失败；旧库成功、新库失败 → 入补偿队列，按业务主键幂等 upsert，并用 compensation_id 去重。</text>
+    <text x="30" y="300" font-size="11" fill="#475569">行数对但金额不对，通常是双写时更新丢了；金额对但行数多，通常是补偿重复插入（缺唯一索引）。</text>
+    <text x="30" y="320" font-size="11" fill="#475569">每一步都可回滚：双写可关新写开关、路由可版本回退、旧库保留只读窗口。</text>
+    <text x="30" y="340" font-size="11" fill="#475569">不能按时间窗口扫全表重放补偿，那会把已修复的记录再写一遍。</text>
+  </svg>
+  <figcaption>双写只是「写入两份」，只有过了校验门才算迁移成功</figcaption>
+</div>
 <p>不能停机就不能「导出再导入」。标准路径是<strong>双写 + 校验 + 切读 + 停旧写</strong>，每一步都可回滚：</p>
 <pre><code class="lang-text">阶段 0  存量同步   全量导出 + binlog 增量追平，按分片键重算目标片
 阶段 1  双写       写旧库（事实源，失败即失败）+ 写分片（失败只记补偿）

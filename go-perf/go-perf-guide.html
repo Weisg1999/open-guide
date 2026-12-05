@@ -548,7 +548,44 @@ benchstat before-pgo.txt pgo.txt</code></pre>
 <h3 id="410-生产-profiling-开销与安全">4.10 生产 profiling 开销与安全</h3>
 <div class="table-wrap"><table><thead><tr><th>类型</th><th>建议时长</th><th>开销</th><th>安全措施</th></tr></thead><tbody><tr><td>CPU profile</td><td>30 s</td><td>约 5% CPU</td><td>鉴权 + 内网 + 单实例串行</td></tr><tr><td>trace</td><td>1~5 s</td><td>高（几十 MB/s）</td><td>FlightRecorder 环形缓冲，出事再落盘</td></tr><tr><td>heap</td><td>瞬时（<code>?gc=1</code>）</td><td>一次 GC + 快照 STW</td><td>只对单 Pod，避免全量并发抓</td></tr><tr><td>mutex / block</td><td>10~30 s</td><td>中~高，取决于采样率</td><td>用完把 fraction 归零</td></tr><tr><td>goroutine</td><td>瞬时</td><td>短暂 STW</td><td><code>debug=1</code> 先看聚合，避免大文件</td></tr></tbody></table></div>
 <p>三条硬约束：<strong>端口不出 Service</strong>（只走 port-forward）；<strong>token 放 Header</strong>，不放 query（会被 access log 留存）；<strong>采集有上限</strong>（并发数、总时长、单次大小），profile 接口本身可被用来打 DoS。长期趋势用 Pyroscope / Parca 的持续剖析，单次细节才开手动 profile。</p>
-<h3 id="411-一页排障表">4.11 一页排障表</h3>
+<h3 id="411-一页排障表">4.11 一页排障表</h3><div class="figure">
+  <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <marker id="pf2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    </defs>
+    <text x="440" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">性能排障决策：固定顺序 + 症状对照</text>
+    <rect x="30" y="66" width="190" height="50" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="125" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">① 指标定类型</text>
+    <rect x="240" y="66" width="190" height="50" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+    <text x="335" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#134e4a">② profile 定函数</text>
+    <rect x="450" y="66" width="190" height="50" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+    <text x="545" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">③ trace 定等待</text>
+    <rect x="660" y="66" width="190" height="50" rx="10" fill="#dcfce7" stroke="#059669" stroke-width="1.2"/>
+    <text x="755" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">④ 差分定提交</text>
+    <line x1="220" y1="91" x2="236" y2="91" stroke="#64748b" stroke-width="1.6" marker-end="url(#pf2g)"/>
+    <line x1="430" y1="91" x2="446" y2="91" stroke="#64748b" stroke-width="1.6" marker-end="url(#pf2g)"/>
+    <line x1="640" y1="91" x2="656" y2="91" stroke="#64748b" stroke-width="1.6" marker-end="url(#pf2g)"/>
+    <rect x="30" y="150" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="46" y="175" font-size="10.5" fill="#334155">CPU 高、QPS 掉 → pprof -top → 热点在业务函数</text>
+    <rect x="30" y="196" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="46" y="221" font-size="10.5" fill="#334155">CPU 高但 top 是 mallocgc → alloc_space → 分配风暴</text>
+    <rect x="30" y="242" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="46" y="267" font-size="10.5" fill="#334155">延迟高、CPU 低 → go tool trace → 阻塞在锁 / 网络 / 调度</text>
+    <rect x="30" y="288" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="46" y="313" font-size="10.5" fill="#334155">周期性尖刺 → gctrace + throttling → 与 GC 或 CFS 同周期</text>
+    <rect x="450" y="150" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="466" y="175" font-size="10.5" fill="#334155">RSS 单调涨 → heap 差分 -base → inuse_space 涨</text>
+    <rect x="450" y="196" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="466" y="221" font-size="10.5" fill="#334155">发布后变慢 → 两版本 profile 差分 → 新增调用链</text>
+    <rect x="450" y="242" width="400" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+    <text x="466" y="267" font-size="10.5" fill="#334155">benchmark 抖动大 → -count=10 + benchstat → p&gt;0.05 先修基准</text>
+    <rect x="450" y="288" width="400" height="40" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.2"/>
+    <text x="466" y="313" font-size="10.5" fill="#065f46">每一步都留文件：.pprof / trace.out / report.txt</text>
+    <text x="30" y="358" font-size="11" fill="#475569">顺序固定：指标定类型 → profile 定函数 → trace 定等待 → 差分定提交，不要跳步。</text>
+    <text x="30" y="380" font-size="11" fill="#475569">先修基准再改代码：benchstat p&gt;0.05 说明差异不显著，别把噪声当回归。</text>
+  </svg>
+  <figcaption>先按固定顺序定位类型，再查症状对照表，避免一上来就抓火焰图</figcaption>
+</div>
 <div class="table-wrap"><table><thead><tr><th>现象</th><th>先看什么</th><th>命令</th><th>判定</th><th>处理</th></tr></thead><tbody><tr><td>CPU 高、QPS 掉</td><td>CPU profile 的 flat</td><td><code>go tool pprof -top cpu.pprof</code></td><td>热点在业务函数</td><td>优化算法或减少调用</td></tr><tr><td>CPU 高但 top 是 <code>mallocgc</code></td><td>alloc profile</td><td><code>-sample_index=alloc_space</code></td><td>分配风暴</td><td>预分配、Pool、减拷贝</td></tr><tr><td>延迟高、CPU 低</td><td>trace 的 Goroutine analysis</td><td><code>go tool trace</code></td><td>阻塞在锁/网络/调度</td><td>分别查 mutex、下游、P 数</td></tr><tr><td>周期性尖刺</td><td><code>gctrace</code> 与 throttling</td><td><code>GODEBUG=gctrace=1</code></td><td>与 GC 或 CFS 同周期</td><td>调 GOGC/GOMEMLIMIT、降 P</td></tr><tr><td>RSS 单调涨</td><td>heap 差分</td><td><code>-base heap-1.pprof</code></td><td><code>inuse_space</code> 涨</td><td>找全局 map / goroutine</td></tr><tr><td>每次发布后变慢</td><td>两版本 profile 差分</td><td><code>-diff_base</code></td><td>新增调用链</td><td>回滚或定点优化</td></tr><tr><td>benchmark 抖动大</td><td><code>-count=10</code> 与 benchstat</td><td><code>benchstat old new</code></td><td><code>p&gt;0.05</code></td><td>先修基准，别改代码</td></tr></tbody></table></div>
 <p>排障顺序固定为「指标定类型 → profile 定函数 → trace 定等待 → 差分定提交」，每一步都留下文件（<code>.pprof</code>、<code>trace.out</code>、<code>report.txt</code>），下次同类问题可以直接复用基线。</p>
 <hr>
