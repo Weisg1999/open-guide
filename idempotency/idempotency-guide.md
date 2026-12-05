@@ -479,6 +479,323 @@ func markPaid(ctx context.Context, db *sql.DB, bizNo string) (string, error) {
 | 并发同 key | `WaitGroup` 同时发 20 次 | 一次成功，其余拿到同一结果 | 无重复扣款/消息 |
 | 首次超时后重试 | 处理中人为 sleep，客户端超时重发 | 等待后成功，无第二份副作用 | `PROCESSING` 正确释放 |
 | 过期后重试 | Redis TTL 设为 1s，2s 后重发 | 409/已处理，而非静默新建 | 墓碑记录存在 |
+| DB commit 与缓存写之间崩溃 | 业务事务提交后 `kill -9`，重发同 key | 回放首次结果，不重复执行 | 从 DB 快照恢复 |
+| TTL 过期后迟到重复 | 等 key 过期再发同一请求 | 409 或按业务唯一键拒绝 | 墓碑/唯一键仍在 |
+| 同 key 不同 payload | 改金额后复用同一个 key | 409 Conflict | `payload_hash` 不等 |
+
+### 4.7 重复请求来源分类与观测
+
+重复请求不是一种东西。定位第一步不是加锁，而是**确认重复从哪来**——不同来源的窗口、幂等键和修法完全不同。
+
+| 来源 | 触发条件 | 识别信号 | 观测手段 | 处理位置 |
+|---|---|---|---|---|
+| 客户端重试 | 超时、弱网、用户连点 | 同 `Idempotency-Key`、同 IP/UA、间隔等于超时值 | 入口日志记 `idem_key + payload_hash + attempt` | HTTP 中间件 |
+| 网关 / SDK 重试 | 上游超时、LB 重试、gRPC 重试策略 | 同 request-id，时间差固定在 100ms/1s | 网关 access log、mesh 指标 | 网关 + 中间件 |
+| MQ 重投 | 位点回拨、rebalance、消费失败 | 同 `event_id`、同 partition 相邻 offset | 消费日志、`consumed_events` 命中 | 消费者去重表 |
+| CDC 重放 | snapshot 阶段、位点丢失 | 同主键的业务快照重复出现 | Connector 位点与 `event_id` | 消费端幂等 |
+| 人工重放 | 运维补数、DLQ 重投 | 后台操作日志有记录，payload 可能被改 | 操作审计表 | 补偿接口 |
+
+判定的关键字段只有四个：`idem_key`、`payload_hash`、`source`、`attempt`。少一个就只能靠猜。
+
+### 4.8 并发重复请求的完整中间件
+
+4.2 的 SETNX 版本能用，但缺三件事：payload 冲突校验、崩溃窗口回查、等待上限。完整版把存储抽象成接口，Redis 只做前置闸门，**DB 快照才是真相**。
+
+```go
+package idem
+
+type Snapshot struct{ Code int; Body []byte }
+
+var ErrKeyReuse = errors.New("idempotency: key reused with different payload")
+
+type Dedup interface {
+	// Acquire：true 表示由本次执行；snap 非空表示命中已完成结果。
+	Acquire(ctx context.Context, key, hash string, ttl time.Duration) (bool, *Snapshot, error)
+	Get(ctx context.Context, key string) (*Snapshot, error)
+	Finish(ctx context.Context, key string, s Snapshot) error
+	Abort(ctx context.Context, key string) error
+}
+```
+
+`SET NX PX` 先抢执行权，命中后再读状态，判断是回放还是 key 被复用：
+
+```go
+type redisDedup struct {
+	RDB *redis.Client
+	DB  *sql.DB
+}
+
+func (d *redisDedup) Acquire(ctx context.Context, key, hash string, ttl time.Duration) (bool, *Snapshot, error) {
+	val, _ := json.Marshal(map[string]string{"phase": "PROCESSING", "hash": hash})
+	ok, err := d.RDB.SetNX(ctx, "idem:"+key, val, ttl).Result()
+	if err != nil { return false, nil, err }
+	if ok { return true, nil, nil } // 抢到执行权
+	cur, err := d.RDB.Get(ctx, "idem:"+key).Bytes()
+	if err != nil { return false, nil, err }
+	var r struct{ Phase, Hash string; Code int; Body []byte }
+	if err := json.Unmarshal(cur, &r); err != nil { return false, nil, err }
+	if r.Hash != hash { return false, nil, ErrKeyReuse }
+	if r.Phase == "DONE" { return false, &Snapshot{Code: r.Code, Body: r.Body}, nil }
+	// 处理中：回查 DB，覆盖「业务已提交但 Redis 状态丢了」的崩溃窗口
+	if s, err := d.fromDB(ctx, key, hash); err == nil && s != nil { return false, s, nil }
+	return false, nil, nil
+}
+
+func (d *redisDedup) Get(ctx context.Context, key string) (*Snapshot, error) {
+	cur, err := d.RDB.Get(ctx, "idem:"+key).Bytes()
+	if err != nil { return nil, err }
+	var r struct{ Phase string; Code int; Body []byte }
+	if json.Unmarshal(cur, &r) != nil || r.Phase != "DONE" { return nil, nil }
+	return &Snapshot{Code: r.Code, Body: r.Body}, nil
+}
+
+func (d *redisDedup) fromDB(ctx context.Context, key, hash string) (*Snapshot, error) {
+	var gotHash, status string
+	var code sql.NullInt64
+	var body []byte
+	err := d.DB.QueryRowContext(ctx, `SELECT request_hash, status, response_code, response_body
+		FROM idempotency_records WHERE idempotency_key = ? AND status = 'DONE'`, key).
+		Scan(&gotHash, &status, &code, &body)
+	if errors.Is(err, sql.ErrNoRows) { return nil, nil }
+	if err != nil { return nil, err }
+	if gotHash != hash { return nil, ErrKeyReuse }
+	return &Snapshot{Code: int(code.Int64), Body: body}, nil
+}
+```
+
+中间件只负责编排（`recorder` 复用 4.2）；`Finish` 写 `phase=DONE` 与结果并续 TTL，`Abort` 用 `DEL` 释放占位，两者都用 `context.WithoutCancel` 调用，避免客户端断开导致结果丢失。
+
+```go
+type Middleware struct {
+	Next  http.Handler
+	Dedup Dedup
+	TTL   time.Duration
+	Wait  time.Duration
+}
+
+func (m *Middleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Idempotency-Key")
+	if key == "" { m.Next.ServeHTTP(w, r); return }
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	hash := fmt.Sprintf("%x", sha256.Sum256(body)) // 只做冲突检测，不参与 key 生成
+
+	ctx, cancel := context.WithTimeout(r.Context(), m.Wait)
+	defer cancel()
+	owned, snap, err := m.Dedup.Acquire(ctx, key, hash, m.TTL)
+	if err != nil {
+		code := http.StatusServiceUnavailable
+		if errors.Is(err, ErrKeyReuse) { code = http.StatusConflict }
+		http.Error(w, err.Error(), code)
+		return
+	}
+	if snap == nil && !owned { // 处理中：等到出结果或超时
+		if snap, err = m.wait(ctx, key); err != nil {
+			http.Error(w, ErrStillPending.Error(), http.StatusTooEarly)
+			return
+		}
+	}
+	if snap != nil { w.WriteHeader(snap.Code); _, _ = w.Write(snap.Body); return }
+
+	rec := &recorder{ResponseWriter: w, status: http.StatusOK}
+	m.Next.ServeHTTP(rec, r)
+	if rec.status >= 500 { // 失败释放，允许重试；不能把 5xx 缓存成终态
+		_ = m.Dedup.Abort(context.WithoutCancel(ctx), key)
+		return
+	}
+	_ = m.Dedup.Finish(context.WithoutCancel(ctx), key, Snapshot{Code: rec.status, Body: rec.buf.Bytes()})
+}
+
+func (m *Middleware) wait(ctx context.Context, key string) (*Snapshot, error) {
+	t := time.NewTicker(50 * time.Millisecond)
+	defer t.Stop()
+	for {
+		if s, err := m.Dedup.Get(ctx, key); err == nil && s != nil { return s, nil }
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-t.C:
+		}
+	}
+}
+```
+
+崩溃窗口只有三种，对应三条恢复路径：占位后、业务提交前崩溃 → key 过期后重试，DB 无记录，重跑一次；业务提交后、写 Redis 前崩溃 → Redis 未命中，`fromDB` 命中快照，直接回放；写 Redis 失败 → 下次仍走 `fromDB`。**权威永远在 DB，Redis 只是加速。**
+
+### 4.9 DB 唯一键与事务边界
+
+insert-first 与 update-first 分工不同，别混用：
+
+| 顺序 | 幂等依据 | 适用 | 风险 |
+|---|---|---|---|
+| insert-first | 唯一键冲突 | 创建类、带 Idempotency-Key | 业务写失败时占位行不能提交 |
+| update-first（CAS） | `RowsAffected` | 状态流转 | 区分不了「已处理」与「状态不对」 |
+| upsert | 唯一键 + 回读 | 创建且要返回首次结果 | MySQL 中 0/1/2 三种 `RowsAffected` 要分清 |
+
+唯一冲突要按键名映射，不能字符串匹配：
+
+| DB | 错误码 | 需要区分 | 映射 |
+|---|---|---|---|
+| MySQL | 1062 | 索引名 `uk_orders_biz` | 「已处理」返回快照；其它键冲突是真冲突 |
+| PostgreSQL | 23505 | constraint 名 | 同上 |
+
+```go
+package idem
+
+// Create：占位、业务写入、快照落库在同一个事务；冲突即已处理。
+func (s *Service) Create(ctx context.Context, key, hash string, req Request) (Snapshot, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil { return Snapshot{}, err }
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO idempotency_records
+		(idempotency_key, biz_type, request_hash, status, expires_at)
+		VALUES (?, ?, ?, 'PROCESSING', NOW(3) + INTERVAL 7 DAY)`, key, s.BizType, hash)
+	if err != nil {
+		if !isDuplicate(err) { return Snapshot{}, err }
+		_ = tx.Rollback()
+		// InnoDB 会阻塞到首个事务提交，此刻首次结果必然可见
+		return s.firstResult(ctx, key, hash)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO orders (biz_order_no, amount)
+		VALUES (?, ?)`, req.OrderNo, req.Amount); err != nil { return Snapshot{}, err }
+	body, _ := json.Marshal(map[string]string{"order_no": req.OrderNo})
+	if _, err := tx.ExecContext(ctx, `UPDATE idempotency_records SET status = 'DONE',
+		response_code = 200, response_body = ? WHERE idempotency_key = ?`, body, key); err != nil {
+		return Snapshot{}, err
+	}
+	return Snapshot{Code: 200, Body: body}, tx.Commit()
+}
+
+func (s *Service) firstResult(ctx context.Context, key, hash string) (Snapshot, error) {
+	var gotHash, status string
+	var code sql.NullInt64
+	var body []byte
+	err := s.DB.QueryRowContext(ctx, `SELECT request_hash, status, response_code, response_body
+		FROM idempotency_records WHERE idempotency_key = ? AND biz_type = ?`, key, s.BizType).
+		Scan(&gotHash, &status, &code, &body)
+	if errors.Is(err, sql.ErrNoRows) { return Snapshot{}, ErrStillPending }
+	if err != nil { return Snapshot{}, err }
+	if gotHash != hash { return Snapshot{}, ErrKeyReuse }
+	if status != "DONE" { return Snapshot{}, ErrStillPending }
+	return Snapshot{Code: int(code.Int64), Body: body}, nil
+}
+```
+
+关键点：唯一键冲突在 InnoDB 里是**等待**而不是立刻失败——第二个请求阻塞到第一个事务提交后才拿到 1062。所以「先占位再写业务」天然串行化同 key 的并发请求，不需要额外的分布式锁；首个事务回滚时，本次插入成功，由当前请求执行。
+
+### 4.10 MQ 消费幂等与位点顺序
+
+顺序写死：**业务事务提交 → 提交位点**；毒消息则**落 DLQ 成功 → 提交位点**。
+
+```go
+package idem
+
+func (c *Consumer) Run(ctx context.Context) error {
+	for {
+		m, err := c.Reader.FetchMessage(ctx)
+		if err != nil {
+			if errors.Is(err, context.Canceled) { return nil }
+			return err
+		}
+		err = c.handle(ctx, m)
+		if errors.Is(err, ErrPermanent) {
+			if derr := c.toDLQ(ctx, m, err); derr != nil { return derr }
+		} else if err != nil {
+			return err // 瞬时错误：不提交位点，重启或换实例重放
+		}
+		if err := c.Reader.CommitMessages(ctx, m); err != nil { return err }
+	}
+}
+
+func (c *Consumer) handle(ctx context.Context, m kafka.Message) error {
+	tx, err := c.DB.BeginTx(ctx, nil)
+	if err != nil { return err }
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT IGNORE INTO consumed_events (consumer, event_id)
+		VALUES ('inventory', ?)`, eventID(m))
+	if err != nil { return err }
+	if n, _ := res.RowsAffected(); n == 0 { return tx.Commit() } // 重复消息，无副作用
+	if err := applyInventory(ctx, tx, m); err != nil {
+		if errors.Is(err, ErrBusinessReject) {
+			return fmt.Errorf("%w: %v", ErrPermanent, err)
+		}
+		return err
+	}
+	return tx.Commit()
+}
+```
+
+分区内有序意味一条毒消息会堵住后面的 offset，只有三条路：阻塞分区等人工（最安全）、退避后 `Seek` 重放（有延迟）、落 DLQ 跳过（最快但有缺口）。判断标准是**错误可恢复性**：超卖、状态非法这类业务拒绝走 DLQ，DB 超时、限流这类基础设施错误走重试——重试一万次也不会让业务拒绝变成成功。
+
+### 4.11 幂等键生命周期与 TTL
+
+| 场景 | 最大重试窗口 | 建议 TTL | 迟到重复 | 风险 |
+|---|---|---|---|---|
+| 下单 | 2 分钟 | 10 分钟 | 墓碑 + 409 | 客户端超长重试 |
+| 支付回调 | 24 小时 | 3 天 | 幂等回放 | 渠道补发 |
+| 退款 | 180 天 | 200 天 | 按退款单号唯一键 | 存储成本 |
+| MQ 消费 | 24 小时（DLQ 7 天） | 7 天 | 去重表 | 表膨胀 |
+| CDC 重放 | 无界（全量） | 不设 TTL | 业务号自然幂等 | 不能靠 TTL |
+
+三条规则：TTL 必须**长于最大重试窗口**、短于业务实体的可变更期；同一 key 换 payload 一律 409，靠 `payload_hash` 判断；TTL 过期后请求按**新意图**处理，但业务唯一键（订单号）仍会挡住重复写入。所以 TTL 失效不等于幂等失效，前提是存储层还有唯一键。
+
+### 4.12 扩展测试矩阵
+
+4.6 的矩阵列了「测什么」，这里给「怎么跑」。`memDedup` 按 4.8 的 `Dedup` 接口实现：`map[key]{hash, snap}` 加互斥锁，`Acquire` 命中不同 hash 返回 `ErrKeyReuse`；生产实现换 Redis 跑同一套用例。
+
+```go
+func execute(ctx context.Context, d *memDedup, key, hash string) (int, error) {
+	owned, snap, err := d.Acquire(ctx, key, hash, time.Minute)
+	if err != nil { return http.StatusConflict, err }
+	if snap != nil { return snap.Code, nil }
+	if !owned { return http.StatusConflict, nil } // 等待超时
+	atomic.AddInt32(&d.effects, 1)                 // 模拟业务副作用
+	return http.StatusOK, d.Finish(ctx, key, Snapshot{Code: http.StatusOK})
+}
+
+func TestIdempotencyMatrix(t *testing.T) {
+	tests := []struct {
+		name   string
+		calls  int
+		hashes []string
+		want   int32
+	}{
+		{"串行重复", 2, []string{"h1", "h1"}, 1},
+		{"并发重复", 20, repeatStr("h1", 20), 1},
+		{"同 key 不同 payload", 2, []string{"h1", "h2"}, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := newMemDedup()
+			var wg sync.WaitGroup
+			for i := 0; i < tt.calls; i++ {
+				wg.Add(1)
+				go func(i int) {
+					defer wg.Done()
+					_, _ = execute(context.Background(), d, "k1", tt.hashes[i])
+				}(i)
+			}
+			wg.Wait()
+			if got := atomic.LoadInt32(&d.effects); got != tt.want {
+				t.Fatalf("副作用执行 %d 次，期望 %d", got, tt.want)
+			}
+		})
+	}
+}
+```
+
+另有两个必须手写的用例：**DB commit 与缓存写之间崩溃**——在 `Finish` 前注入 `panic`，重启后断言走 `fromDB` 回放而不是重跑；**TTL 过期后迟到重复**——用假时钟推进 TTL，断言第二次拿到 409/墓碑而不是新建业务。两例在真实 Redis 上也要跑，`-race -count=5`。
+
+### 4.13 指标：四个能定位到根因的仪表
+
+| 指标 | 定义 | 建议阈值 | 说明 |
+|---|---|---|---|
+| `duplicate_hit_rate` | 重复命中 / 总请求 | 突增 2 倍 | 上游在放大重试 |
+| `wait_timeout_total` | 等待超时返回 425 的次数 | 5 分钟 > 10 | 首个请求太慢或卡死 |
+| `key_collision_total` | payload hash 不一致次数 | 任意 > 0 | key 被复用，查调用方 |
+| `dedup_table_rows` | 去重表行数 | 日增 > 预期 3 倍 | TTL 或归档没生效 |
+
+`wait_timeout` 与 `key_collision` 必须告警：前者说明有请求永远等不到结果，后者说明有调用方在乱用 key。两项都不该出现在正常流量里。
 
 ---
 
@@ -512,6 +829,9 @@ Go 1.24+ 的实用建议：用 `errors.As` 判断驱动的唯一键错误，而�
 9. **去重表与业务写入不在同一事务**：去重记录成功、业务失败导致消息永久丢失；两者必须同事务。
 10. **位点先提交后处理**：消费者崩溃即丢消息；反过来会重复，由去重表吸收——选后者。
 11. **冲突静默当成功**：不区分"已处理"与"新请求"，错误被吞掉，对账时才发现两笔账；身份也不能取 body 里的 `user_id`。
+12. **用 Redis 占位代替数据库唯一键**：Redis 主从切换、淘汰、重启都会丢 key，第二次请求照跑。占位只是闸门，权威必须是唯一索引或去重表。
+13. **把可重试的失败缓存成终态**：5xx 也写成 `DONE`，客户端永远拿到失败；5xx 必须 `Abort` 释放，只缓存确定性结果。
+14. **完全信任客户端给的 key**：不校验 payload hash 与身份，别人复用这个 key 就能读到或覆盖结果；key 必须绑定鉴权身份与请求指纹。
 
 ---
 

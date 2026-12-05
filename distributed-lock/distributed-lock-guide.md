@@ -520,6 +520,322 @@ func TestMutualExclusion(t *testing.T) {
 
 注入时钟跳变（用 `libfaketime` 或容器时间命名空间）时，重点验证 fenced 写入是否被拒：让旧持有者在新持有者写入后尝试写，断言其 token 因 `lock_token < ?` 而无法生效。只有这个测试通过，才能说锁是"安全"的，而不只是"大多数时候没冲突"。
 
+#### 4.6.1 注入点要覆盖三层
+
+故障注入不是随机杀进程，而是按「客户端、锁服务、存储」三层各挑一个最坏场景，分别断言三件事：旧持有者能否继续写、续租失败能否被感知、fencing 是否真的兜底。
+
+| 层 | 注入手段 | 必须断言的不变量 |
+|---|---|---|
+| 客户端 | `kill -STOP` 冻结超过 TTL | 恢复后的旧持有者写入被 fenced 拒绝 |
+| 锁服务 | `CLIENT PAUSE`、主从切换 | 业务在一个 TTL 内收到撤离信号 |
+| 存储 | 提交前注入超时 | token 校验与业务写同事务，失败一起回滚 |
+
+可执行脚本与 Go 断言见 4.12。
+
+### 4.7 锁失效的四种方式
+
+线上「锁没起作用」几乎都能归到下面四类。排查时先对号入座，再谈修复。
+
+| 失效方式 | 现象 | 证据 | 判定 |
+|---|---|---|---|
+| 持有者崩溃 | 任务只做了一半，锁仍在 TTL 内 | 进程退出日志、`lock_hold_time` 突然中断 | 崩溃前无释放日志，新持有者要等到 TTL 结束才拿到锁 |
+| GC / STW 长暂停 | 恢复后重复写同一批数据 | `go_gc_pauses_seconds` p99 超过 TTL | 旧持有者的写入时间晚于新持有者抢锁时间 |
+| 网络分区 | 两边都认为自己是持有者 | Redis `CLIENT LIST` 有两条持有连接；etcd follower revision 落后 | 分区期间续租请求全部超时，但业务写仍然成功 |
+| 时钟漂移 | 租约提前过期或永不过期 | NTP 日志出现 `step`；`date` 与锁服务差 > 1s | 同一 TTL 的实际存活时间偏离设定值超过 20% |
+
+判定的共同点：**拿「写入时间」和「抢锁时间」做交集**。只要旧持有者的写落在新持有者抢锁之后，互斥就已经破了，跟日志里有没有报错无关。四类里只有崩溃能被 TTL 兜住，后三类必须靠 fencing token 兜住。
+
+### 4.8 Redis 锁续租与看门狗
+
+续租不是「保活」，它同时是**撤离信号**：续租失败意味着锁可能已经易主，业务必须立即停手。看门狗要满足三点：独立 goroutine、连续失败有明确阈值、与业务共享取消信号。
+
+```go
+var ErrLeaseLost = errors.New("lock: lease lost")
+
+// 仅当 value 仍是自己时才续期，避免给别人的锁续命
+var renewScript = redis.NewScript(`
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("pexpire", KEYS[1], ARGV[2])
+end
+return 0`)
+
+type Watchdog struct {
+	rdb        redis.Cmdable
+	key, token string
+	ttl        time.Duration
+	lost       chan struct{}
+	cancel     context.CancelFunc
+	done       chan struct{}
+}
+
+func StartWatchdog(rdb redis.Cmdable, key, token string, ttl time.Duration) *Watchdog {
+	ctx, cancel := context.WithCancel(context.Background())
+	w := &Watchdog{rdb: rdb, key: key, token: token, ttl: ttl,
+		lost: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
+	go w.loop(ctx, ttl/3) // 留出两次重试窗口
+	return w
+}
+
+func (w *Watchdog) loop(ctx context.Context, interval time.Duration) {
+	defer close(w.done)
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	deadline := time.Now().Add(w.ttl) // 连续失败超过一个 TTL 即判定丢失
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			cctx, cancel := context.WithTimeout(ctx, interval)
+			n, err := renewScript.Run(cctx, w.rdb, []string{w.key}, w.token, w.ttl.Milliseconds()).Int()
+			cancel()
+			if err == nil && n == 1 {
+				deadline = time.Now().Add(w.ttl)
+				continue
+			}
+			if n == 0 || time.Now().After(deadline) { // 已易主，或重试窗口耗尽
+				close(w.lost)
+				return
+			}
+		}
+	}
+}
+
+func (w *Watchdog) Lost() <-chan struct{} { return w.lost }
+
+// Stop 必须在 Release 之前调用，确保不再有并发续租
+func (w *Watchdog) Stop() {
+	w.cancel()
+	<-w.done
+}
+```
+
+接入业务时，把 `Lost()` 与业务 context 绑定：`Lost` 关闭就 `cancel()` 业务 context，让正在执行的临界区主动中止；`defer wd.Stop()` 挂在 `Release` 之前，确保不会边释放边续租。只把 `Lost` 接到日志、业务照跑，等于看门狗白写。
+
+### 4.9 fencing token 端到端：从发号到存储拒绝
+
+3.5 讲了原理，这里把链路串起来：**锁服务在授予锁的同一步发号**，客户端把 token 透传到写路径，存储层在事务里拒绝旧号。
+
+```lua
+-- KEYS[1]=锁 key, KEYS[2]=发号器；ARGV[1]=owner, ARGV[2]=TTL 毫秒
+-- 抢锁与发号在同一次 Lua 调用里完成，顺序由 Redis 单线程保证
+if redis.call("set", KEYS[1], ARGV[1], "NX", "PX", ARGV[2]) then
+  return redis.call("incr", KEYS[2])
+end
+return -1
+```
+
+```go
+func AcquireWithFence(ctx context.Context, rdb redis.Cmdable, key, owner string, ttl time.Duration) (int64, error) {
+	token, err := fenceScript.Run(ctx, rdb, []string{key, key + ":fence"}, owner, ttl.Milliseconds()).Int64()
+	if err != nil {
+		return 0, fmt.Errorf("lock: acquire: %w", err)
+	}
+	if token < 0 {
+		return 0, errLockHeld
+	}
+	return token, nil
+}
+```
+
+写路径必须把 token 带进 SQL，并在**同一个事务**里完成校验与写入：
+
+```sql
+BEGIN;
+UPDATE account SET balance = balance - 100, fence = 42
+ WHERE id = 1 AND balance >= 100 AND fence < 42;
+UPDATE account SET balance = balance + 100, fence = 42
+ WHERE id = 2 AND fence < 42;
+COMMIT;
+```
+
+```go
+var ErrStaleFence = errors.New("fence: stale token")
+
+func Debit(ctx context.Context, db *sql.DB, id, token, amount int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx,
+		`UPDATE account SET balance = balance - ?, fence = ?
+		  WHERE id = ? AND balance >= ? AND fence < ?`,
+		amount, token, id, amount, token)
+	if err != nil {
+		return fmt.Errorf("debit: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleFence
+	}
+	return tx.Commit()
+}
+```
+
+**为什么只靠锁不够**：TTL 只保证锁会被释放，约束不了「卡住后恢复」的旧持有者；`fence < ?` 约束的是写入本身。前者是调度问题，后者是数据问题，只有存储层拦得住。发号器必须持久化（AOF `appendfsync everysec` 或独立序列表），Redis 重启丢计数会让 token 回退，fencing 直接失效。
+
+### 4.10 etcd lease keepalive 与会话过期
+
+etcd 的续约是客户端库驱动的：`KeepAlive` 返回一个 channel，客户端按 TTL/3 自动发心跳；channel 关闭只代表**心跳流断了**，不等于租约已过期，必须再用 `TimeToLive` 同步确认一次。TTL 取 10s 是常规折中：抖动容忍约 6s，崩溃后 10s 内可重新选主；取 5s 容易被抖动误判，取 30s 则故障恢复太慢。
+
+```go
+type leaseKeeper struct {
+	cli   *clientv3.Client
+	key   string
+	owner string
+	lease clientv3.LeaseID
+	rev   int64
+}
+
+// Run 返回的 channel 关闭，表示已确认失去租约
+func (k *leaseKeeper) Run(ctx context.Context) <-chan struct{} {
+	lost := make(chan struct{})
+	go func() {
+		defer close(lost)
+		ch, err := k.cli.KeepAlive(ctx, k.lease)
+		if err != nil {
+			return
+		}
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case resp, ok := <-ch:
+				if !ok || resp.TTL <= 0 {
+					// 心跳流断开：同步确认租约是否真的没了
+					tl, err := k.cli.TimeToLive(context.Background(), k.lease)
+					if err != nil || tl.TTL <= 0 {
+						return
+					}
+					continue
+				}
+			}
+		}
+	}()
+	return lost
+}
+
+// RenewOnce 用 revision CAS 重写 key：既续约，又确认 key 仍归自己
+func (k *leaseKeeper) RenewOnce(ctx context.Context) error {
+	resp, err := k.cli.Txn(ctx).
+		If(clientv3.Compare(clientv3.ModRevision(k.key), "=", k.rev)).
+		Then(clientv3.OpPut(k.key, k.owner, clientv3.WithLease(k.lease))).
+		Commit()
+	if err != nil {
+		return fmt.Errorf("lock: renew: %w", err)
+	}
+	if !resp.Succeeded {
+		return ErrLeaseLost
+	}
+	k.rev = resp.Header.Revision
+	return nil
+}
+```
+
+网络抖动时，`KeepAlive` 会自动重连，不要自己重建租约——重建等于换了一把锁，旧 key 还在，新的 token 却更大，会造成两个「合法」持有者。真正需要重建的场景只有两种：channel 彻底关闭且 `TimeToLive` 返回 0；或者 `RenewOnce` 的 CAS 失败。两者都必须先停业务，再重新走抢锁流程。
+
+### 4.11 选主与 split-brain
+
+选主是长期租约，风险不在「选不出来」，而在「选出来两个」。下表按后果排序，越靠前越需要在代码里显式处理：
+
+| 失败场景 | 直接后果 | 正确处置 |
+|---|---|---|
+| 旧 leader 与 etcd 分区，但仍能连数据库 | 新 leader 已选出，旧 leader 继续写 | 每次写前 CAS 校验租约；收到 lost 立即 step-down |
+| leader GC 停顿超过 TTL | 同上，且更难察觉 | 短 TTL + 业务侧 fencing，不依赖进程自觉 |
+| 客户端缓存 leader 地址 | 请求持续打到旧 leader | 旧 leader 返回 307 重定向，客户端刷新地址 |
+| 双主同时写同一资源 | 数据分叉，事后难合并 | 单写者约束 + 存储层唯一键/token，缺一不可 |
+
+主动 step-down 的顺序不能反：**先停工作，再撤租约**。先 `cancel()` 掉消费、定时任务与所有写入口，确认没有在途写入后，再 `Revoke` 租约；反过来会留下一个「租约已撤、业务还在写」的窗口。健康检查只回答「进程还活着」，回答不了「还是不是 leader」——`/healthz` 必须把租约状态算进去，否则负载均衡会把流量继续送给一个已经失去租约的实例。客户端缓存 leader 地址时，旧 leader 返回 307 重定向而不是继续服务，能把这个窗口压到一次往返。
+
+### 4.12 故障注入扩展：STW、连接阻塞、主从切换
+
+```bash
+# 1) 冻结进程 20s，超过 10s TTL，模拟 STW / CPU 抢占
+PID=$(pgrep -f './lockdemo')
+kill -STOP "$PID"; sleep 20; kill -CONT "$PID"
+
+# 2) 阻塞所有 Redis 客户端 8s，制造续租超时
+redis-cli CLIENT PAUSE 8000 ALL
+
+# 3) 主从切换，验证 failover 后旧主上的锁是否被新主继承
+redis-cli -p 26379 SENTINEL failover mymaster
+```
+
+Go 侧断言「旧持有者不能造成双写」，用一个最小化的 fencing 存储即可，不必连真实数据库：
+
+```go
+type fenceStore struct {
+	mu       sync.Mutex
+	max      int64
+	applied  int
+	rejected int
+}
+
+func (s *fenceStore) Apply(token int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if token <= s.max {
+		s.rejected++
+		return false
+	}
+	s.max = token
+	s.applied++
+	return true
+}
+
+func TestStaleHolderCannotWriteAfterSTW(t *testing.T) {
+	var store fenceStore
+	resume := make(chan struct{})
+	done := make(chan struct{})
+	go func() { // 旧持有者 token=1：模拟被冻结，恢复时新持有者已写入
+		defer close(done)
+		<-resume
+		if store.Apply(1) {
+			t.Error("stale holder write must be rejected")
+		}
+	}()
+	if !store.Apply(2) { // 新持有者 token=2 先写
+		t.Fatal("new holder must win")
+	}
+	close(resume) // 旧持有者恢复
+	<-done
+	if store.applied != 1 || store.rejected != 1 {
+		t.Fatalf("applied=%d rejected=%d", store.applied, store.rejected)
+	}
+}
+```
+
+跑 `go test -race -count=100`。只跑一次很可能因为调度顺序碰巧通过，重复 100 次才能把竞态暴露出来。真实验证「双写」还要在存储侧记录 `applied_by`，事后比对是否有两个不同持有者都写成功。
+
+### 4.13 何时不该用分布式锁
+
+| 需求 | 更简单的做法 | 前提 | 仍需锁的情况 |
+|---|---|---|---|
+| 防止重复提交 | 业务唯一键 + upsert | 冲突可定义 | 需要阻止并发进入多步流程 |
+| 库存扣减 | `UPDATE ... WHERE stock >= ?` | 单行、单库 | 跨多行多库 |
+| 串行消费 | 队列分区 + 单消费者 | 有消息队列 | 多来源写同一资源 |
+| 只允许一个定时任务 | 选主租约 | 可接受秒级切换 | 选主本身就是锁 |
+| 外部 API 限流 | 令牌桶 / 配额 | API 支持限流 | 外部要求串行调用 |
+
+判断口径：**如果冲突能在一条 SQL 或一次 CAS 里解决，就不要引入锁服务**。锁增加的是一个新的高可用组件、一类时钟故障和一个必须监控的续租流程。
+
+### 4.14 指标：锁的健康度要可观测
+
+| 指标 | 类型 | 标签 | 用途 |
+|---|---|---|---|
+| `lock_wait_seconds` | Histogram | `lock_key`、`service` | 抢锁排队时间，突增说明临界区变长 |
+| `lock_hold_time_seconds` | Histogram | `lock_key` | 持锁时长，接近 TTL 就要拆分临界区 |
+| `lease_renew_failures_total` | Counter | `reason` | 续租失败，按网络/易主分类 |
+| `fencing_rejections_total` | Counter | `table` | 旧持有者被拒，**大于 0 就是事故信号** |
+| `lock_acquire_total` | Counter | `result=ok\|timeout\|error` | 抢锁成功率 |
+
+告警优先看两条：`fencing_rejections_total` 的速率只要大于 0 就必须告警，它证明兜底机制真的在工作；`lease_renew_failures_total` 要按 `reason` 拆分，区分网络抖动与锁易主。`lock_hold_time` 的 P99 接近 TTL 时，说明临界区该拆了。没有 fencing 计数，你无法区分「锁从没失效」和「失效了但没人发现」。
+
 ---
 
 ## 5. 版本与生态
@@ -549,6 +865,10 @@ func TestMutualExclusion(t *testing.T) {
 10. **依赖系统时钟**：NTP step 让租约提前失效。→ 用单调时钟计量、避免 step，或直接依赖 etcd revision。
 11. **重试风暴**：抢锁失败后无退避地重试，把 Redis/etcd 打满。→ 指数退避 + 随机抖动 + 次数上限，并尊重 `context` 取消。
 12. **多服务共用 key 前缀**：A 服务释放 B 服务持有的同名锁。→ key 带服务命名空间，value 带随机 token，双重隔离。
+13. **续租与业务不共享取消**：看门狗发现锁易主，业务却继续跑完。→ `Lost` 直接 cancel 业务 context，返回时区分 `ErrLeaseLost`（见 4.8）。
+14. **释放路径忽略校验结果**：`DEL` 不看 token，或把 `ErrNotOwner` 当普通错误吞掉，等于掩盖了锁曾经丢失。→ Lua 比对 value，`n==0` 必须上报（见 4.1）。
+15. **只测 happy path**：并发测试全绿，但从没注入 STW、主从切换。→ 按 4.12 断言旧持有者写入被 fenced 拒绝，跑 `-race -count=100`。
+16. **写入不幂等却依赖重试**：锁过期后旧请求重放，重复扣款。→ 业务唯一键 + fencing token 双保险，不能只靠锁。
 
 ---
 

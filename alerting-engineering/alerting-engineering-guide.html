@@ -119,6 +119,12 @@
   <a class="sub-link" href="#45-告警风暴演练1000-条告警验证收敛">4.5 告警风暴演练：1000 条告警验证收敛</a>
   <a class="sub-link" href="#46-映射到-nightingale-grafana-alerting">4.6 映射到 Nightingale / Grafana Alerting</a>
   <a class="sub-link" href="#47-告警系统的自监控">4.7 告警系统的自监控</a>
+  <a class="sub-link" href="#48-症状告警与-slo-burn-rate">4.8 症状告警与 SLO burn rate</a>
+  <a class="sub-link" href="#49-分级与路由">4.9 分级与路由</a>
+  <a class="sub-link" href="#410-恢复与抖动">4.10 恢复与抖动</a>
+  <a class="sub-link" href="#411-告警质量度量">4.11 告警质量度量</a>
+  <a class="sub-link" href="#412-runbook-与自动处置">4.12 Runbook 与自动处置</a>
+  <a class="sub-link" href="#413-事故复盘与行动项闭环">4.13 事故复盘与行动项闭环</a>
   <a href="#5-版本与生态">5. 版本与生态</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a class="sub-link" href="#判定">判定</a>
@@ -560,6 +566,159 @@ curl -s http://alertmanager:9093/metrics | grep 'alertmanager_notifications_fail
 <pre><code class="lang-promql">sum by (receiver) (rate(alertmanager_notifications_failed_total[5m])) &gt; 0
 histogram_quantile(0.99, sum by (le, rule) (rate(alert_evaluation_duration_seconds_bucket[5m]))) &gt; 60</code></pre>
 <p>自监控告警走独立通道：主通道故障时至少通知到外部邮箱或另一家供应商。把「告警系统挂了」仍交给告警系统通知，等于没有自监控。</p>
+<h3 id="48-症状告警与-slo-burn-rate">4.8 症状告警与 SLO burn rate</h3>
+<p>先回答「CPU 高为什么不直接报警」。CPU 是原因指标，用户感知的是延迟、错误和不可用。原因指标数量多、组合爆炸，同一次容量问题会在几十个实例上同时触发；症状指标数量少，与体验一一对应，且不需要值班人在凌晨做「CPU 高到底影响谁」这层翻译。</p>
+<div class="table-wrap"><table><thead><tr><th>告警对象</th><th>例子</th><th>与用户的关系</th><th>适合 page</th></tr></thead><tbody><tr><td>症状</td><td>成功率、P99 延迟、可用性</td><td>直接对应体验</td><td>是</td></tr><tr><td>原因</td><td>CPU、连接数、GC 次数</td><td>需要推断</td><td>否，做看板与容量规划</td></tr></tbody></table></div>
+<p>SLO 化的四个词要先统一口径：</p>
+<div class="table-wrap"><table><thead><tr><th>术语</th><th>定义</th><th>示例</th></tr></thead><tbody><tr><td>SLI</td><td>可量化的服务质量指标</td><td>成功请求数 / 总请求数</td></tr><tr><td>SLO</td><td>SLI 在一段时间内的目标</td><td>30 天滚动 99.9%</td></tr><tr><td>error budget</td><td>允许的错误量 = 1 − SLO</td><td>0.1% 的请求可失败</td></tr><tr><td>burn rate</td><td>当前错误率 / 预算率</td><td>14.4 表示 1 小时烧掉月预算的 2%</td></tr></tbody></table></div>
+<p>多窗口多燃烧率的价值在于同时解决「灵敏」与「稳定」：长窗平滑噪声，短窗让恢复和升级更快，两者同时越线才触发。以 30 天 SLO 为例：</p>
+<div class="table-wrap"><table><thead><tr><th>长窗</th><th>短窗</th><th>burn rate 阈值</th><th>1 次触发消耗预算</th><th>分级</th><th>动作</th></tr></thead><tbody><tr><td>1h</td><td>5m</td><td>14.4</td><td>约 2%</td><td>P0</td><td>立即 page</td></tr><tr><td>6h</td><td>30m</td><td>6</td><td>约 5%</td><td>P1</td><td>page，值班处理</td></tr><tr><td>3d</td><td>6h</td><td>1</td><td>约 10%</td><td>P2</td><td>工单，工作时间处理</td></tr></tbody></table></div>
+<p>阈值随 SLO 窗口换算：14.4 ≈ 720h / 1h × 2%。改 SLO 周期必须重算阈值，直接抄数字是最常见的错配。</p>
+<pre><code class="lang-yaml">groups:
+  - name: slo-burn-rate
+    rules:
+      - record: job:http_errors:ratio_rate1h
+        expr: |
+          sum by (job) (rate(http_requests_total{code=~"5.."}[1h]))
+          / sum by (job) (rate(http_requests_total[1h]))
+      - record: job:http_errors:ratio_rate5m
+        expr: |
+          sum by (job) (rate(http_requests_total{code=~"5.."}[5m]))
+          / sum by (job) (rate(http_requests_total[5m]))
+      - alert: SLOBurnRateFast
+        expr: |
+          job:http_errors:ratio_rate1h / 0.001 &gt; 14.4
+          and
+          job:http_errors:ratio_rate5m / 0.001 &gt; 14.4
+        for: 2m
+        labels: {severity: critical, page: "true", slo: api-availability}
+        annotations:
+          summary: "API 1h 燃烧率 {{ $value }}，远超 14.4"
+          runbook_url: "https://wiki.example.com/runbook/api-slo"</code></pre>
+<p>预算接近耗尽时应冻结非必要发布，这比再加一条电话告警有效。</p>
+<h3 id="49-分级与路由">4.9 分级与路由</h3>
+<p>分级按影响面和紧迫度，不按指标数值。CPU 90% 不是级别，用户不可用才是。</p>
+<div class="table-wrap"><table><thead><tr><th>级别</th><th>判定依据</th><th>响应时限</th><th>通道</th><th>升级</th></tr></thead><tbody><tr><td>P0</td><td>大面积不可用、数据丢失、资金错误；SLO 快速燃烧</td><td>5 分钟，7×24</td><td>电话 + IM</td><td>15 分钟未 ack 升级主管</td></tr><tr><td>P1</td><td>部分功能降级；SLO 中速燃烧</td><td>30 分钟</td><td>IM + 工单</td><td>1 小时未 ack 升级</td></tr><tr><td>P2</td><td>单实例异常、容量预警</td><td>工作日</td><td>工单</td><td>不自动升级</td></tr></tbody></table></div>
+<p>page 与 ticket 的分界要写成可判断的规则，避免每次争论：</p>
+<div class="table-wrap"><table><thead><tr><th>条件</th><th>page</th><th>ticket</th></tr></thead><tbody><tr><td>用户可见影响</td><td>是</td><td>否</td></tr><tr><td>能否自动恢复</td><td>否</td><td>是或待观察</td></tr><tr><td>时效</td><td>分钟级</td><td>小时到天级</td></tr><tr><td>夜间是否值得叫醒</td><td>是</td><td>否</td></tr><tr><td>是否有可执行 runbook 且需人工介入</td><td>是</td><td>视情况</td></tr></tbody></table></div>
+<p>标签是路由的输入，命名要稳定：</p>
+<div class="table-wrap"><table><thead><tr><th>标签</th><th>取值</th><th>用途</th></tr></thead><tbody><tr><td>severity</td><td>critical / warning / info</td><td>路由主键</td></tr><tr><td>page</td><td>"true" / "false"</td><td>是否打断，与 severity 解耦</td></tr><tr><td>team</td><td>sre / db / pay</td><td>归属与升级</td></tr><tr><td>service、env、cluster</td><td>枚举值</td><td>分组与抑制 equal</td></tr><tr><td>runbook_url</td><td>固定 URL</td><td>处置入口</td></tr></tbody></table></div>
+<pre><code class="lang-yaml">route:
+  receiver: ticket-queue
+  group_by: ['alertname', 'service', 'env']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - receiver: pager-primary
+      matchers: ['severity="critical"', 'page="true"']
+      group_wait: 10s
+      group_interval: 2m
+      repeat_interval: 30m
+    - receiver: im-warning
+      matchers: ['severity="warning"']
+inhibit_rules:
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']
+    equal: ['service', 'env', 'cluster']
+  - source_matchers: ['alertname="ServiceDown"']
+    target_matchers: ['severity=~"warning|info"']
+    equal: ['service', 'env']</code></pre>
+<p>group_by 选择直接影响通知条数与认领效率：</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>是否纳入</th><th>理由</th></tr></thead><tbody><tr><td>alertname</td><td>是</td><td>不同故障不混在一条通知里</td></tr><tr><td>service</td><td>是</td><td>责任边界清晰</td></tr><tr><td>env、cluster</td><td>是</td><td>环境隔离，避免跨环境误判</td></tr><tr><td>instance、pod</td><td>否</td><td>高基数，一条故障炸成几十条</td></tr><tr><td>user_id、order_id</td><td>否</td><td>超高基数，属于 annotations</td></tr><tr><td>severity</td><td>一般否</td><td>同组混级别会让路由与抑制失效</td></tr></tbody></table></div>
+<h3 id="410-恢复与抖动">4.10 恢复与抖动</h3>
+<p>resolved 表示判定条件不再成立，不表示故障已修复，也不表示有人验证过。三类「假恢复」要分别处理：</p>
+<div class="table-wrap"><table><thead><tr><th>假恢复来源</th><th>表现</th><th>对策</th></tr></thead><tbody><tr><td>抖动</td><td>firing 与 resolved 交替</td><td>for 与 keep_firing_for 形成双滞后</td></tr><tr><td>采集中断</td><td>series 消失，条件「不成立」</td><td>用 absent_over_time 显式检测缺数据</td></tr><tr><td>评估失败</td><td>查询报错被吞成空结果</td><td>保留上一状态，上报判定失败</td></tr></tbody></table></div>
+<p>keep_firing_for 是 for 的镜像：条件最后一次满足后继续保持 firing，期间再次满足不重置计时，到期才发 resolved。它吸收抖动，代价是真实恢复的通知延迟。</p>
+<pre><code class="lang-yaml">- alert: APIHighErrorRate
+  expr: |
+    sum(rate(http_requests_total{code=~"5.."}[5m]))
+    / sum(rate(http_requests_total[5m])) &gt; 0.05
+  for: 10m
+  keep_firing_for: 20m
+  labels: {severity: critical, page: "true", service: api}</code></pre>
+<p>flapping 没有原生检测，只能从状态迁移次数观察。webhook 侧按 fingerprint 记录 state 变化；PromQL 侧用 <code>sum by (alertname) (changes(ALERTS[24h])) &gt; 5</code> 做粗筛，系列消失后重建会低估次数，最终以事件库为准。</p>
+<div class="table-wrap"><table><thead><tr><th>24h 迁移次数</th><th>判定</th><th>动作</th></tr></thead><tbody><tr><td>0–2</td><td>正常</td><td>保持现状</td></tr><tr><td>3–5</td><td>疑似抖动</td><td>提高 for 或 keep_firing_for</td></tr><tr><td>≥6</td><td>flapping</td><td>转治理：合并规则、降级为 info 或改工单</td></tr></tbody></table></div>
+<p>恢复通知是否发送，按「谁在等这条消息」决定，而不是全局一刀切：</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>发 resolved</th><th>理由</th></tr></thead><tbody><tr><td>P0 已 ack、有人处置</td><td>发</td><td>告诉处理人事件结束</td></tr><tr><td>P2 只有工单、从未打断</td><td>发，并入同一工单</td><td>工单闭环</td></tr><tr><td>抖动被 keep_firing_for 吸收</td><td>不发</td><td>本就没有 firing 通知</td></tr><tr><td>从未送达的自动恢复</td><td>不发</td><td>无人在等，纯噪声</td></tr><tr><td>关键交易链路</td><td>必发</td><td>恢复本身是重要状态</td></tr></tbody></table></div>
+<h3 id="411-告警质量度量">4.11 告警质量度量</h3>
+<p>质量度量要能回答两个问题：这条告警值不值得叫人，以及下一次同类故障能否更快。指标定义先固定，再谈目标：</p>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>定义</th><th>采集方式</th><th>参考目标</th></tr></thead><tbody><tr><td>precision</td><td>需行动的告警 / 总告警</td><td>每条告警标注 actionable</td><td>&gt; 80%</td></tr><tr><td>actionability</td><td>5 分钟内能说出第一步的比例</td><td>每月抽检 20 条</td><td>&gt; 90%</td></tr><tr><td>MTTA</td><td>首次 ack − firing</td><td>on-call 平台回调</td><td>P0 &lt; 5 分钟</td></tr><tr><td>MTTR</td><td>恢复 − firing</td><td>事件库</td><td>按 SLO 设定</td></tr><tr><td>alert-to-incident</td><td>生成事故的告警 / 总告警</td><td>工单关联</td><td>观察项，不追高</td></tr><tr><td>噪声率</td><td>无需行动且无复盘价值的占比</td><td>人工标注</td><td>&lt; 20%</td></tr></tbody></table></div>
+<p>数据来自四个系统，字段要在接入时就对齐，否则月底对不上账：</p>
+<div class="table-wrap"><table><thead><tr><th>数据</th><th>来源</th><th>必存字段</th></tr></thead><tbody><tr><td>告警事件</td><td>Alertmanager webhook</td><td>fingerprint、alertname、severity、started_at、resolved_at、group_key</td></tr><tr><td>ack</td><td>on-call 平台回调</td><td>fingerprint、user、ack_at</td></tr><tr><td>工单与事故</td><td>工单系统</td><td>incident_id、fingerprint、opened_at、closed_at、cause</td></tr><tr><td>处置动作</td><td>runbook 执行记录</td><td>action、idem_key、result、rollback</td></tr></tbody></table></div>
+<pre><code class="lang-sql">SELECT alertname,
+       count(*) AS total,
+       avg(CASE WHEN actionable THEN 1.0 ELSE 0.0 END) AS precision,
+       avg(EXTRACT(EPOCH FROM (a.ack_at - e.started_at))) AS mtta_seconds
+FROM alert_events e
+LEFT JOIN acks a USING (fingerprint)
+WHERE e.started_at &gt;= now() - interval '30 days'
+GROUP BY alertname
+ORDER BY total DESC;</code></pre>
+<p>评审节奏固定下来，治理才不是一次性运动：</p>
+<div class="table-wrap"><table><thead><tr><th>周期</th><th>内容</th><th>输出</th></tr></thead><tbody><tr><td>每周</td><td>新增与删除的规则、Top 噪声规则</td><td>规则变更单</td></tr><tr><td>每月</td><td>precision、actionability 抽检、零触发规则</td><td>归档与拆分清单</td></tr><tr><td>每季</td><td>SLO 与告警映射、值班负担、升级链有效性</td><td>治理计划</td></tr></tbody></table></div>
+<h3 id="412-runbook-与自动处置">4.12 Runbook 与自动处置</h3>
+<p>runbook 必须能从告警一键到达，且页面本身可执行，不是 wiki 首页。</p>
+<div class="table-wrap"><table><thead><tr><th>annotation</th><th>必填</th><th>说明</th></tr></thead><tbody><tr><td>runbook_url</td><td>是</td><td>直达具体故障的处置页</td></tr><tr><td>dashboard_url</td><td>否</td><td>与告警同口径的看板</td></tr><tr><td>playbook_id</td><td>否</td><td>自动处置剧本编号</td></tr></tbody></table></div>
+<p>一页合格的 runbook 至少包含：判定口径与误报可能、影响面、第一分钟动作、验证命令、升级路径、回滚方式。少于这六项，值班人仍然要靠猜。</p>
+<p>enrichment 把「人找信息」变成「信息找人」：</p>
+<div class="table-wrap"><table><thead><tr><th>增强信息</th><th>来源</th><th>用途</th></tr></thead><tbody><tr><td>当前版本与最近发布</td><td>部署系统</td><td>判断是否变更引入</td></tr><tr><td>上游依赖状态</td><td>服务目录</td><td>区分自身故障与外部故障</td></tr><tr><td>近 1 小时同类告警</td><td>事件库</td><td>是否已知问题</td></tr><tr><td>当班人</td><td>on-call API</td><td>直接 @，减少转派</td></tr></tbody></table></div>
+<p>自动处置的前提是能安全失败：</p>
+<div class="table-wrap"><table><thead><tr><th>约束</th><th>做法</th></tr></thead><tbody><tr><td>审批</td><td>P0/P1 需人工确认；仅 P2 允许全自动</td></tr><tr><td>幂等</td><td>幂等键 = fingerprint + action + version</td></tr><tr><td>爆炸半径</td><td>单次只处理一个实例或一个批次，设比例上限</td></tr><tr><td>灰度</td><td>新剧本先 dry-run 只记录不执行</td></tr><tr><td>回滚</td><td>每个动作自带逆向操作，失败或超时自动回滚</td></tr><tr><td>审计</td><td>记录触发人、时间、参数、结果</td></tr></tbody></table></div>
+<pre><code class="lang-go">package main
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"time"
+)
+type Alert struct {
+	Labels      map[string]string `json:"labels"`
+	Fingerprint string            `json:"fingerprint"`
+	Status      string            `json:"status"`
+}
+type Remediation interface {
+	Execute(ctx context.Context, idemKey, action string, labels map[string]string) (string, error)
+}
+func allowed(a Alert) bool {
+	return a.Labels["auto_remediate"] == "true" &amp;&amp;
+		a.Labels["severity"] == "P2" &amp;&amp;
+		a.Labels["env"] == "prod"
+}
+func webhook(rm Remediation) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Alerts []Alert `json:"alerts"` }
+		if err := json.NewDecoder(r.Body).Decode(&amp;in); err != nil {
+			http.Error(w, "bad json", http.StatusBadRequest)
+			return
+		}
+		for _, a := range in.Alerts {
+			if a.Status != "firing" || !allowed(a) {
+				continue
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+			key := a.Fingerprint + ":restart:" + a.Labels["version"]
+			result, err := rm.Execute(ctx, key, "restart", a.Labels)
+			cancel()
+			if err != nil {
+				log.Printf("remediate %s failed: %v", key, err)
+				continue
+			}
+			log.Printf("remediate %s result=%s", key, result)
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}
+}</code></pre>
+<p>关键点：恢复事件不走自动处置；超时即中止；幂等键含版本，避免滚动发布期间重复执行。</p>
+<h3 id="413-事故复盘与行动项闭环">4.13 事故复盘与行动项闭环</h3>
+<p>时间线用统一锚点，否则每次复盘都在争论「到底几点开始的」：</p>
+<div class="table-wrap"><table><thead><tr><th>锚点</th><th>记录内容</th></tr></thead><tbody><tr><td>T0</td><td>首个异常信号，含未触发告警的指标拐点</td></tr><tr><td>T1</td><td>首条告警送达</td></tr><tr><td>T2</td><td>首次 ack</td></tr><tr><td>T3</td><td>首次有效操作，含失败尝试</td></tr><tr><td>T4</td><td>影响开始缓解</td></tr><tr><td>T5</td><td>完全恢复</td></tr></tbody></table></div>
+<p>贡献因素按链路归类，比追单一「根因」更接近可改进项：</p>
+<div class="table-wrap"><table><thead><tr><th>类别</th><th>示例</th><th>对应行动</th></tr></thead><tbody><tr><td>触发</td><td>一次发布引入慢查询</td><td>发布门禁与灰度</td></tr><tr><td>放大</td><td>客户端重试无退避</td><td>指数退避加抖动</td></tr><tr><td>检测</td><td>只按原因告警，症状无人知</td><td>补 SLI 告警</td></tr><tr><td>响应</td><td>runbook 过期，值班人靠猜</td><td>季度演练</td></tr><tr><td>恢复</td><td>回滚脚本未验证</td><td>回滚演练</td></tr></tbody></table></div>
+<p>行动项必须可验证，否则「已修复」只是口头结论：</p>
+<div class="table-wrap"><table><thead><tr><th>级别</th><th>判据</th><th>时限</th><th>验证方式</th></tr></thead><tbody><tr><td>P0</td><td>阻断同类事故复发的必要修复</td><td>7 天</td><td>演练或单测通过</td></tr><tr><td>P1</td><td>显著缩短 MTTA / MTTR</td><td>30 天</td><td>对应指标下降</td></tr><tr><td>P2</td><td>体验、文档、可观测性改进</td><td>90 天</td><td>抽检确认</td></tr></tbody></table></div>
+<p>每个行动项固定字段：id、描述、级别、owner、due、验证方式、状态、关联事故。没有 owner 或没有验证方式的行动项不进入跟踪列表；连续两次延期的自动升级；月度看板只展示未闭环项，避免复盘文档写完即结束。</p>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>先把「收得到、能收敛、能恢复」跑通，再接 IM 和电话；通知渠道越多，越需要幂等 key 与风暴限流。</p></div>
@@ -582,7 +741,7 @@ histogram_quantile(0.99, sum by (le, rule) (rate(alert_evaluation_duration_secon
 <h3 id="通知">通知</h3>
 <ol><li>静默过期无人清理：症状是告警消失数周后才发现。根因是维护窗口只创建不删除，createdBy 留空无法追溯。对策是保存 silenceID，结束即 DELETE，定期清点。</li><li>抑制关系成环：症状是两条告警互相压制，界面显示都正常。根因是抑制图存在环。对策是沿 equal 标签追溯上游，保持有向无环。</li><li>通知重试造成重复电话：症状是同一事件叫醒三次。根因是首次已发送但非 2xx 触发重试。对策是唯一键 fingerprint + state + seq 幂等落库，落库与发送同事务。</li><li>恢复消息被抑制：症状是故障结束后仍显示未恢复。根因是恢复告警 labels 与源告警不完全相等，equal 失配。对策是抑制规则显式排除 resolved，或让恢复事件继承相同身份标签。</li><li>一次风暴打爆 IM：症状是渠道被限流，后续真实告警全丢。根因是没有接收端与系统级限流。对策是按接收人聚合摘要，渠道并发设上限，记录被限流条数。</li></ol>
 <h3 id="治理">治理</h3>
-<ol><li>只告警不自监控：症状是告警系统故障期间无人察觉。根因是通知链路没有独立出口与失败指标。对策是自建成功率、判定延迟、静默泄漏三类告警，走独立通道。</li></ol>
+<ol><li>只告警不自监控：症状是告警系统故障期间无人察觉。根因是通知链路没有独立出口与失败指标。对策是自建成功率、判定延迟、静默泄漏三类告警，走独立通道。</li><li>只按原因告警，没有症状告警：症状是 CPU、内存、连接数都正常，用户错误率却在上升，无人知晓。根因是规则绑定内部计数器，把「原因」当成「影响」。对策是按 4.8 建立 SLI 症状告警，原因指标只做看板与容量规划。</li><li>SLO 窗口太短：症状是每天都因一次短暂抖动被 page，月度预算其实充裕。根因是用 1h 级窗口配 14.4 阈值，阈值与 SLO 周期错配。对策是固定 30 天滚动 SLO，用多窗口（长窗判定、短窗确认）并重算阈值。</li><li>恢复不通知：症状是故障早已结束，事件和工单长期挂着。根因是 send_resolved 关闭，或恢复事件被抑制规则误伤。对策是逐接收端开启恢复通知，恢复事件继承与 firing 相同的身份标签。</li><li>自动处置没有回滚：症状是脚本执行失败后故障面扩大，比重试前更糟。根因是只写了动作，没有超时、爆炸半径和逆向操作。对策是幂等键、单实例上限、超时自动回滚，新剧本先 dry-run。</li><li>标签带业务高基数：症状是告警条数随用户量或订单量线性增长，分组失效。根因是把 user_id、order_id、request_id 放进 labels。对策是这类信息移入 annotations，检索走日志或链路，身份标签只保留低基数维度。</li></ol>
 <hr>
 
 </section>

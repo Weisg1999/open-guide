@@ -474,6 +474,320 @@ max by (server) (debezium_metrics_MilliSecondsBehindSource{context="binlog"}) > 
 
 「追平」不能只看 Kafka lag：lag=0 只说明消费到了 Kafka 末尾，不说明 Kafka 里有最新数据。可靠做法是写一条 **canary 行**（专用表，每 10 秒更新一次），端到端量 `now - 消费到的 source.ts_ms`；这个数稳定在阈值内才叫真追平。再配一条 `MAX(updated_at)` 与下游最大时间戳的对账，防止「连接器活着但表被过滤掉了」。
 
+### 4.6 快照与增量衔接失败：binlog 被 purge、GTID gap、快照重复
+
+衔接只在首次快照结束和停机重启时发生。失败时 task 直接 FAILED 并循环重试，不会降级。
+
+| 现场 | 证据 | 判定 | 恢复 |
+|---|---|---|---|
+| 重启找不到日志 | `Could not find first log file...`；offset file 早于最早 binlog | 已被 purge | 重做快照 |
+| 位点超出文件 | `pos > file size` | 主从切换后同名 file 错位 | 重做快照 |
+| GTID 缺口 | `...purged binary logs containing GTIDs...`；offset GTID ⊆ `gtid_purged` | 缺失事务已清理 | 重做快照 |
+| 下游行数翻倍 | `COUNT(*) > COUNT(DISTINCT pk)` | 快照重复写入 | 去重后重做 |
+
+```bash
+# 源端（8.4 起用 SHOW BINARY LOG STATUS）
+mysql -uroot -proot -e "SHOW BINARY LOGS; SHOW MASTER STATUS;
+  SELECT @@gtid_executed, @@gtid_purged, @@binlog_expire_logs_seconds;"
+# task 真实状态：connector RUNNING ≠ task RUNNING
+curl -s localhost:8083/connectors/inventory-connector/status \
+  | jq '{connector: .connector.state, tasks: [.tasks[] | {state, trace}]}'
+# 该连接器在 connect-offsets 里的最后位点
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka:9092 --topic connect-offsets --from-beginning \
+  --property print.key=true --timeout-ms 3000 | grep inventory-connector | tail -3
+```
+
+| 步骤 | 动作 | 验收 |
+|---|---|---|
+| 1 暂停 | `PUT /connectors/{name}/pause` | `PAUSED`，不再产生事件 |
+| 2 留证 | status、offset、binlog 列表 | 存档 |
+| 3 清位点 | 删连接器；位点 topic 仅专用时才清 | 无该 key |
+| 4 隔离下游 | 清镜像表，或换新 `topic.prefix` | 不混写 |
+| 5 重建 | `snapshot.mode=initial` | task RUNNING |
+| 6 等快照 | `SnapshotCompleted=1`、`RemainingTableCount=0` | 再等 lag < 5s |
+| 7 校验 | 行数、去重数、checksum | 一致后切流量 |
+
+```bash
+curl -s -X PUT localhost:8083/connectors/inventory-connector/pause
+curl -s -X DELETE localhost:8083/connectors/inventory-connector
+# 共享 Connect 集群禁止删 connect-offsets；换新连接器名 + 新 topic.prefix 更安全
+```
+
+下游一律按主键 upsert 去重；不要用 `SET GLOBAL gtid_purged` 把缺失区间标成已执行，能启动但变更永久消失。
+
+### 4.7 位点失效与重放：Kafka offset 不是 binlog 位点
+
+| 位点 | 存在哪 | 表示什么 | 失效方式 |
+|---|---|---|---|
+| binlog file + pos | 源库 binlog | 单文件字节偏移 | 轮转、purge、主从切换 |
+| GTID set | `gtid_executed` | 已提交事务集合 | purge 后缺口 |
+| connector offset | `connect-offsets` | 连接器读到源的哪里 | 删连接器、清内部 topic |
+| consumer offset | `__consumer_offsets` | 下游读到 Kafka 的哪里 | rebalance、reset、retention |
+
+连接器 offset 前进不代表下游处理完，下游提交也不代表业务落库；提交早于业务会丢，晚于业务会重。同一条变更可能以不同 offset 出现多次（重做快照、重启、rebalance），**不能用 offset 去重**。稳定键按 `(table, pk, version)` 优先，其次 `source.ts_ms`，再次 `source.gtid`。
+
+下游表带 `version` 与 `src_ts_ms`，更新时条件覆盖，老事件自然被丢弃：
+
+```sql
+CREATE TABLE order_doc (
+  id BIGINT UNSIGNED PRIMARY KEY, order_no VARCHAR(32), status VARCHAR(16),
+  amount DECIMAL(10,2), src_ts_ms BIGINT, version BIGINT DEFAULT 0
+) ENGINE=InnoDB;
+```
+
+消费者先落库再提交 offset，tombstone 正常消费，版本回退忽略：
+
+```go
+package main
+
+type envelope struct {
+	Before map[string]any `json:"before"`
+	After  map[string]any `json:"after"`
+	Op     string         `json:"op"`
+	Source struct{ TsMs int64 `json:"ts_ms"` } `json:"source"`
+}
+
+func main() {
+	db, err := sql.Open("mysql", os.Getenv("DSN"))
+	if err != nil { slog.Error("open db", "err", err); return }
+	defer db.Close()
+	r := kafka.NewReader(kafka.ReaderConfig{
+		Brokers: []string{os.Getenv("KAFKA_BROKERS")},
+		GroupID: "cdc-sync", Topic: "inventory.inventory.orders",
+	})
+	defer r.Close()
+	ctx := context.Background()
+	for {
+		m, err := r.FetchMessage(ctx)
+		if err != nil { slog.Error("fetch", "err", err); continue }
+		if err := apply(ctx, db, m); err != nil {
+			slog.Error("apply", "offset", m.Offset, "err", err)
+			continue // 不提交，重启后重放
+		}
+		if err := r.CommitMessages(ctx, m); err != nil {
+			slog.Error("commit", "offset", m.Offset, "err", err)
+		}
+	}
+}
+
+func apply(ctx context.Context, db *sql.DB, m kafka.Message) error {
+	if len(m.Key) == 0 { return errors.New("empty key") }
+	if m.Value == nil { // tombstone：删除标记，消费后提交
+		var pk struct{ ID int64 `json:"id"` }
+		if json.Unmarshal(m.Key, &pk) != nil { return nil }
+		_, err := db.ExecContext(ctx, "DELETE FROM order_doc WHERE id = ?", pk.ID)
+		return err
+	}
+	var ev envelope
+	dec := json.NewDecoder(strings.NewReader(string(m.Value)))
+	dec.UseNumber()
+	if err := dec.Decode(&ev); err != nil { return fmt.Errorf("decode: %w", err) }
+	if ev.Op == "d" {
+		n, ok := ev.Before["id"].(json.Number)
+		if !ok { return errors.New("delete without id") }
+		id, _ := n.Int64()
+		_, err := db.ExecContext(ctx, "DELETE FROM order_doc WHERE id = ?", id)
+		return err
+	}
+	if ev.Op != "r" && ev.Op != "c" && ev.Op != "u" { return nil }
+	n, ok := ev.After["id"].(json.Number)
+	if !ok { return errors.New("no id in after") }
+	id, _ := n.Int64()
+	version := int64(0)
+	if v, ok := ev.After["version"].(json.Number); ok { version, _ = v.Int64() }
+	_, err := db.ExecContext(ctx, `
+INSERT INTO order_doc (id, order_no, status, amount, src_ts_ms, version)
+VALUES (?, ?, ?, ?, ?, ?) AS n
+ON DUPLICATE KEY UPDATE
+  order_no  = IF(n.version >= version, n.order_no, order_no),
+  status    = IF(n.version >= version, n.status,   status),
+  amount    = IF(n.version >= version, n.amount,   amount),
+  src_ts_ms = GREATEST(src_ts_ms, n.src_ts_ms),
+  version   = GREATEST(version,   n.version)`,
+		id, ev.After["order_no"], ev.After["status"], ev.After["amount"], ev.Source.TsMs, version)
+	if err != nil { return fmt.Errorf("upsert id=%d: %w", id, err) }
+	return nil
+}
+```
+
+边界三条：`version` 相同但内容不同时 `>=` 让后到者覆盖，乱序仍可能回退；删除只带主键，`before` 不完整是正常的；解析失败的消息进死信并提交，不能无限重试卡死分区。
+
+### 4.8 顺序问题：单主键有序，聚合根要自己定义
+
+| 场景 | 是否有序 | 条件 |
+|---|---|---|
+| 同一订单的状态连续变更 | 是 | key = 主键，落同一分区 |
+| 订单头 + 明细 | 默认否 | 两张表两套主键，需统一聚合根 key |
+| 跨订单 / 跨表 | 否 | 不要用时间戳推断因果 |
+| Outbox 事件 | 同聚合内有序 | EventRouter 用 `aggregateid` 作 key |
+| 单分区多 goroutine | 否 | 并发处理同一分区会打乱 |
+
+MySQL 连接器可用 `message.key.columns=inventory.orders:order_no,inventory.order_items:order_no` 把明细拉到同一分区。代价是 key 不再等于主键，下游按 key 覆盖时可能匹配多行；这些列必须能唯一确定聚合。
+
+保序只有两种做法：**每分区单线程**，或**按 key 固定 lane、lane 内 FIFO**。后者仍要按分区连续水位提交 offset：
+
+```go
+// 同一 key 固定到同一 lane；多分区时每分区一个实例
+func startLanes(n int, apply func(kafka.Message) error) []chan kafka.Message {
+	lanes := make([]chan kafka.Message, n)
+	for i := range lanes {
+		lanes[i] = make(chan kafka.Message, 1024)
+		go func(ch <-chan kafka.Message) {
+			for m := range ch {
+				if err := apply(m); err != nil { slog.Error("apply", "err", err) }
+			}
+		}(lanes[i])
+	}
+	return lanes
+}
+
+func submit(lanes []chan kafka.Message, m kafka.Message) {
+	h := fnv.New32a()
+	_, _ = h.Write(m.Key)
+	lanes[h.Sum32()%uint32(len(lanes))] <- m
+}
+```
+
+分片只解决「同 key 不并发」，不解决「offset 已提交但消息未处理完」。异步分片要记录连续水位再提交，shutdown 先排空 channel；做不到就退回单分区单 goroutine。
+
+### 4.9 Schema 演进兼容：先让旧消费者活着
+
+| 变更 | 兼容性 | Registry 级别 | 下游动作 |
+|---|---|---|---|
+| 加可空列 / 有默认值 | 兼容 | `BACKWARD` | 忽略未知字段 |
+| 加 NOT NULL 无默认 | 破快照 | 先给默认再收紧 | 容忍 `null` |
+| 改名 | **破坏** | Avro alias 或双写 | 双读新旧字段 |
+| 删列 | **破坏** | 先确认无消费者 | 保留旧值一个周期 |
+| `INT → BIGINT` | Avro 可提升 | `BACKWARD` | 强类型消费端同步升级 |
+
+兼容级别按「谁能读谁」记：`BACKWARD` 新读旧（默认，删字段/加可选字段安全）、`FORWARD` 旧读新、`FULL` 双向、`NONE` 不检查。
+
+JSON 没有 registry，只能靠 tolerant reader：不校验未知字段、缺字段用零值、数字用 `json.Number`、枚举走 default。Debezium 的 schema change topic 只记录 DDL，不替下游做兼容。
+
+改名/删列走 expand/contract：
+
+```text
+1 加新列（可空），应用双写旧列 + 新列
+2 下游先读旧列，忽略新列
+3 按主键分页回填：UPDATE t SET new_col = old_col WHERE new_col IS NULL LIMIT 1000
+4 校验：SELECT COUNT(*) WHERE new_col IS NULL = 0
+5 切读新列，观察一个发布周期
+6 删除旧列；确认没有消费者再 DROP
+```
+
+### 4.10 大事务与长事务：延迟不是「网络慢」
+
+| 现象 | 原因 | 观测 | 处置 |
+|---|---|---|---|
+| `RecordTooLargeException` | 单事件超过 `max.request.size` | Connect 日志 | 调大 producer 上限，大字段拆表 |
+| 堆上涨、GC 频繁 | 事务元数据缓冲整个事务 | JVM heap、队列余量 | 关 `provide.transaction.metadata` |
+| 延迟阶梯上升 | 长事务未提交，binlog 没写入 | `MilliSecondsBehindSource` | 找长事务 kill/拆分 |
+| 快照拖慢业务 | chunk 全表扫、并发过高 | 主库 IO、快照进度 | 调小 chunk、线程数 1、低峰 |
+
+长事务是最隐蔽的延迟源：提交前 binlog 什么都没有，连接器看起来「空闲」。查它：
+
+```sql
+SELECT trx_id, trx_started,
+       TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS secs,
+       trx_rows_modified, trx_mysql_thread_id
+FROM information_schema.innodb_trx
+WHERE TIMESTAMPDIFF(SECOND, trx_started, NOW()) > 60;
+```
+
+批量写入按 500~1000 行分批提交，比调连接器有效。大字段拆表，快照阶段把 `chunk.size` 调小、线程数保持 1。
+
+### 4.11 Outbox + CDC：exactly-once 是三层幻觉
+
+| 层 | 能保证 | 不能保证 |
+|---|---|---|
+| 业务事务 + outbox INSERT | 业务行与事件行同生共死 | 事件一定被投递 |
+| CDC 源 → Kafka | 源记录与 offset 原子写 | Kafka 之后不重复 |
+| Kafka → 下游 | 至少一次 | 副作用只执行一次 |
+
+重复来源至少有四个：连接器重启、快照重做后重读、rebalance、下游重试。消费端必须用 `outbox.id` 做幂等键，并把幂等表与副作用放进同一个本地事务：
+
+```go
+func consumeOutbox(ctx context.Context, db *sql.DB, m kafka.Message) error {
+	if m.Value == nil { return nil } // EventRouter 的删除 tombstone
+	var ev struct {
+		ID      string          `json:"id"`
+		Payload json.RawMessage `json:"payload"`
+	}
+	if err := json.Unmarshal(m.Value, &ev); err != nil {
+		return fmt.Errorf("decode outbox: %w", err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil { return err }
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
+		`INSERT IGNORE INTO consumed_event (event_id) VALUES (?)`, ev.ID)
+	if err != nil { return err }
+	if n, _ := res.RowsAffected(); n == 0 { return tx.Commit() } // 已处理
+	var p struct{ OrderNo string `json:"order_no"` }
+	if err := json.Unmarshal(ev.Payload, &p); err != nil {
+		return fmt.Errorf("decode payload: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE order_read SET status = 'PAID' WHERE order_no = ?`, p.OrderNo); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+```
+
+四个坑：Outbox 只 INSERT（SMT 默认只处理 `op=c`）；顺序只由 `aggregateid` 作 key 保证，跨聚合无序；清理 outbox 行会产生 delete 事件，EventRouter 默认发 tombstone，可设 `route.tombstone.on.delete=false`；删业务数据要发 `order.deleted` 事件，而不是删 outbox 行。
+
+### 4.12 延迟/积压诊断：先分清「没数据」和「追不上」
+
+| 观测点 | 命令 / 指标 | 正常 | 异常阈值 | 先查 |
+|---|---|---|---|---|
+| 源端位点 | `SHOW MASTER STATUS` 隔 60s 两次 | 持续增长 | 10 分钟不变 | 业务是否没写入 |
+| binlog 保留 | `SHOW BINARY LOGS` 最早文件 | 覆盖最长停机 | 窗口 < 24h | 停机即 purge |
+| 连接器延迟 | `MilliSecondsBehindSource` | < 1s | 5 分钟 > 5s | 长事务、队列满 |
+| 事件队列 | `QueueRemainingCapacity` | > 20% | 持续为 0 | Kafka 反压 |
+| 快照进度 | `SnapshotCompleted`、`RemainingTableCount` | 1 且 0 | 30 分钟不降 | 大表、锁等待 |
+| Kafka 积压 | `kafka_consumergroup_lag` | < 1 万且平稳 | > 10 万或增长 | 下游能力 |
+| 磁盘 / 网络 | binlog 目录、`log.dirs`、RTT | < 70%、< 5ms | > 85%、> 50ms | 大事务、跨区 |
+
+```bash
+kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group cdc-sync
+curl -s localhost:8083/connectors/inventory-connector/status | jq '.tasks[] | {state, trace}'
+```
+
+```promql
+max by (group, topic) (kafka_consumergroup_lag{group="cdc-sync"}) > 1e5
+rate(debezium_metrics_TotalNumberOfEventsSeen[5m]) < 1
+```
+
+lag=0 不等于追平，只说明消费到 Kafka 末尾。用 canary 行量端到端 `now - source.ts_ms`，再对 `MAX(updated_at)` 做源库/下游比对。
+
+### 4.13 恢复 runbook：先止血，再决定重放还是重做
+
+| 阶段 | 动作 | 验收 |
+|---|---|---|
+| 0 止血 | 暂停连接器或停消费者 | 位点不再推进 |
+| 1 取证 | 确认位点：status、offset、binlog、下游计数 | 证据存档 |
+| 2 定位 | 对照 4.6 / 4.12 判定类型 | 明确一种主因 |
+| 3 决策 | 能续传就 resume；位点失效就重做快照 | 有验收标准 |
+| 4 执行 | 重置 offset 或重建连接器，开始重放 | 单步灰度 |
+| 5 校验 | 行数、去重数、checksum、canary | 全部一致 |
+| 6 恢复 | 放开流量，观察 30 分钟 | 稳定 |
+
+| 故障 | 恢复方式 | 代价 |
+|---|---|---|
+| 下游 offset 提交错 | 重置到更早时间点 | 重放，靠幂等吸收 |
+| binlog purge / GTID gap | 重做一致性快照 + 新位点 | 小时级 |
+
+```bash
+# 必须先停消费者，先 --dry-run 再 --execute
+kafka-consumer-groups.sh --bootstrap-server kafka:9092 \
+  --group cdc-sync --topic inventory.inventory.orders \
+  --reset-offsets --to-datetime 2026-12-05T00:00:00.000 --dry-run
+```
+
+重放前确认下游幂等，重做快照前确认下游已隔离；顺序反了，恢复就是二次事故。
+
 ---
 
 ## 5. 版本与生态
@@ -511,6 +825,11 @@ Canal 与阿里生态的绑定是优势也是天花板：RDS、ADB、DTS、Rocke
 12. **监控只看 connector 状态**：`/connectors/{name}/status` 里 `connector.state=RUNNING` 但 `tasks[].state=FAILED` 很常见；必须分别判断，并对 task 重启次数告警。
 13. **大字段撑爆单条消息**：LONGBLOB/长文本会让单条事件超过 Kafka `max.request.size`（默认 1MB），表现为 `RecordTooLargeException`。用 `producer.override.max.request.size` 放大，同时评估是否该把大字段拆表。
 14. **把 CDC 当强一致读**：端到端延迟通常 100ms~数秒，写完立刻读下游必然读不到。「读己之写」要走主库或本地缓存，不能指望 CDC 追平。
+15. **快照没跑完就切流量**：`SnapshotCompleted` 仍为 0、`RemainingTableCount` 还在降，只把增量追上了就以为全量已就绪。下游拿到的是半张表，且没有任何报错。切流量前必须同时满足快照完成、lag < 5s、行数对齐三条。
+16. **用业务时间排序**：`updated_at`、`create_time` 由业务或应用服务器写入，可能回拨、可能同毫秒、可能根本不变。拿它做「新覆盖旧」的条件，乱序时直接丢更新。排序依据只能是 `source.ts_ms`、GTID 或业务版本号。
+17. **忽略 tombstone**：删除事件后跟的 value=null 消息被当成解析失败，消费者在同一条 offset 上无限重试，整个分区卡死。tombstone 是正常语义，识别、处理（或明确忽略）、提交，一步都不能少。
+18. **为了「全局有序」把所有表压到单分区**：key 设成常量或空，Kafka 只能单分区，吞吐被锁死，加消费者也不扩并行。正确做法是按聚合根分 key，接受「跨聚合无序」，需要跨表原子时用事务元数据或重设领域边界。
+19. **schema 变更直接 DROP 列 / 原地改类型**：旧消费者解析失败、连接器暂停、下游写入错位，而且 DDL 不可回滚。任何删列、改名、收紧类型都走 expand/contract：先加、再双写、回填、切读，最后删。
 
 ---
 

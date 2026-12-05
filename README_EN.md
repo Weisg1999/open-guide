@@ -7,7 +7,7 @@
 Manuals you can read, search, and copy working code from — not another Hello World.
 
 [![Docs](https://img.shields.io/badge/docs-74%20guides-16a34a?style=for-the-badge)](./README_EN.md)
-[![Lines](https://img.shields.io/badge/text-39%2C651%20lines-0ea5e9?style=for-the-badge)](./README_EN.md)
+[![Lines](https://img.shields.io/badge/text-43%2C300%20lines-0ea5e9?style=for-the-badge)](./README_EN.md)
 [![Format](https://img.shields.io/badge/format-Markdown%20%2B%20HTML-f59e0b?style=for-the-badge)](./README_EN.md)
 
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](./LICENSE)
@@ -29,7 +29,7 @@ Manuals you can read, search, and copy working code from — not another Hello W
 
 | 📚 Guides | 📝 Text | 📄 Offline manuals | 🖼️ Diagrams | ✅ Writing rules | ⚖️ License |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **74** | **≈ 39,651 lines** | **74 pages** | **127 SVG** | **7 required elements** | **MIT** |
+| **74** | **≈ 43,300 lines** | **74 pages** | **127 SVG** | **7 required elements** | **MIT** |
 
 </div>
 
@@ -564,6 +564,6 @@ You are free to use, copy, modify, merge, publish and distribute these documents
 
 [Guide Index](#2-guide-index) · [Reading Paths](#3-suggested-reading-paths) · [Contributing](#7-contributing) · [中文](./README.md)
 
-<sub>Markdown is the single source of truth · HTML is a build artifact · 74 guides / 39,651 lines · © 2026 Weisg1999</sub>
+<sub>Markdown is the single source of truth · HTML is a build artifact · 74 guides / 43,300 lines · © 2026 Weisg1999</sub>
 
 </div>

@@ -683,6 +683,322 @@ ON DUPLICATE KEY UPDATE detail = VALUES(detail);
 
 对账跑通的标准不是「差异为 0」，而是**「每一笔差异都有归属」**：自动修复、工单跟进、或明确记为可接受差异。剩下没人认领的那部分，才是真正的技术债。
 
+### 4.7 故障演练总览：一致性边界与判定表
+
+故障大多不报错，而是某一步做了一半且没人知道。演练要产出的不是异常，而是固定证据链：现象 → 查什么 → 判定 → 恢复 → 预防。
+
+```text
+订单服务 ─► ① orders + outbox 同库（强一致边界到此为止）
+              │
+              ▼ ② relay 投递（至少一次，允许重复）
+        Kafka: order-events（key=order_no，单聚合有序）
+              ├──► ③ 库存服务（幂等扣减）──► stock DB
+              └──► ③ 券服务（幂等补发）──► coupon DB
+④ 支付渠道 ─► payments：超时先查单  ⑤ T+1 对账按 biz_no 比对 → recon_diff
+```
+
+| 故障 | 现象 | 证据 | 判定 | 恢复 | 预防 |
+|---|---|---|---|---|---|
+| 本地事务提交后崩溃 | 订单在、库存没扣、没消息 | `outbox` 有 `status=0` 行 | 已提交，不是丢单 | 拉起 relay 等清空 | outbox 同库同事务 |
+| MQ 重复投递 | 同一订单处理两次的日志 | `consumed_event` 无新增 | 至少一次的常态 | 确认业务只生效一次 | 幂等键 = 业务号 |
+| Saga 补偿失败 | 订单已取消、库存没释放 | `saga_step.status=4` | 补偿未完成，数据已脏 | 重放补偿或转工单 | 重试 + 退避 + 人工队列 |
+| TCC 空回滚 / 悬挂 | 解冻了没冻结的钱 | 控制表只有 `CANCELLED` 无 `TRIED` | 协议状态不一致 | 按对账修正 `frozen` | 空回滚落墓碑，Try 先查状态 |
+| 支付超时但实际成功 | 本地 `FAILED`、用户说已扣款 | 查单 `SUCCESS`、`pay_exception` 有行 | 本地回滚但银行成功 | 以渠道为准退款或重放 | 超时置 `UNKNOWN`，先查单 |
+| 对账差异 | `recon_diff` 计数上升 | 按 `diff_type` 分组 | 按类型分流 | 漏单重投、金额转工单 | 三层对账 + 阈值告警 |
+
+每行都必须能在库或指标里查到「证据」那一列，否则这个故障就不算被观测到。演练顺序固定：② relay 崩溃 → ③ 消费者崩溃 → ④ 渠道超时；②③ 只在预发做，④ 必须对接渠道沙箱。
+
+### 4.8 Outbox Relay 崩溃恢复
+
+4.2 的 CAS 认领解决了「多副本重复投同一批」，没解决「认领后进程就死了」。生产 relay 需要原子批量认领、租约、至少一次收尾三件事。给 `outbox` 加 `lease_owner / lease_expires_at` 两列与 `(status, lease_expires_at)` 索引，认领在一个短事务里完成：
+
+```go
+package relay
+
+type Event struct{ ID int64; Key, Type string; Payload []byte }
+type Relay struct{ DB *sql.DB; Writer *kafka.Writer; Owner string; Lease time.Duration; Batch int }
+
+// claim：短事务内锁行并盖租约；SKIP LOCKED 让多副本跳过而不是阻塞。
+func (r *Relay) claim(ctx context.Context) ([]Event, error) {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil { return nil, err }
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, aggregate_id, event_type, payload
+		FROM outbox WHERE status = 0 AND next_retry_at <= NOW(3)
+		ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED`, r.Batch)
+	if err != nil { return nil, err }
+	var evs []Event
+	for rows.Next() {
+		var e Event
+		if err := rows.Scan(&e.ID, &e.Key, &e.Type, &e.Payload); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		evs = append(evs, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil { return nil, err }
+	if len(evs) == 0 { return nil, nil }
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(evs)), ",")
+	args := []any{r.Owner, int64(r.Lease / time.Second)}
+	for _, e := range evs { args = append(args, e.ID) }
+	_, err = tx.ExecContext(ctx, `UPDATE outbox SET status = 1, claimed_at = NOW(3),
+		lease_owner = ?, lease_expires_at = NOW(3) + INTERVAL ? SECOND
+		WHERE status = 0 AND id IN (`+ph+`)`, args...)
+	if err != nil { return nil, err }
+	return evs, tx.Commit()
+}
+
+func (r *Relay) publish(ctx context.Context, evs []Event) {
+	for _, e := range evs {
+		if err := r.Writer.WriteMessages(ctx, kafka.Message{Key: []byte(e.Key), Value: e.Payload}); err != nil {
+			_, _ = r.DB.ExecContext(ctx, `UPDATE outbox SET status = 0,
+				retry_count = retry_count + 1, lease_owner = NULL, lease_expires_at = NULL,
+				next_retry_at = NOW(3) + INTERVAL LEAST(POW(2, retry_count), 300) SECOND
+				WHERE id = ? AND lease_owner = ?`, e.ID, r.Owner)
+			continue
+		}
+		_, _ = r.DB.ExecContext(ctx, `UPDATE outbox SET status = 2, sent_at = NOW(3)
+			WHERE id = ? AND lease_owner = ?`, e.ID, r.Owner)
+	}
+}
+
+func (r *Relay) reap(ctx context.Context) {
+	_, _ = r.DB.ExecContext(ctx, `UPDATE outbox SET status = 0, lease_owner = NULL,
+		lease_expires_at = NULL, retry_count = retry_count + 1,
+		next_retry_at = NOW(3) + INTERVAL LEAST(POW(2, retry_count), 300) SECOND
+		WHERE status = 1 AND lease_expires_at < NOW(3)`)
+}
+```
+
+崩溃点与兜底一一对应：认领事务提交前崩溃，行仍 `status=0`，下轮重领；认领后投递前崩溃，租约到期由 `reap` 退回；投递成功但标记前崩溃，消息已发、行仍 `status=1`，租约到期重投、消费端幂等吸收。租约取「P99 单批发布耗时 × 3」，别用固定阈值——它分不清「慢」和「死」。lag 每轮用 `SELECT COUNT(*), MIN(created_at) FROM outbox WHERE status IN (0,1)` 采集。
+
+### 4.9 Saga 补偿失败：从重试到人工队列
+
+补偿失败是必然分支，按可逆性分流：释放预占、取消状态可重试；退款有限重试后转人工；已发通知、已发货**不可逆**，不发起重试，直接进人工。状态落库到 `saga_step(saga_id, step, kind, status, retry_count, next_at, last_error)`，`status` 取 `0 待补偿 / 1 失败 / 2 补偿中 / 3 已补偿 / 4 人工`，主键 `(saga_id, step)`，索引 `(status, next_at)`。
+
+```go
+package saga
+
+type Step struct{ SagaID, Name, Kind string }
+type Compensator struct{ DB *sql.DB; MaxRetry int; Compensate func(context.Context, Step) error }
+
+// Handle：认领 → 补偿 → 成功终态 / 退避重试 / 超限进人工。
+func (c *Compensator) Handle(ctx context.Context, s Step) error {
+	res, err := c.DB.ExecContext(ctx, `UPDATE saga_step SET status = 2,
+		retry_count = retry_count + 1, updated_at = NOW(3)
+		WHERE saga_id = ? AND step = ? AND ((status IN (0,1) AND next_at <= NOW(3))
+		OR (status = 2 AND updated_at < NOW(3) - INTERVAL 60 SECOND))`, s.SagaID, s.Name)
+	if err != nil { return err }
+	if n, _ := res.RowsAffected(); n == 0 { return nil } // 被别的 worker 领走或已终态
+	var retry int
+	if err := c.DB.QueryRowContext(ctx, `SELECT retry_count FROM saga_step
+		WHERE saga_id = ? AND step = ?`, s.SagaID, s.Name).Scan(&retry); err != nil { return err }
+	if s.Kind == "notify" || retry >= c.MaxRetry { // 不可逆或超限 → 人工队列
+		_, err = c.DB.ExecContext(ctx, `UPDATE saga_step SET status = 4, updated_at = NOW(3)
+			WHERE saga_id = ? AND step = ?`, s.SagaID, s.Name)
+		return err
+	}
+	if err := c.Compensate(ctx, s); err != nil {
+		d := time.Duration(1<<uint(retry)) * time.Second
+		if d > 5*time.Minute { d = 5 * time.Minute } // 指数退避，上限 5 分钟
+		_, uerr := c.DB.ExecContext(ctx, `UPDATE saga_step SET status = 1, last_error = ?,
+			next_at = NOW(3) + INTERVAL ? SECOND WHERE saga_id = ? AND step = ?`,
+			err.Error(), int64(d/time.Second), s.SagaID, s.Name)
+		if uerr != nil { return uerr }
+		return err
+	}
+	_, err = c.DB.ExecContext(ctx, `UPDATE saga_step SET status = 3, updated_at = NOW(3)
+		WHERE saga_id = ? AND step = ?`, s.SagaID, s.Name)
+	return err
+}
+```
+
+四条纪律：补偿幂等由下游保证（退款单号 = `saga_id:step` 建唯一键）；失败次数落库，重启后继续退避；超限置 `status=4` 并写工单；不可逆步骤在设计期标注（3.3），不要等补偿失败才发现没有反向接口。真的不可逆时改走**等价补偿**——补发等值券、退差价、延长权益，并留工单，别硬造反向接口。
+
+### 4.10 TCC 空回滚与悬挂：控制表落到 SQL
+
+3.2 的三条规则落到实现上就是一张控制表加条件写。空回滚靠 `INSERT IGNORE` 的墓碑挡住迟到的 Try，悬挂靠 Try 先读状态拒绝；重复 Try 返回成功但不再冻结。
+
+```sql
+CREATE TABLE tcc_barrier (
+  xid        VARCHAR(64) NOT NULL,
+  branch_id  VARCHAR(64) NOT NULL,
+  status     TINYINT     NOT NULL,   -- 1 TRIED / 2 CONFIRMED / 3 CANCELLED
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (xid, branch_id)
+) ENGINE=InnoDB;
+```
+
+```go
+package tcc
+
+var ErrSuspended = errors.New("tcc: cancelled before try")
+
+// Try：写 TRIED 与冻结同一事务；已 Cancel 则拒绝，否则冻结的钱永远没人解。
+func Try(ctx context.Context, db *sql.DB, xid, branch string, amount int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil { return err }
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT IGNORE INTO tcc_barrier (xid, branch_id, status)
+		VALUES (?, ?, 1)`, xid, branch)
+	if err != nil { return err }
+	if n, _ := res.RowsAffected(); n == 0 { // 重复 Try 或已被 Cancel
+		var st int
+		if err := tx.QueryRowContext(ctx, `SELECT status FROM tcc_barrier
+			WHERE xid = ? AND branch_id = ?`, xid, branch).Scan(&st); err != nil { return err }
+		if st == 1 { return tx.Commit() } // 重复 Try：幂等
+		if st == 3 { return ErrSuspended } // 悬挂：Cancel 先到
+		return errors.New("tcc: unexpected state")
+	}
+	res, err = tx.ExecContext(ctx, `UPDATE account SET frozen = frozen + ?
+		WHERE id = 1 AND balance - frozen >= ?`, amount, amount)
+	if err != nil { return err }
+	if n, _ := res.RowsAffected(); n == 0 { return errors.New("tcc: insufficient balance") }
+	return tx.Commit()
+}
+
+// Cancel：允许空回滚——无 Try 记录也插 CANCELLED 墓碑，挡住迟到的 Try。
+func Cancel(ctx context.Context, db *sql.DB, xid, branch string, amount int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil { return err }
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE tcc_barrier SET status = 3
+		WHERE xid = ? AND branch_id = ? AND status = 1`, xid, branch)
+	if err != nil { return err }
+	n, _ := res.RowsAffected()
+	if n == 0 { // 无记录（空回滚）或已取消
+		ins, err := tx.ExecContext(ctx, `INSERT IGNORE INTO tcc_barrier (xid, branch_id, status)
+			VALUES (?, ?, 3)`, xid, branch)
+		if err != nil { return err }
+		if m, _ := ins.RowsAffected(); m == 0 { return tx.Commit() } // 重复 Cancel：幂等
+	}
+	if n == 1 { // 只有真正从 TRIED 迁过来才解冻
+		if _, err := tx.ExecContext(ctx, `UPDATE account SET frozen = frozen - ?
+			WHERE id = 1 AND frozen >= ?`, amount, amount); err != nil { return err }
+	}
+	return tx.Commit()
+}
+```
+
+Confirm 同理：`UPDATE ... SET status=2 WHERE status=1`，影响 0 行时读状态，`2` 幂等成功、`3` 报冲突；扣减写成 `frozen = frozen - ?, balance = balance - ?`。控制表与资源预留必须同库同事务，否则「记了 TRIED 没冻结」卡死 Confirm，「冻结了没记 TRIED」变成悬挂。软隔离靠 `frozen` 参与全部余额校验（`balance - frozen >= amount`），不是数据库锁。
+
+### 4.11 支付渠道超时：先查单，再决定
+
+超时不等于失败。把「未知」建成独立状态：`INIT → PAYING → SUCCESS/FAILED/UNKNOWN`，`UNKNOWN` 只能由查单结果推进，禁止回滚成 `INIT` 或 `FAILED`。
+
+```go
+package pay
+
+var ErrUnknown = errors.New("pay: channel result unknown")
+
+type Channel interface {
+	Pay(ctx context.Context, outTradeNo string, amount int64) (string, error)
+	Query(ctx context.Context, outTradeNo string) (string, error)
+}
+type Service struct{ DB *sql.DB; Channel Channel; Timeout time.Duration }
+
+// Pay：成功 / 明确失败 / 未知；「未知」绝不能当失败回滚本地。
+func (s *Service) Pay(ctx context.Context, payNo string, amount int64) (string, error) {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE payments SET status = 'PAYING',
+		updated_at = NOW(3) WHERE pay_no = ? AND status = 'INIT'`, payNo); err != nil {
+		return "", err
+	}
+	cctx, cancel := context.WithTimeout(ctx, s.Timeout)
+	defer cancel()
+	st, err := s.Channel.Pay(cctx, payNo, amount)
+	if err != nil { // 超时或网络错误：落 UNKNOWN，绝不回滚
+		_, _ = s.DB.ExecContext(context.WithoutCancel(ctx), `UPDATE payments
+			SET status = 'UNKNOWN', updated_at = NOW(3)
+			WHERE pay_no = ? AND status = 'PAYING'`, payNo)
+		return "UNKNOWN", ErrUnknown
+	}
+	return s.settle(ctx, payNo, st)
+}
+
+// settle：只推进处理中/未知的单；影响 0 行说明本地已终态，落异常表。
+func (s *Service) settle(ctx context.Context, payNo, st string) (string, error) {
+	if st != "SUCCESS" && st != "FAILED" { return st, nil }
+	res, err := s.DB.ExecContext(ctx, `UPDATE payments SET status = ?
+		WHERE pay_no = ? AND status IN ('PAYING', 'UNKNOWN')`, st, payNo)
+	if err != nil { return st, err }
+	if n, _ := res.RowsAffected(); n == 0 {
+		_, _ = s.DB.ExecContext(ctx, `INSERT INTO pay_exception (pay_no, remote_status)
+			VALUES (?, ?) ON DUPLICATE KEY UPDATE remote_status = VALUES(remote_status)`, payNo, st)
+	}
+	return st, nil
+}
+```
+
+定时任务对 `UNKNOWN` 的单调用 `Channel.Query`，结果交给 `settle`；查单也失败就保持 `UNKNOWN`，下一轮再查。「本地回滚但银行成功」只有两种成因：超时被当失败直接回滚；回滚后渠道的成功才到。前者靠本状态机根除，后者靠 `pay_exception` 加对账兜底，原则是**以渠道为准**：能退款就退款，不能退就重放业务，动作写进 `compensation_log`。
+
+### 4.12 对账与修复：双向差异与审计
+
+4.6 的单向 SQL 只能发现「本地有、下游没有」，漏掉「渠道有、本地没有」等于漏掉最危险的一类：用户在银行扣了钱，我们这边什么都没有。
+
+| 差异类型 | 方向 | 判定 | 修复 | 自动 |
+|---|---|---|---|---|
+| `MISSING_LOCAL` | 渠道有、本地无 | 账单存在，`payments` 无此单 | 补建流水 + 重放业务 | 是（金额小且可逆） |
+| `MISSING_REMOTE` | 本地有、渠道无 | 本地成功，账单无记录 | 冻结订单，人工核实 | 否 |
+| `DUPLICATE` | 本地多出 | 同 `biz_no` 多条成功流水 | 冲正多余那笔 | 仅当能反查唯一业务行 |
+| `AMOUNT_MISMATCH` | 双向 | 金额不等 | 只告警，人工 | 否 |
+| `STATUS_MISMATCH` | 双向 | 终态不一致 | 以渠道为准推进 | 终态不一致时否 |
+
+```sql
+-- 双向差异：以渠道日账单为基准，本地缺失与字段不符一次查出
+SELECT c.pay_no,
+       CASE WHEN p.pay_no IS NULL     THEN 'MISSING_LOCAL'
+            WHEN p.amount <> c.amount THEN 'AMOUNT_MISMATCH'
+            ELSE 'STATUS_MISMATCH' END AS diff_type,
+       p.amount AS local_amount, c.amount AS remote_amount
+FROM channel_bill c
+LEFT JOIN payments p ON p.pay_no = c.pay_no AND p.biz_date = c.biz_date
+WHERE c.biz_date = ? AND (p.pay_no IS NULL OR p.amount <> c.amount OR p.status <> c.status)
+-- 反向（本地有、渠道无）把 channel_bill 与 payments 对调，同样 LEFT JOIN + IS NULL
+```
+
+修复动作单独审计，一行 = 一次动作，`idempotency_key` 就是幂等键，且不能覆盖人工已处理的记录：
+
+```sql
+CREATE TABLE compensation_log (
+  idempotency_key VARCHAR(96) PRIMARY KEY,
+  biz_no VARCHAR(64) NOT NULL, diff_type VARCHAR(24) NOT NULL,
+  action VARCHAR(48) NOT NULL, operator VARCHAR(64) NOT NULL,  -- 动作与执行人
+  reason VARCHAR(255) NOT NULL, before_state JSON NOT NULL, after_state JSON NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+);
+```
+
+合格的修复只有一条标准：任意一笔调整都能从 `compensation_log` 还原「谁、何时、为什么、改前改后」。做不到的「临时修数」会在下次对账里重新变成差异，而且没人记得原因。
+
+### 4.13 指标与告警：先建这六个仪表
+
+| 指标 | 来源 | 建议阈值 | 处置 |
+|---|---|---|---|
+| `outbox_pending` | `COUNT(*) WHERE status IN (0,1)` | 持续 > 1000 或 5 分钟增长 > 20% | 查 relay 存活与 Kafka |
+| `outbox_oldest_age_seconds` | `MIN(created_at)` | > 60s 告警，> 300s 电话 | 积压已影响业务时效 |
+| `relay_publish_failures` | 投递失败计数 | 5 分钟失败率 > 20% 且总量 > 20 | 查权限、Topic、序列化 |
+| `saga_compensation_failures` | `status=4` 新增数 | 任意新增 > 0 即工单 | 人工介入队列 |
+| `tcc_rollback_rate` | `CANCELLED / (TRIED + CANCELLED)` | 突增 3 倍或 > 5% | 查上游超时与资源不足 |
+| `reconcile_diff_ratio` | `diff_count / total` | > 0.0001（0.01%） | 电话告警，按类型分流 |
+
+积压看**最老事件年龄**（100 条卡 1 小时比 1 万条卡 10 秒严重）；对账按**比例**告警（大促期间绝对差异必然变大）。
+
+### 4.14 演练清单：注入步骤与断言
+
+每次改 relay 或消费逻辑都重跑，断言必须能自动判定：
+
+```bash
+docker pause kafka                     # 注入：relay 投不出去
+for i in $(seq 1 10); do curl -s -XPOST :8080/orders -d '{"sku":"S1","qty":1}' >/dev/null; done; sleep 10
+mysql -N -e 'SELECT COUNT(*) FROM outbox WHERE status IN (0,1)'  # 断言 >= 10
+docker unpause kafka && sleep 30       # 恢复后等待追平
+mysql -N -e 'SELECT COUNT(*) FROM outbox WHERE status IN (0,1)'  # 断言 0
+mysql -N -e "SELECT 100 - available FROM stock WHERE sku='S1'"   # 断言 10
+```
+
+再回拨 offset 重放最后一条并断言库存仍为 10，验证消费幂等。并发认领用测试固定：`go test ./internal/relay -run TestClaimExclusive -race -count=5`，起 8 个 goroutine 各持独立 `Owner` 调 `claim()`，断言 200 条事件每条只被认领一次、总数 200。四项全绿才算能上生产：认领不重不漏、租约过期可回收、重复投递后业务只生效一次、Kafka 恢复后自动追平。
+
 ---
 
 ## 5. 版本与生态
@@ -721,6 +1037,10 @@ ON DUPLICATE KEY UPDATE detail = VALUES(detail);
 16. **只监控服务存活**：relay 活着但一直失败（权限、Topic 不存在、序列化错误），健康检查全绿而数据停更几小时。积压量与最老事件年龄必须告警。
 17. **只信「消息一定会到」**：至少一次投递也可能因误删、Topic 重建、消费组重置而丢数据。日终对账是最后防线，不是可选项。
 18. **为两三个写操作上框架**：先问「能否放进同一个库」「能否用一次同步调用 + 重试」「能否接受 5 秒最终一致」。多数场景的正确答案是**改业务边界**，而不是引入 TM/TC 集群。
+19. **把 Saga 当 ACID**：以为失败会整体回滚、中间态不可见。Saga 每一步都已提交，回滚是新的正向动作；语义锁与查询侧过滤必须显式做（3.3）。
+20. **补偿不幂等**：退款接口没带 `saga_id:step` 幂等键，重试两次就退两笔。补偿要与正向同等级：幂等键、重试、告警、人工队列，一个都不能少。
+21. **只重试不回查**：支付超时后直接重发扣款请求，渠道侧不支持幂等键时就是双扣。超时先查单（4.11），再决定重试还是补偿；「未知」不是「失败」。
+22. **Outbox 与业务不同库**：outbox 建在另一个实例或另一个 schema 上，「同事务」就不成立，双写问题原样保留。必须同库、同连接、同事务。
 
 ---
 

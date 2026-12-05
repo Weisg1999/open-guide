@@ -108,6 +108,14 @@
   <a class="sub-link" href="#43-双写迁移单库-分片的三阶段">4.3 双写迁移：单库 → 分片的三阶段</a>
   <a class="sub-link" href="#44-扩容翻倍迁移与一致性哈希">4.4 扩容：翻倍迁移与一致性哈希</a>
   <a class="sub-link" href="#45-监控与慢查询先看路由再看执行计划">4.5 监控与慢查询：先看路由，再看执行计划</a>
+  <a class="sub-link" href="#46-扩容中的双写回填与校验">4.6 扩容中的双写、回填与校验</a>
+  <a class="sub-link" href="#47-热点分片">4.7 热点分片</a>
+  <a class="sub-link" href="#48-跨片查询与深分页">4.8 跨片查询与深分页</a>
+  <a class="sub-link" href="#49-跨片事务与全局唯一">4.9 跨片事务与全局唯一</a>
+  <a class="sub-link" href="#410-路由变更与回滚">4.10 路由变更与回滚</a>
+  <a class="sub-link" href="#411-迁移校验与差异修复">4.11 迁移校验与差异修复</a>
+  <a class="sub-link" href="#412-故障注入回填双写与路由">4.12 故障注入：回填、双写与路由</a>
+  <a class="sub-link" href="#413-指标分片健康度">4.13 指标：分片健康度</a>
   <a href="#5-版本与生态">5. 版本与生态</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -365,6 +373,10 @@ func CreateOrder(ctx context.Context, oldDB, newDB *sql.DB, o *Order) error {
 SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total, MAX(order_id) AS max_id
 FROM t_order WHERE user_id &gt;= ? AND user_id &lt; ?;</code></pre>
 <p>比对三个指标：<strong>行数、金额汇总、最大主键</strong>。行数对但金额不对，通常是双写时更新丢了；金额对但行数多，通常是补偿任务重复插入（缺唯一索引）。差异率低于十万分之一再切读，不要凭感觉。</p>
+<h4 id="431-双写失败的三类与补偿幂等">4.3.1 双写失败的三类与补偿幂等</h4>
+<p>双写失败不能只打一个计数，要按「哪一边失败」分类处理：</p>
+<div class="table-wrap"><table><thead><tr><th>失败位置</th><th>处理</th><th>用户可见结果</th><th>风险</th></tr></thead><tbody><tr><td>旧库失败</td><td>直接返回失败</td><td>下单失败，可重试</td><td>无，事实源未变</td></tr><tr><td>旧库成功、新库失败</td><td>入补偿队列，按主键重放</td><td>下单成功</td><td>补偿积压期间新库缺行</td></tr><tr><td>旧库成功、响应丢失</td><td>客户端重试</td><td>可能重复</td><td>靠业务唯一键幂等</td></tr></tbody></table></div>
+<p>补偿必须按业务主键 upsert，并用 <code>compensation_id</code> 去重；只按时间窗口扫全表重放，会把已修复的记录再写一遍。</p>
 <h3 id="44-扩容翻倍迁移与一致性哈希">4.4 扩容：翻倍迁移与一致性哈希</h3>
 <p>扩容的本质是<strong>把一部分数据搬到新分片，并让路由规则指向新位置</strong>。取模扩容的迁移量是固定的：</p>
 <div class="table-wrap"><table><thead><tr><th>扩容</th><th>路由变化</th><th>需迁移比例</th><th>说明</th></tr></thead><tbody><tr><td>2 → 4</td><td><code>%2</code> → <code>%4</code></td><td>~50%</td><td>原 0 片的一半去 2 片，1 片的一半去 3 片</td></tr><tr><td>4 → 8 / 8 → 9（一致性哈希）</td><td><code>%4</code>→<code>%8</code> / 环上插节点</td><td>~50% / ~1/9</td><td>取模永远搬一半；一致性哈希只影响相邻区间</td></tr></tbody></table></div>
@@ -381,6 +393,8 @@ ON DUPLICATE KEY UPDATE amount = VALUES(amount), status = VALUES(status);</code>
 <p>搬完必须做<strong>逐片计数校验</strong>（<code>src</code> 与 <code>dst</code> 的 <code>COUNT(*)</code> 相等才切路由），再做抽样比对。</p>
 <blockquote class="warn"><p><code>ON DUPLICATE KEY UPDATE</code> 让迁移可重入——中断后从上次的 <code>order_id</code> 继续即可；没有这一条，重跑就会主键冲突，有了它最多重复写（前提是更新列覆盖全）。注意 <code>user_id % 4</code> 无法走索引，生产上要按 <code>user_id</code> 区间分段扫，别一条 SQL 扫全表。</p></blockquote>
 <p>Vitess 把这套流程产品化了：<code>MoveTables</code> 做库表搬迁、<code>Reshard</code> 做分片拆分，底层都是 VReplication 追 binlog，切换时短暂只读。ShardingSphere 5.x 也自带 Scaling 迁移作业，但生产上仍建议自己掌控校验与回滚点。</p>
+<h4 id="441-搬运顺序与切路由前提">4.4.1 搬运顺序与切路由前提</h4>
+<p>四个顺序不能乱：先双写再搬历史，否则搬运期间的新写会丢；搬历史期间读仍走旧片；切路由前 <code>COUNT(*)</code> 与 checksum 必须双通过；切完旧片转只读并保留回滚窗口。反过来「先切读再回填」会把读请求打到空片，表现为大面积查不到数据。</p>
 <h3 id="45-监控与慢查询先看路由再看执行计划">4.5 监控与慢查询：先看路由，再看执行计划</h3>
 <p>分片下的性能问题分两层：<strong>路由层</strong>（一条 SQL 被放大成几条）和<strong>执行层</strong>（单条 SQL 在单片上慢）。MySQL 篇 3.8 的联合索引顺序、4.5/4.7 的 <code>EXPLAIN</code> 判读依然成立，只是作用域变成了「单片」。</p>
 <p>第一层用 <code>sql-show</code> 日志识别：</p>
@@ -396,6 +410,212 @@ EXPLAIN SELECT * FROM t_order WHERE user_id = 42 AND order_id = 10086;</code></p
 <div class="table-wrap"><table><thead><tr><th>项</th><th>单库含义</th><th>分片下含义</th></tr></thead><tbody><tr><td>结果集个数</td><td>一个</td><td>每个实际 SQL 一个，Go 侧 <code>Query</code> 只读第一个</td></tr><tr><td><code>rows</code></td><td>该表扫描行数</td><td>单个分片的扫描行数，总量要乘以分片数</td></tr><tr><td><code>Extra: Using filesort</code></td><td>单表排序</td><td>单片内排序；跨片归并排序发生在 Proxy 内存，<code>EXPLAIN</code> 看不到</td></tr></tbody></table></div>
 <p>慢查询治理要加一个维度：<strong>归并开销</strong>。跨片 <code>ORDER BY ... LIMIT</code> 会让每个分片各返回 <code>offset+limit</code> 行，Proxy 再做堆排序——<code>LIMIT 100000, 20</code> 在 16 个分片上就是 160 万行进入归并，99.99% 的数据白传。<code>GROUP BY</code> / <code>DISTINCT</code> 则要把所有分组的中间结果拉回内存，分片数 16、每片 10 万行时，Proxy 的堆内存会先于数据库崩溃。</p>
 <p>对策与单库一致，但更紧迫：<strong>游标分页</strong>（记住上一页的 <code>order_id</code>）、<strong>限制最大页数</strong>、<strong>把导出类需求赶到 OLAP</strong>。</p>
+<h3 id="46-扩容中的双写回填与校验">4.6 扩容中的双写、回填与校验</h3>
+<p>扩容与「单库迁分片」的差别：已有分片拓扑要新增一片，路由规则同时变化。三个阶段固定，任何一步失败都能停在那里：</p>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>动作</th><th>退出条件</th><th>回滚</th></tr></thead><tbody><tr><td>双写</td><td>写旧片 + 写新片</td><td>双写成功率 &gt; 99.99%，P99 增量 &lt; 5ms</td><td>关新写开关</td></tr><tr><td>回填</td><td>主键游标搬历史</td><td>差异行数 = 0，checksum 一致</td><td>保留新片，修数后重跑</td></tr><tr><td>切换</td><td>路由指向新片 + 影子读</td><td>差异率 &lt; 0.01% 持续 30 分钟</td><td>路由版本回退</td></tr></tbody></table></div>
+<p>回填器必须可重入、可中断，按主键游标而不是 <code>OFFSET</code>：</p>
+<pre><code class="lang-go">type Backfiller struct {
+	Src   *sql.DB
+	Dst   *sql.DB
+	Batch int
+}
+
+func (b *Backfiller) Run(ctx context.Context, mod, from int64) (int64, error) {
+	if b.Batch &lt;= 0 {
+		b.Batch = 500
+	}
+	for {
+		next, n, err := b.step(ctx, mod, from)
+		if err != nil {
+			return from, err
+		}
+		if n == 0 {
+			return from, nil
+		}
+		from = next
+	}
+}
+
+func (b *Backfiller) step(ctx context.Context, mod, from int64) (int64, int, error) {
+	tx, err := b.Dst.BeginTx(ctx, nil)
+	if err != nil {
+		return from, 0, err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT INTO t_order (order_id, user_id, amount, status)
+		 VALUES (?, ?, ?, ?)
+		 ON DUPLICATE KEY UPDATE amount = VALUES(amount), status = VALUES(status)`)
+	if err != nil {
+		return from, 0, err
+	}
+	defer stmt.Close()
+
+	rows, err := b.Src.QueryContext(ctx,
+		`SELECT order_id, user_id, amount, status FROM t_order
+		  WHERE user_id % 4 = ? AND order_id &gt; ?
+		  ORDER BY order_id LIMIT ?`, mod, from, b.Batch)
+	if err != nil {
+		return from, 0, fmt.Errorf("backfill: select: %w", err)
+	}
+	defer rows.Close()
+
+	last, n := from, 0
+	for rows.Next() {
+		var id, userID int64
+		var amount string // DECIMAL 用字符串承载，避免 float 误差
+		var status int
+		if err := rows.Scan(&amp;id, &amp;userID, &amp;amount, &amp;status); err != nil {
+			return from, 0, fmt.Errorf("backfill: scan: %w", err)
+		}
+		if _, err := stmt.ExecContext(ctx, id, userID, amount, status); err != nil {
+			return from, 0, fmt.Errorf("backfill: insert %d: %w", id, err)
+		}
+		last, n = id, n+1
+	}
+	if err := rows.Err(); err != nil {
+		return from, 0, err
+	}
+	if n == 0 {
+		return from, 0, nil
+	}
+	if err := tx.Commit(); err != nil {
+		return from, 0, err
+	}
+	return last, n, nil
+}</code></pre>
+<p><code>defer tx.Rollback()</code> 在提交后是空操作；<code>stmt</code> 放在循环外，整批复用一个 prepared statement。边读边写要控制 <code>LIMIT</code>，别让一个事务覆盖太多行。</p>
+<p>影子读在切换前持续跑：同一主键分别读旧片与新片，逐字段比对，只记录差异不阻断读；差异率达标后才允许切路由。批量校验用 checksum，比逐行比对便宜得多：</p>
+<pre><code class="lang-sql">-- 三个指标都要过：行数、金额、内容校验和
+SELECT COUNT(*) AS cnt,
+       COALESCE(SUM(amount), 0) AS amount_sum,
+       COALESCE(SUM(CRC32(CONCAT_WS('|', order_id, user_id, amount, status))), 0) AS chk
+FROM t_order
+WHERE user_id &gt;= ? AND user_id &lt; ?;</code></pre>
+<p><code>CRC32</code> 求和与行序无关，适合分桶校验；它只能发现差异、不能定位差异，所以最终仍要按主键抽样比对。回滚不改数据，只把路由版本指回旧值，新片保留只读——先改数据再改路由，等于制造第二份不一致。</p>
+<h3 id="47-热点分片">4.7 热点分片</h3>
+<p>分片均匀不等于负载均匀。热点有四个独立信号，别只看 QPS：</p>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>指标</th><th>采集</th><th>告警阈值</th></tr></thead><tbody><tr><td>请求</td><td>单分片 QPS / 均值</td><td>Proxy 或网关按 <code>shard</code> 打点</td><td>&gt; 3 倍</td></tr><tr><td>数据</td><td>单分片行数 / 均值</td><td>离线统计表</td><td>&gt; 2 倍</td></tr><tr><td>IO</td><td>单分片 <code>iostat</code> util</td><td>主机监控</td><td>&gt; 80% 持续 5 分钟</td></tr><tr><td>单键</td><td>同一 <code>user_id</code> 写 QPS</td><td>应用埋点</td><td>&gt; 1000</td></tr></tbody></table></div>
+<p>不要在生产库上跑全表 <code>GROUP BY user_id</code> 找大客户，用离线任务定时刷新统计表：</p>
+<pre><code class="lang-sql">SELECT user_id, cnt FROM user_order_stats ORDER BY cnt DESC LIMIT 20;</code></pre>
+<p>四种治理手段，按侵入性从低到高：</p>
+<div class="table-wrap"><table><thead><tr><th>手段</th><th>做法</th><th>代价</th></tr></thead><tbody><tr><td>盐化</td><td><code>key = user_id * 8 + bucket</code></td><td>查询要在该租户内扇出 8 次</td></tr><tr><td>二级分片键</td><td><code>order_id</code> 低位放用户号基因</td><td>ID 生成受限</td></tr><tr><td>热点隔离</td><td>大租户单独一套库表</td><td>多一套实例与运维</td></tr><tr><td>预聚合</td><td>计数、榜单放 Redis/OLAP</td><td>非强一致，只适合读多场景</td></tr></tbody></table></div>
+<p>盐化只对<strong>写热点</strong>有效；如果热点来自「按时间查最新」，加盐会让查询变成全桶广播，应改用范围分片 + 归档。</p>
+<h3 id="48-跨片查询与深分页">4.8 跨片查询与深分页</h3>
+<p>跨片查询成本 = <strong>扇出分片数 × 每片返回行数</strong>，降低任意一项都有效。深分页是扇出最坏的情况：<code>LIMIT 100000, 20</code> 让 16 个分片各返回 100020 行，Proxy 归并后丢掉 99.99%。游标分页把「偏移」换成「上一页最后一行的主键」：</p>
+<pre><code class="lang-go">type Order struct {
+	ID, UserID int64
+	Amount     string
+	Status     int
+}
+
+func placeholders(n int) string {
+	if n &lt;= 0 {
+		return ""
+	}
+	return strings.Repeat("?,", n-1) + "?"
+}
+
+func PageByCursor(ctx context.Context, db *sql.DB, userIDs []int64, cursor int64, limit int) ([]Order, int64, error) {
+	if len(userIDs) == 0 {
+		return nil, cursor, nil
+	}
+	args := make([]any, 0, len(userIDs)+2)
+	for _, id := range userIDs {
+		args = append(args, id)
+	}
+	args = append(args, cursor, limit)
+
+	q := `SELECT order_id, user_id, amount, status FROM t_order
+	       WHERE user_id IN (` + placeholders(len(userIDs)) + `)
+	         AND order_id &gt; ? ORDER BY order_id LIMIT ?`
+	rows, err := db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, cursor, fmt.Errorf("page: query: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Order
+	for rows.Next() {
+		var o Order
+		if err := rows.Scan(&amp;o.ID, &amp;o.UserID, &amp;o.Amount, &amp;o.Status); err != nil {
+			return nil, cursor, fmt.Errorf("page: scan: %w", err)
+		}
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, cursor, err
+	}
+	if len(out) &gt; 0 {
+		cursor = out[len(out)-1].ID
+	}
+	return out, cursor, nil
+}</code></pre>
+<p><code>IN</code> 只能收敛到指定分片，不能收敛到单表；若 <code>user_id</code> 只决定库、表按 <code>order_id</code> 路由，仍会在该库内广播 8 张表。另外三条约束：聚合不要跨片 <code>DISTINCT</code>；<code>COUNT</code> 走预计算或分片汇总；列表接口禁止 N+1，关联数据用一次 <code>IN</code> 批量取回再在内存拼装。</p>
+<h3 id="49-跨片事务与全局唯一">4.9 跨片事务与全局唯一</h3>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>首选</th><th>一致性</th><th>说明</th></tr></thead><tbody><tr><td>同一聚合根、同一分片</td><td>本地事务</td><td>强</td><td>分片键设计对了就不跨片</td></tr><tr><td>跨片、同机房、短事务</td><td>XA</td><td>强</td><td>持锁到二阶段结束，吞吐掉一个量级</td></tr><tr><td>跨片长流程</td><td>Outbox / Saga</td><td>最终一致</td><td>有补偿，必须幂等</td></tr><tr><td>跨片唯一约束</td><td>唯一键占位表</td><td>强（先占后写）</td><td>多一次写入，冲突可提前发现</td></tr></tbody></table></div>
+<p>Outbox 的关键是<strong>业务写与事件写在同一个本地事务</strong>，再由独立 relay 投递：</p>
+<pre><code class="lang-sql">BEGIN;
+INSERT INTO t_order (order_id, user_id, amount, status) VALUES (?, ?, ?, 0);
+INSERT INTO outbox (id, aggregate_id, event_type, payload)
+VALUES (?, ?, 'order.created', ?);
+COMMIT;</code></pre>
+<p>表结构只需四列：<code>id</code>、<code>aggregate_id</code>、<code>event_type</code>、<code>payload</code>，再加 <code>status</code> 与 <code>(status, created_at)</code> 索引供 relay 扫描。跨片唯一约束不能靠「先查后插」——两个分片可以同时查到「不存在」。正确做法是按唯一值本身分片建占位表：<code>email_hash = CRC32(email)</code> 保证同一邮箱落同一片，先 <code>INSERT</code> 占位，冲突即拒绝，成功后再写业务表；占位与业务表不在同一片时，用 Outbox 把「占位失败要回滚」变成补偿事件。全局 ID 方案见 3.5，这里只强调：<strong>号段与雪花都必须在写入前拿到 ID</strong>，不能依赖各分片自增。</p>
+<h3 id="410-路由变更与回滚">4.10 路由变更与回滚</h3>
+<p>路由必须版本化，否则「这条数据现在在哪」无法回答。版本表只需 <code>version</code>、<code>id_type</code>、<code>mod</code>、<code>active</code> 四列，进程内用原子指针读取：</p>
+<pre><code class="lang-go">type Table struct {
+	Version int
+	Mod     int64
+}
+
+type Router struct {
+	cur  atomic.Pointer[Table]
+	prev atomic.Pointer[Table]
+}
+
+func (r *Router) Shard(key int64) (version int, shard int) {
+	t := r.cur.Load()
+	if t == nil {
+		return 0, -1
+	}
+	return t.Version, int(key % t.Mod)
+}
+
+// Switch 先跑校验再切版本，旧版本留作回滚
+func (r *Router) Switch(ctx context.Context, next *Table, verify func(context.Context) error) error {
+	if verify != nil {
+		if err := verify(ctx); err != nil {
+			return fmt.Errorf("route: verify: %w", err)
+		}
+	}
+	r.prev.Store(r.cur.Load())
+	r.cur.Store(next)
+	return nil
+}</code></pre>
+<p>回滚只需把 <code>cur</code> 指回 <code>prev</code>，并在版本表把旧版本的 <code>active</code> 置 1。灰度切流按 <code>hash(业务键) % 100 &lt; 百分比</code> 放量，1% → 10% → 50% → 100%；每档观察新片错误率、双读差异率、P99 延迟。回滚窗口至少覆盖一个业务低峰，旧片转只读后留 7~30 天再下线。</p>
+<h3 id="411-迁移校验与差异修复">4.11 迁移校验与差异修复</h3>
+<p>校验分三层，成本从低到高：行数 → 汇总/checksum → 抽样逐字段。前两层一条 SQL 覆盖全量，第三层只对异常桶做：</p>
+<pre><code class="lang-sql">-- 按分片键分桶，源与目标各跑一次，结果集直接 diff
+SELECT FLOOR(user_id / 100000) AS bucket,
+       COUNT(*) AS cnt,
+       COALESCE(SUM(amount), 0) AS amount_sum,
+       COALESCE(SUM(CRC32(CONCAT_WS('|', order_id, user_id, amount, status))), 0) AS chk
+FROM t_order
+GROUP BY bucket;</code></pre>
+<p>差异按类型修复，不要一律重跑回填：</p>
+<div class="table-wrap"><table><thead><tr><th>差异类型</th><th>表现</th><th>根因</th><th>修复</th></tr></thead><tbody><tr><td>缺失行</td><td>目标 cnt &lt; 源</td><td>回填漏批、双写失败</td><td>按主键 <code>INSERT ... SELECT</code> 补</td></tr><tr><td>多余行</td><td>目标 cnt &gt; 源</td><td>补偿重复</td><td>校验后按主键删除</td></tr><tr><td>字段不一致</td><td>checksum 不等</td><td>更新丢失、乱序覆盖</td><td>以源为准 <code>UPDATE ... JOIN</code></td></tr><tr><td>重复行</td><td>同主键多行</td><td>缺唯一索引</td><td>去重保留最新 <code>updated_at</code></td></tr></tbody></table></div>
+<pre><code class="lang-sql">-- 字段修复：只覆盖源比目标新的区间，避免把刚写入的新值改回旧值
+UPDATE ds_1.t_order_0 d
+JOIN ds_0.t_order_0 s ON s.order_id = d.order_id
+SET d.amount = s.amount, d.status = s.status
+WHERE d.order_id &gt; ? AND d.order_id &lt;= ? AND d.updated_at &lt; s.updated_at;</code></pre>
+<h3 id="412-故障注入回填双写与路由">4.12 故障注入：回填、双写与路由</h3>
+<div class="table-wrap"><table><thead><tr><th>故障</th><th>注入方式</th><th>观测</th><th>预期</th><th>恢复</th></tr></thead><tbody><tr><td>回填中断</td><td><code>kill -9</code> 回填进程</td><td><code>backfill_progress</code> 停住</td><td>重启从游标继续，不重复不丢</td><td>重启作业</td></tr><tr><td>双写失败</td><td><code>REVOKE INSERT</code> 目标库</td><td><code>dual_write_failures</code> 上升</td><td>旧库事实源不丢，补偿可回放</td><td>恢复权限 + 补偿</td></tr><tr><td>路由不一致</td><td>单实例改错版本</td><td>影子读差异率上升</td><td>校验不通过，禁止切流</td><td>回滚路由版本</td></tr><tr><td>主从延迟</td><td>注入 5s 延迟</td><td>从库读到旧值</td><td>切读主或等待</td><td>强制读主</td></tr></tbody></table></div>
+<p>断言重点不是「服务没挂」，而是「旧库仍是事实源、新库缺口能被补偿补齐、路由不会切到未校验的分片」。</p>
+<h3 id="413-指标分片健康度">4.13 指标：分片健康度</h3>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>类型</th><th>标签</th><th>用途</th></tr></thead><tbody><tr><td><code>shard_rows</code></td><td>Gauge</td><td><code>shard</code>、<code>table</code></td><td>行数倾斜度</td></tr><tr><td><code>shard_qps</code></td><td>Counter</td><td><code>shard</code></td><td>请求倾斜度</td></tr><tr><td><code>cross_shard_query_total</code></td><td>Counter</td><td><code>logic_sql</code></td><td>广播查询量</td></tr><tr><td><code>dual_write_latency_seconds</code></td><td>Histogram</td><td><code>target</code></td><td>双写延迟增量</td></tr><tr><td><code>replication_diff_rows</code></td><td>Gauge</td><td><code>table</code></td><td>源与目标差异行数</td></tr></tbody></table></div>
+<p>倾斜度直接算 <code>max(shard_rows) / avg(shard_rows)</code>，超过 2 就要查大租户；跨片查询占比用 <code>cross_shard_query_total / query_total</code>，持续上升说明分片键覆盖的查询路径在退化。<code>replication_diff_rows</code> 是切换前的硬门槛，必须为 0；其他指标用于发现趋势，不能替代一致性校验。</p>
 <hr>
 
 </section>
@@ -421,7 +641,7 @@ vtctldclient Reshard --workflow=reshard_80 --target-keyspace=commerce \
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>跨片 JOIN 退化成笛卡尔积</strong>：<code>t_order JOIN t_user</code> 且两表分片键不同时，中间件会把每个分片的结果两两组合。对策：用 <code>bindingTables</code> 保证同键同片，小表设 <code>broadcastTables</code>，其余走冗余宽表。</li><li><strong><code>COUNT(*)</code> / <code>ORDER BY</code> 归并内存爆炸</strong>：每个分片都返回全量结果，Proxy 在内存里合并。对策：<code>max-connections-size-per-query</code> 限流、分片数控制在 16~64、聚合走预计算或 OLAP。</li><li><strong>深分页 <code>LIMIT 100000, 20</code></strong>：放大成 <code>分片数 × 100020</code> 行。对策：游标分页（<code>WHERE order_id &gt; ?</code>）、限制最大页数、导出走离线。</li><li><strong>自增主键冲突 / 唯一索引只在片内唯一</strong>：每个分片独立 <code>AUTO_INCREMENT</code>，必然重复；<code>UNIQUE(email)</code> 在 16 个分片里各唯一，全局仍可能重复。对策：写入前用雪花/号段生成主键，全局唯一键单独建索引表或用 Redis 兜底。</li><li><strong>分布式事务误用</strong>：默认 LOCAL 模式下跨片事务各自提交，失败一半。对策：先靠分片键把写收敛到同片；确实跨片用 Outbox，别默认开 XA 拖垮吞吐。</li><li><strong>分片键选错导致全广播</strong>：用 <code>status</code>、<code>created_at</code> 当分片键，或查询条件永远不带分片键。对策：分片键必须是高频等值查询列，且基数远大于分片数。</li><li><strong><code>DISTINCT</code> / <code>GROUP BY</code> 结果错误</strong>：跨片 <code>DISTINCT</code> 需要全局去重，部分实现只做片内去重。对策：确认中间件版本的归并能力，必要时改写成「分片聚合 + 应用层合并」。</li><li><strong>DDL 只在部分分片执行</strong>：绕过 Proxy 直连底层库改表，或新增分片时漏建表。对策：DDL 统一走 Proxy/DistSQL，上线后跑一遍表结构一致性校验。</li><li><strong>连接数放大</strong>：1 个逻辑连接可能对应 N 个后端连接，<code>MaxOpenConns=200</code> 会把底层 MySQL 打满。对策：按「逻辑连接 × 分片数 × 副本数」估算，Proxy 侧设 <code>maxPoolSize</code> 上限。</li></ol>
+<ol><li><strong>跨片 JOIN 退化成笛卡尔积</strong>：<code>t_order JOIN t_user</code> 且两表分片键不同时，中间件会把每个分片的结果两两组合。对策：用 <code>bindingTables</code> 保证同键同片，小表设 <code>broadcastTables</code>，其余走冗余宽表。</li><li><strong><code>COUNT(*)</code> / <code>ORDER BY</code> 归并内存爆炸</strong>：每个分片都返回全量结果，Proxy 在内存里合并。对策：<code>max-connections-size-per-query</code> 限流、分片数控制在 16~64、聚合走预计算或 OLAP。</li><li><strong>深分页 <code>LIMIT 100000, 20</code></strong>：放大成 <code>分片数 × 100020</code> 行。对策：游标分页（<code>WHERE order_id &gt; ?</code>）、限制最大页数、导出走离线。</li><li><strong>自增主键冲突 / 唯一索引只在片内唯一</strong>：每个分片独立 <code>AUTO_INCREMENT</code>，必然重复；<code>UNIQUE(email)</code> 在 16 个分片里各唯一，全局仍可能重复。对策：写入前用雪花/号段生成主键，全局唯一键单独建索引表或用 Redis 兜底。</li><li><strong>分布式事务误用</strong>：默认 LOCAL 模式下跨片事务各自提交，失败一半。对策：先靠分片键把写收敛到同片；确实跨片用 Outbox，别默认开 XA 拖垮吞吐。</li><li><strong>分片键选错导致全广播</strong>：用 <code>status</code>、<code>created_at</code> 当分片键，或查询条件永远不带分片键。对策：分片键必须是高频等值查询列，且基数远大于分片数。</li><li><strong><code>DISTINCT</code> / <code>GROUP BY</code> 结果错误</strong>：跨片 <code>DISTINCT</code> 需要全局去重，部分实现只做片内去重。对策：确认中间件版本的归并能力，必要时改写成「分片聚合 + 应用层合并」。</li><li><strong>DDL 只在部分分片执行</strong>：绕过 Proxy 直连底层库改表，或新增分片时漏建表。对策：DDL 统一走 Proxy/DistSQL，上线后跑一遍表结构一致性校验。</li><li><strong>连接数放大</strong>：1 个逻辑连接可能对应 N 个后端连接，<code>MaxOpenConns=200</code> 会把底层 MySQL 打满。对策：按「逻辑连接 × 分片数 × 副本数」估算，Proxy 侧设 <code>maxPoolSize</code> 上限。</li><li><strong>先切读后回填</strong>：读请求打到空片，表现为大面积查不到数据。→ 顺序固定为双写 → 回填 → 校验 → 切读，切读前 checksum 必须归零（见 4.6）。</li><li><strong>双写失败被静默吞掉</strong>：新库报错只打日志，没人消费补偿队列。→ 补偿要有积压告警与幂等键，失败率进 SLO（见 4.3.1）。</li><li><strong>只比行数不比内容</strong>：行数对齐但金额丢了。→ 行数、<code>SUM</code>、checksum 三层都过，再抽主键逐字段比对（见 4.11）。</li><li><strong>路由表没有版本</strong>：灰度出问题既无法定位也无法回滚。→ 路由带 <code>version</code>，双读比对后再切，保留上一版本供回滚（见 4.10）。</li></ol>
 <hr>
 
 </section>

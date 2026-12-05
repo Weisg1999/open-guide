@@ -111,6 +111,14 @@
   <a class="sub-link" href="#45-fuzz-一个解析函数">4.5 fuzz 一个解析函数</a>
   <a class="sub-link" href="#46-目录组织与-build-tag">4.6 目录组织与 build tag</a>
   <a class="sub-link" href="#47-可测性注入-clock-与随机源">4.7 可测性：注入 clock 与随机源</a>
+  <a class="sub-link" href="#48-测试分层与成本矩阵">4.8 测试分层与成本矩阵</a>
+  <a class="sub-link" href="#49-race-detector-接入-ci">4.9 race detector 接入 CI</a>
+  <a class="sub-link" href="#410-fuzz-进入流水线">4.10 fuzz 进入流水线</a>
+  <a class="sub-link" href="#411-testcontainers-稳定化">4.11 testcontainers 稳定化</a>
+  <a class="sub-link" href="#412-flaky-测试治理">4.12 flaky 测试治理</a>
+  <a class="sub-link" href="#413-覆盖率口径">4.13 覆盖率口径</a>
+  <a class="sub-link" href="#414-golden-file-与-testdata-更新流程">4.14 golden file 与 testdata 更新流程</a>
+  <a class="sub-link" href="#415-ci-矩阵示例">4.15 CI 矩阵示例</a>
   <a href="#5-版本演进">5. 版本演进</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -407,6 +415,210 @@ type Cache struct {
 
 func (c *Cache) Fresh(at time.Time) bool { return c.clock.Now().Sub(at) &lt; c.ttl }</code></pre>
 <p>测试里注入手写 <code>fakeClock</code>（<code>now time.Time</code> 字段 + <code>Now()</code> 返回它），推进时间就是改字段，<strong>不需要 sleep</strong>。同样的套路适用于随机数（注入 <code>io.Reader</code> 或 <code>func() int64</code>）、UUID 生成器、重试退避。原则：<strong>领域代码不直接触碰 <code>time.Now</code>/<code>rand</code>/<code>os.Getenv</code></strong>，这些调用只允许出现在 <code>main</code> 或装配层。</p>
+<h3 id="48-测试分层与成本矩阵">4.8 测试分层与成本矩阵</h3>
+<p>分层不是为了凑数量，而是让「失败时能定位到哪一层」和「跑一次要多久」匹配。同一个仓库里三层并存，靠 build tag 与 <code>-short</code> 分流，而不是靠人记住哪些测试不能跑。</p>
+<div class="table-wrap"><table><thead><tr><th>层</th><th>依赖</th><th>单次耗时</th><th>数量</th><th>触发方式</th><th>执行频率</th></tr></thead><tbody><tr><td>单元</td><td>无（全部替身）</td><td>毫秒</td><td>最多</td><td>默认 <code>go test ./...</code></td><td>每次保存 / 每个 PR</td></tr><tr><td>组件</td><td>进程内（<code>httptest</code>、sqlmock、内存 fake）</td><td>十毫秒</td><td>中</td><td><code>-short</code> 不跳过</td><td>每个 PR</td></tr><tr><td>集成</td><td>Docker / 真库 / 真消息队列</td><td>秒级</td><td>少</td><td><code>-tags=integration</code> + <code>-count=1</code></td><td>PR 合并前 / 每晚</td></tr><tr><td>e2e</td><td>完整环境、真实网络</td><td>分钟</td><td>个位数</td><td>独立流水线</td><td>发布前 / 定时</td></tr></tbody></table></div>
+<pre><code class="lang-go">// repository_integration_test.go 首行（build tag 必须在 package 之前）
+//go:build integration
+
+package repo_test
+
+func TestRepositoryIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("-short: 跳过集成测试")
+	}
+	// ... 起容器、跑迁移、断言
+}</code></pre>
+<pre><code class="lang-bash">go test -short ./...                          # 本地快速反馈，跳过重依赖
+go test -tags=integration -count=1 ./...      # CI 集成档，必须禁用缓存
+go test -shuffle=on -count=1 ./...            # 验证测试之间没有隐式顺序依赖</code></pre>
+<p><code>-short</code> 是运行期跳过，build tag 是编译期排除：前者保住「这个包还能编译」，后者让集成文件完全不进单元构建。两者叠加最实用——本地 <code>-short</code> 秒回，CI 集成档用 tag 全量跑。</p>
+<h3 id="49-race-detector-接入-ci">4.9 race detector 接入 CI</h3>
+<p><code>-race</code> 用 ThreadSanitizer 做动态 happens-before 检测，只能发现<strong>本次执行真正发生</strong>的竞争，所以要在 CI 常态跑，并让并发路径的测试也覆盖到。代价是 CPU 2~20 倍、内存 5~10 倍，必须给它单独的 job 与更长超时。</p>
+<pre><code class="lang-go">type Counter struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (c *Counter) Inc() {
+	c.mu.Lock()
+	c.n++
+	c.mu.Unlock()
+}
+
+func (c *Counter) Get() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.n
+}</code></pre>
+<p>漏掉 <code>Get</code> 里的锁，就会得到下面这种报告——<strong>读也会竞争</strong>，别只给写加锁：</p>
+<pre><code class="lang-text">WARNING: DATA RACE
+Write at 0x00c0000141d0 by goroutine 7:
+  main.(*Counter).Inc()  counter.go:9
+Previous read at 0x00c0000141d0 by goroutine 6:
+  main.(*Counter).Get()  counter.go:15</code></pre>
+<pre><code class="lang-yaml">name: test
+on: [push, pull_request]
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - name: race
+        run: go test -race -count=1 -shuffle=on -timeout=5m ./...</code></pre>
+<p>常见真竞争就三类：共享 map/slice 的并发读写、<code>sync.WaitGroup.Add</code> 写在 goroutine 里、闭包捕获循环变量（Go 1.22 前）。<code>-race</code> 报出的栈同时给出「写在哪、读在哪、由谁创建」，照着改比读代码猜更快。</p>
+<h3 id="410-fuzz-进入流水线">4.10 fuzz 进入流水线</h3>
+<p>fuzz 的价值在<strong>回归</strong>而不是一直变异：失败用例会被最小化写入 <code>testdata/fuzz/FuzzXxx/</code>，提交进仓库后，<code>go test</code> 默认就会重跑这些种子，等于自动生成了一条回归用例。流水线分两档：</p>
+<pre><code class="lang-bash"># 每个 PR：只跑种子语料（毫秒级，回归历史失败）
+go test -run='FuzzParsePort' ./internal/ports
+
+# 每晚：真变异，给固定时间预算
+go test -run='^$' -fuzz='FuzzParsePort' -fuzztime=5m ./internal/ports</code></pre>
+<pre><code class="lang-yaml">jobs:
+  fuzz:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fuzz
+        run: go test -run='^$' -fuzz=FuzzParsePort -fuzztime=5m ./internal/ports
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: fuzz-crashers, path: "**/testdata/fuzz/**" }</code></pre>
+<p>三条纪律：<code>-fuzztime</code> 必须显式给（否则默认一直跑）；fuzz 目标只断言<strong>不变量</strong>（不 panic、不越界、成功必在合法区间），不连数据库、不发网络；失败产生的 crasher 要连同修复一起提交，别删。corpus 增长要控制——只保留能覆盖新分支的样本，否则 nightly 会把时间花在重复输入上。</p>
+<h3 id="411-testcontainers-稳定化">4.11 testcontainers 稳定化</h3>
+<p>容器测试不稳，九成出在「启动判定」和「清理」两处。<code>postgres.Run</code> 返回时容器进程已起，但数据库未必接受连接；用 wait strategy 等到日志出现两次（一次是临时库初始化，一次是正式启动），比 <code>time.Sleep</code> 可靠得多。</p>
+<pre><code class="lang-go">var testDB *sql.DB
+
+func TestMain(m *testing.M) {
+	ctx := context.Background()
+	ctr, err := postgres.Run(ctx, "postgres:17-alpine",
+		postgres.WithDatabase("app"),
+		postgres.WithUsername("app"),
+		postgres.WithPassword("secret"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	if err != nil {
+		log.Fatalf("start postgres: %v", err)
+	}
+	dsn, err := ctr.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		_ = ctr.Terminate(ctx)
+		log.Fatalf("connection string: %v", err)
+	}
+	testDB, err = sql.Open("pgx", dsn)
+	if err != nil {
+		_ = ctr.Terminate(ctx)
+		log.Fatalf("open db: %v", err)
+	}
+	testDB.SetMaxOpenConns(8)
+
+	code := m.Run()
+
+	_ = testDB.Close()
+	if err := ctr.Terminate(ctx); err != nil {
+		log.Printf("terminate container: %v", err)
+	}
+	os.Exit(code)
+}</code></pre>
+<p>四个稳定化要点：<strong>每包只起一次</strong>（<code>TestMain</code> 或 <code>sync.Once</code>），不是每个用例一次；<strong>固定镜像 tag</strong>，<code>latest</code> 会让某个周一突然变红；<strong>给足启动超时</strong>（CI 首次拉镜像 10~60 s）；<strong>显式 Terminate</strong>，Ryuk 只是兜底，Ctrl-C 时它也可能来不及。本地想提速可开容器复用（<code>GenericContainerRequest{Reuse: true}</code> 或 compose 的 <code>WithReuse</code>），但 CI 必须关掉，复用的状态会串味。</p>
+<h3 id="412-flaky-测试治理">4.12 flaky 测试治理</h3>
+<p>flaky 的定义是「同一提交多次运行结果不同」。先定位到<strong>不确定性来源</strong>，再决定改代码还是删测试；直接 <code>retry 3 次</code> 只是把 bug 的概率从 30% 降到 3%，问题还在，而且把失败信号彻底埋掉。</p>
+<div class="table-wrap"><table><thead><tr><th>根因</th><th>症状</th><th>修法</th></tr></thead><tbody><tr><td>时间</td><td>依赖 <code>time.Now</code>、sleep 等异步</td><td>注入 clock，条件等待</td></tr><tr><td>随机</td><td>订单号、UUID、map 遍历顺序</td><td>注入 ID 生成器；比较前排序或按 key 断言</td></tr><tr><td>共享状态</td><td>单测通过、全量跑挂；<code>-shuffle</code> 后必挂</td><td>每个用例自建数据，<code>TestMain</code> 统一清理</td></tr><tr><td>端口/文件</td><td><code>address already in use</code>、临时目录冲突</td><td><code>:0</code> 端口、<code>t.TempDir()</code></td></tr><tr><td>网络/外部服务</td><td>偶发超时、限流</td><td>替身或容器，禁止连公网</td></tr></tbody></table></div>
+<pre><code class="lang-go">type OrderService struct{ newID func() string }
+
+func (s *OrderService) Create() string { return "order-" + s.newID() }
+
+func TestCreate(t *testing.T) {
+	svc := &amp;OrderService{newID: func() string { return "fixed-1" }}
+	if got := svc.Create(); got != "order-fixed-1" {
+		t.Fatalf("got %q", got)
+	}
+}</code></pre>
+<p>治理顺序：先在 CI 里跑 <code>-count=10 -shuffle=on</code> 复现；再按上表定位；最后加回归（把触发条件写成固定用例）。必须临时重试的，只允许用于<strong>外部依赖</strong>，并在测试里写明 issue 编号与到期时间；业务逻辑的 flaky 一律当 bug 修。</p>
+<h3 id="413-覆盖率口径">4.13 覆盖率口径</h3>
+<p><code>-cover</code> 统计的是<strong>语句是否执行</strong>，不判断 <code>if</code> 两个方向是否都走到，也不代表断言有效。两个口径分开用：全仓覆盖率看趋势，<strong>diff 覆盖率</strong>看本次改动。</p>
+<pre><code class="lang-bash"># 全仓：统计所有内部包，被测试的包与未被测试的包都计入分母
+go test ./... -count=1 -covermode=atomic \
+  -coverprofile=cover.out -coverpkg=./internal/...
+go tool cover -func=cover.out | tail -1
+go tool cover -html=cover.out -o cover.html
+
+# diff：只看本次改动行的覆盖，70% 以下判失败
+diff-cover cover.out --compare-branch=origin/main --fail-under=70</code></pre>
+<p><code>-coverpkg</code> 必须显式给：不带它时，每个包只统计自己的测试，跨包调用的覆盖会被漏掉。阈值建议「新增代码 ≥ 70%、核心包不低于历史基线」，而不是全仓 80%——后者只会催生「调用一下不写断言」的刷分代码。</p>
+<h3 id="414-golden-file-与-testdata-更新流程">4.14 golden file 与 testdata 更新流程</h3>
+<p>格式化输出、模板渲染、协议序列化这类「大段结构化输出」，逐字段断言既啰嗦又难维护。golden file 把期望值放进 <code>testdata/</code>，用 <code>-update</code> 显式重写，diff 由人审。</p>
+<pre><code class="lang-go">var update = flag.Bool("update", false, "rewrite golden files")
+
+func TestRenderInvoice(t *testing.T) {
+	got, err := Render(invoiceFixture)
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	path := filepath.Join("testdata", "invoice.golden")
+	if *update {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatalf("update golden: %v", err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	if diff := cmp.Diff(string(want), string(got)); diff != "" {
+		t.Errorf("golden mismatch (-want +got):\n%s", diff)
+	}
+}</code></pre>
+<p>流程：<code>go test -run=TestRenderInvoice -update</code> 生成新文件 → <code>git diff testdata/</code> 人工确认只有预期变化 → 提交 golden 与代码到同一个 commit。禁止 CI 带 <code>-update</code> 跑，那等于让测试自己改期望；也禁止在测试失败时无脑 <code>-update</code>，先看清 diff 再决定是修代码还是修期望。</p>
+<h3 id="415-ci-矩阵示例">4.15 CI 矩阵示例</h3>
+<p>四档测试的依赖、耗时、失败含义都不同，拆成并行 job，失败时一眼看出是哪一档。</p>
+<pre><code class="lang-yaml">name: test
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - run: go test -short -count=1 -shuffle=on ./...
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - run: go test -race -count=1 -shuffle=on -timeout=5m ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - run: go test -tags=integration -count=1 -timeout=10m ./...
+
+  fuzz:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - run: go test -run='^$' -fuzz=FuzzParsePort -fuzztime=5m ./internal/ports</code></pre>
+<p>要点：unit 档必须快（分钟级），否则没人等；race 档单独跑，超时给足；integration 档 <code>-count=1</code> 禁用缓存并依赖 Docker；fuzz 只在 schedule 或手动触发，避免每个 PR 都烧 5 分钟。缓存 <code>go build</code> 与 module 能省一半时间，但 <code>-count=1</code> 必须保留——测试结果缓存会让「改完还是绿的」成为事故。</p>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>集成测试用 build tag 或短模式隔离，默认 go test ./... 只跑快的；CI 里再单独跑集成与 -race。</p></div>

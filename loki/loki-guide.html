@@ -112,6 +112,13 @@
   <a class="sub-link" href="#44-告警规则">4.4 告警规则</a>
   <a class="sub-link" href="#45-go-侧查询-loki标准库即可">4.5 Go 侧：查询 Loki（标准库即可）</a>
   <a class="sub-link" href="#46-从日志跳到链路">4.6 从日志跳到链路</a>
+  <a class="sub-link" href="#47-高基数事故复盘一次-stream-爆炸">4.7 高基数事故复盘：一次 stream 爆炸</a>
+  <a class="sub-link" href="#48-日志成本模型ingestionstoragequery">4.8 日志成本模型：ingestion、storage、query</a>
+  <a class="sub-link" href="#49-查询慢与超时按代价排序改写">4.9 查询慢与超时：按代价排序改写</a>
+  <a class="sub-link" href="#410-查不到日志排查树">4.10 「查不到日志」排查树</a>
+  <a class="sub-link" href="#411-告警规则与降噪">4.11 告警规则与降噪</a>
+  <a class="sub-link" href="#412-与-trace-联动derived-fields">4.12 与 trace 联动：derived fields</a>
+  <a class="sub-link" href="#413-容量规划从日志量到磁盘">4.13 容量规划：从日志量到磁盘</a>
   <a href="#5-版本演进速览">5. 版本演进速览</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -381,6 +388,133 @@ func Query(ctx context.Context, lokiURL, query string, since time.Duration) (*Re
 <pre><code class="lang-bash"># 命令行排查
 logcli query '{app="checkout-api"} |= "error"' --since=1h --limit=50
 logcli labels app</code></pre>
+<h3 id="47-高基数事故复盘一次-stream-爆炸">4.7 高基数事故复盘：一次 stream 爆炸</h3>
+<p><strong>背景</strong>：业务为了「按接口查日志」，在采集端把 access log 的 <code>path</code>（含路径参数）和 <code>user_id</code> 提成了标签。发布 20 分钟后，Ingester 内存从 30% 涨到 92%，多个租户开始报 <code>429 Too Many Outstanding Requests</code>。</p>
+<p><strong>现场证据</strong>（顺序即排查顺序）：</p>
+<pre><code class="lang-bash"># 1. 流数量是否异常：应随服务数线性增长，而不是随请求数增长
+curl -s localhost:3100/metrics | grep -E 'loki_ingester_streams_created_total|loki_ingester_memory_streams'
+
+# 2. 是否已开始丢样本，以及丢的原因
+curl -s localhost:3100/metrics | grep loki_discarded_samples_total
+
+# 3. 哪几个标签贡献了最多的流
+logcli series '{env="prod"}' --since=1h --analyze-labels</code></pre>
+<pre><code class="lang-text">loki_ingester_memory_streams                    2,143,882   ← 正常应 &lt; 5,000
+loki_ingester_streams_created_total 速率        18,402/s    ← 正常 &lt; 50/s
+loki_discarded_samples_total{reason="max streams per user"}    6.2M
+loki_discarded_samples_total{reason="per stream rate limit"}   1.1M</code></pre>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>指标</th><th>说明</th></tr></thead><tbody><tr><td>Ingester 内存飙升</td><td><code>loki_ingester_memory_streams</code></td><td>每条 stream 一套 chunk 序列，内存与流数成正比</td></tr><tr><td>新建流速率异常</td><td><code>loki_ingester_streams_created_total</code> 的速率</td><td>每秒几千条新流 = 标签里含高基数字段</td></tr><tr><td>开始丢日志</td><td><code>loki_discarded_samples_total</code></td><td>触发 <code>max_streams_per_user</code> / <code>per_stream_rate_limit</code></td></tr><tr><td>查询超时</td><td>前端超时与慢查询数</td><td>索引里 stream 太多，选择器命中的范围失控</td></tr></tbody></table></div>
+<p><strong>处置顺序</strong>（先止血，再治本）：</p>
+<ol><li><strong>采集端去掉动态标签</strong>：<code>path</code> 改成 <code>path_template</code>（如 <code>/orders/:id</code>），<code>user_id</code> 移出标签，改放正文或 structured metadata。</li><li>热更新或滚动发布采集配置后，新写入立刻按新标签分流；旧的高基数 stream 不再增长，但仍占内存直到 chunk flush。</li><li><strong>不要先调大 <code>max_streams_per_user</code></strong>：那只是把内存爆点往后推，同时让索引更烂。</li><li><strong>观察恢复</strong>：<code>loki_ingester_memory_streams</code> 随 flush 逐步下降，<code>loki_discarded_samples_total</code> 停止增长。</li></ol>
+<p><strong>标签设计规则</strong>：</p>
+<div class="table-wrap"><table><thead><tr><th>字段</th><th>能否做标签</th><th>原因</th></tr></thead><tbody><tr><td><code>app</code> / <code>service</code></td><td>可以</td><td>基数等于服务数，稳定</td></tr><tr><td><code>env</code> / <code>cluster</code> / <code>namespace</code></td><td>可以</td><td>小枚举</td></tr><tr><td><code>level</code></td><td>可以（前提是有限集合）</td><td>通常 5 个值以内</td></tr><tr><td><code>pod</code></td><td>谨慎</td><td>每次发布都变，基数随发布次数增长；优先用 owner（Deployment 名）</td></tr><tr><td><code>path</code>（原始）</td><td>不可以</td><td>路径参数无穷</td></tr><tr><td><code>user_id</code> / <code>request_id</code> / <code>trace_id</code></td><td>不可以</td><td>每条日志一条新流</td></tr><tr><td><code>status_code</code></td><td>谨慎</td><td>值少但组合多，放正文解析更划算</td></tr></tbody></table></div>
+<p>估算方法：<strong>流数 ≈ 各标签基数之积</strong>。<code>app(50) × env(3) × namespace(40) × pod(200)</code> 已是 120 万，再加一个 <code>path</code> 就彻底失控。设计标签前先算这个乘积。</p>
+<h3 id="48-日志成本模型ingestionstoragequery">4.8 日志成本模型：ingestion、storage、query</h3>
+<p>Loki 便宜是相对 ES，但不是免费。三段成本驱动因子不同，优化手段也不同。</p>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>成本驱动</th><th>典型占比</th><th>优化手段</th></tr></thead><tbody><tr><td>Ingestion</td><td>写入字节/秒、流数、解析 CPU</td><td>中</td><td>降日志量、减少标签、调大批大小</td></tr><tr><td>Storage</td><td>压缩后字节 × 保留期</td><td>高（长期）</td><td>retention、压缩编码、只留必要字段</td></tr><tr><td>Query</td><td>每次查询扫描的 chunk 字节</td><td>低～高（波动大）</td><td>标签剪枝、收窄时间窗、结果限制、缓存</td></tr></tbody></table></div>
+<p><strong>估算示例</strong>：200 个 Pod，每 Pod 每秒 20 行、每行 2KB。</p>
+<pre><code class="lang-text">原始量    = 200 × 20 × 2KB        = 8 MB/s  ≈ 691 GB/天
+压缩后    = 691 GB ÷ 8（压缩比）  ≈ 86 GB/天
+30 天存储 = 86 GB × 30            ≈ 2.6 TB（对象存储）</code></pre>
+<p>几个容易算错的点：</p>
+<ul><li><strong>副本不乘以对象存储容量</strong>：<code>replication_factor: 3</code> 增加的是写入带宽与 Ingester 内存，chunk flush 到对象存储只有一份。按 3 倍存储做预算会高估。</li><li><strong>索引也要算</strong>：TSDB 索引通常是 chunk 体积的百分之几到十几，量大时不可忽略。</li><li><strong>查询是隐形成本</strong>：一次 <code>{app=~".*"} |= "error"</code> 的全量扫描，可能比一整天写入还贵（CPU 与对象存储 GET 请求数）。</li><li><strong>structured metadata 便宜但非零</strong>：不进索引，但随 chunk 存储，字段多、值长一样增加体积。</li></ul>
+<p>降本优先级：</p>
+<div class="table-wrap"><table><thead><tr><th>手段</th><th>省哪一段</th><th>代价</th></tr></thead><tbody><tr><td>降日志级别（关 debug、info 采样）</td><td>ingestion + storage</td><td>可能丢排障细节，需按服务评估</td></tr><tr><td>缩短 retention（30 天 → 7 天）</td><td>storage 线性下降</td><td>追溯窗口变短，合规要求先确认</td></tr><tr><td>去掉无用字段（大 payload、重复字段）</td><td>ingestion + storage</td><td>应用侧改结构</td></tr><tr><td>高基数字段转 structured metadata</td><td>ingestion（减少流与索引）</td><td>不能作为流选择器</td></tr><tr><td>查询加 <code>limit</code> 与时间窗</td><td>query</td><td>无</td></tr></tbody></table></div>
+<blockquote><p>retention 要同时满足两处：<code>limits_config.retention_period</code> 定义策略，<code>compactor.retention_enabled: true</code> 才真正执行删除。只配前者，数据永远不会过期——这是账单失控最常见的原因。</p></blockquote>
+<h3 id="49-查询慢与超时按代价排序改写">4.9 查询慢与超时：按代价排序改写</h3>
+<p>Loki 查询的代价几乎全在「扫了多少 chunk」。同一条语义，写法不同可能差两个数量级。</p>
+<div class="table-wrap"><table><thead><tr><th>症状</th><th>原因</th><th>改法</th></tr></thead><tbody><tr><td>一次查 30 天</td><td>扫描量与时间成正比</td><td>收窄时间窗，或让 Query Frontend 按 <code>split_queries_by_interval</code> 切片并行</td></tr><tr><td><code>{app=~".*"}</code> 开头</td><td>命中所有流，等于全量扫描</td><td>至少固定一个高选择度标签（<code>app</code>、<code>namespace</code>）</td></tr><tr><td>先解析后过滤：解析器排在行过滤器之前</td><td>每行先做 JSON 解析再过滤</td><td>把行过滤器放在解析器之前</td></tr><tr><td>正则匹配正文</td><td>每行跑一次正则</td><td>能不用就不用；必须用时锚定前缀</td></tr><tr><td>结果无 <code>limit</code></td><td>Querier 拉回海量行</td><td>加 <code>limit</code>，或用 metric query 只取聚合</td></tr><tr><td>查询超时</td><td><code>query_timeout</code> 有限</td><td>拆分时间片 + 提高并行度，而不是单纯调大超时</td></tr></tbody></table></div>
+<p>写法对照：</p>
+<pre><code class="lang-logql"># 慢：全流扫描 + 每行解析 + 解析后才过滤
+{env="prod"} | json | level="error" | duration_ms &gt; 500
+
+# 快：先用固定标签剪枝，再用行过滤器砍掉大部分行，最后才解析
+{app="checkout-api", env="prod"} |= "error" != "timeout" | json | duration_ms &gt; 500
+
+# 慢：正则扫描整行
+{app="checkout-api"} |~ `.*status=5\d\d.*`
+
+# 快：固定子串过滤
+{app="checkout-api"} |= "status=5"</code></pre>
+<p>规则：<strong>过滤器的顺序就是代价的顺序</strong>。<code>|=</code>（子串）最便宜，<code>!=</code> 次之，<code>|~</code>（正则）最贵，<code>| json</code> / <code>| logfmt</code> 必须排在过滤之后。</p>
+<p>Query Frontend 相关参数：</p>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>作用</th><th>建议</th></tr></thead><tbody><tr><td><code>split_queries_by_interval</code></td><td>长区间切小片并行</td><td>15m~1h，配合缓存</td></tr><tr><td><code>max_query_parallelism</code></td><td>单查询最大并行度</td><td>按 Querier 数量设，别打满</td></tr><tr><td><code>max_entries_limit_per_query</code></td><td>单次返回行数上限</td><td>显式设（如 5000），防误查</td></tr><tr><td><code>query_timeout</code></td><td>服务端查询超时</td><td>与 <code>limit</code> 一起调</td></tr></tbody></table></div>
+<pre><code class="lang-bash"># 先用 index stats 探路：走索引，很便宜，能提前知道查询会不会失控
+logcli stats --since=24h '{app="checkout-api"}'</code></pre>
+<p><code>logcli stats</code> 返回该选择器在时间窗内命中的流、chunk 与字节数。<strong>先看字节数再决定要不要跑</strong>，比直接发起查询再等超时高效得多。</p>
+<h3 id="410-查不到日志排查树">4.10 「查不到日志」排查树</h3>
+<p>日志缺失要<strong>从产生端往查询端走</strong>，每层都有确定证据。倒着猜（先怀疑 Loki 挂了）通常最浪费时间。</p>
+<pre><code class="lang-text">① 应用输出      日志真的写到 stdout 了吗？
+   ▼
+② 采集器发现    挂载路径 / 容器发现 / 文件轮转是否正常
+   ▼
+③ 推送成功      push 返回 204 还是 400 / 401 / 429
+   ▼
+④ 租户正确      X-Scope-OrgID 与多租户映射是否一致
+   ▼
+⑤ 标签匹配      stream 实际标签与你查的标签是否同一组
+   ▼
+⑥ 可查窗口     是否还在 retention 内；Ingester 是否已 flush
+   ▼
+⑦ 查询本身     时间范围、时区、语法、limit</code></pre>
+<div class="table-wrap"><table><thead><tr><th>层</th><th>证据</th><th>命令 / 方法</th></tr></thead><tbody><tr><td>① 输出</td><td>容器日志里能看到目标行</td><td><code>kubectl logs deploy/checkout-api --tail=20</code></td></tr><tr><td>② 采集</td><td>Alloy 组件有 read 计数</td><td>打开 Alloy UI（:12345）看 <code>loki.source.*</code> 的读取指标是否增长</td></tr><tr><td>③ 推送</td><td>采集器出现 4xx/5xx</td><td>查 <code>loki_distributor_ingester_append_failures_total</code>；直接 curl push 看状态码</td></tr><tr><td>④ 租户</td><td>数据写进 A 租户，查询用 B</td><td><code>logcli labels app --org-id=tenant-a --since=1h</code></td></tr><tr><td>⑤ 标签</td><td>实际标签与预期不同（被改名或丢弃）</td><td><code>logcli series '{app="checkout-api"}' --since=1h</code></td></tr><tr><td>⑥ 窗口</td><td>超过 retention 已被 compactor 删除</td><td>对比 <code>retention_period</code> 与查询时间窗；查 <code>loki_ingester_flush_queue_length</code> 判断积压</td></tr><tr><td>⑦ 查询</td><td>语法错、时区偏移、<code>limit</code> 过小</td><td>退到最小查询 <code>{app="checkout-api"}</code>，去掉所有过滤器</td></tr></tbody></table></div>
+<p>三个高频原因：</p>
+<ol><li><strong>标签名不合法被静默忽略</strong>：<code>service.name</code> 带点，Loki 只接受 <code>[a-zA-Z_][a-zA-Z0-9_]*</code>。采集端没做映射，这条标签根本不存在。</li><li><strong><code>level</code> 大小写或格式不一致</strong>：一会儿 <code>ERROR</code>、一会儿 <code>error</code>、一会儿把 <code>level=error</code> 写在正文里。标签是精确匹配，<code>level="error"</code> 查不到 <code>ERROR</code>。</li><li><strong>Ingester 尚未 flush</strong>：刚写入的数据在内存里，查询路由到还没同步副本的 Querier 时可能短暂查不到，通常几十秒自愈；持续查不到才需要排查。</li></ol>
+<h3 id="411-告警规则与降噪">4.11 告警规则与降噪</h3>
+<p>日志告警最容易犯的错是「对每条日志告警」，结果是告警风暴与告警疲劳。</p>
+<div class="table-wrap"><table><thead><tr><th>反模式</th><th>后果</th><th>改法</th></tr></thead><tbody><tr><td>对包含 error 的原始日志逐条告警</td><td>一次故障几百条告警</td><td>先聚合成速率，再设阈值</td></tr><tr><td>把 <code>trace_id</code> / <code>pod</code> 放进告警标签</td><td>每条告警一个分组，静默与抑制失效</td><td>告警标签只用低基数维度（<code>app</code>、<code>env</code>）</td></tr><tr><td>没有 <code>for</code></td><td>一次抖动就触发</td><td><code>for: 5m~10m</code></td></tr><tr><td>阈值用绝对值</td><td>业务量变化后误报或漏报</td><td>用比率（错误数 / 总数）</td></tr><tr><td>告警不带跳转链接</td><td>收到告警还要人工拼查询</td><td>annotations 里放 Explore / 看板链接</td></tr></tbody></table></div>
+<p>推荐结构：<strong>metric query 出速率 → 聚合到低基数维度 → <code>for</code> 去抖 → 携带跳转链接</strong>。</p>
+<pre><code class="lang-logql"># 错误率（不是错误条数）：错误行 / 总行，天然抗流量波动
+sum by (app) (rate({app="checkout-api"} |= "level=error" [5m]))
+/
+sum by (app) (rate({app="checkout-api"} [5m]))</code></pre>
+<pre><code class="lang-yaml">groups:
+  - name: app-log-slo
+    rules:
+      - alert: LogErrorRatioHigh
+        expr: |
+          sum by (app) (rate({app=~"checkout-.+"} |= "level=error" [5m]))
+          /
+          sum by (app) (rate({app=~"checkout-.+"} [5m])) &gt; 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.app }} 日志错误率 &gt; 5%"
+          runbook: "https://wiki/runbook/log-error"
+          explore: "https://grafana/explore?left=...&amp;right=..."</code></pre>
+<p>三个细节：</p>
+<ul><li><strong><code>for</code> 比阈值更重要</strong>：日志量本身抖动大，<code>for: 10m</code> 能滤掉绝大多数瞬时尖刺。</li><li><strong>分母必须是同一批流</strong>：分子用 <code>|= "level=error"</code>，分母不能再加 <code>| json</code>，否则两者扫描范围不一致。</li><li><strong>告警标签别放 <code>pod</code></strong>：Pod 频繁重建，<code>group_by</code> 不断产生新分组，Alertmanager 的抑制与静默基本失效。</li></ul>
+<h3 id="412-与-trace-联动derived-fields">4.12 与 trace 联动：derived fields</h3>
+<p>日志里已经有 <code>trace_id</code> 时，Grafana 可以从日志行直接跳到 Tempo / Jaeger。配置在数据源上，不在看板上，一次配好全团队受益。</p>
+<pre><code class="lang-yaml"># Grafana provisioning：datasources/loki.yaml
+apiVersion: 1
+datasources:
+  - name: Loki
+    type: loki
+    uid: loki
+    url: http://loki:3100
+    jsonData:
+      derivedFields:
+        - name: TraceID
+          matcherRegex: '"trace_id":"(\w+)"'
+          url: "$${__value.raw}"
+          datasourceUid: tempo</code></pre>
+<div class="table-wrap"><table><thead><tr><th>日志格式</th><th><code>matcherRegex</code></th><th>说明</th></tr></thead><tbody><tr><td>JSON（<code>slog</code> / <code>zap</code>）</td><td><code>"trace_id":"(\w+)"</code></td><td>带引号，避免命中正文里的同名文本</td></tr><tr><td>logfmt</td><td><code>trace_id=(\w+)</code></td><td>无引号</td></tr><tr><td>纯文本</td><td><code>trace_id[=:]\s*([0-9a-f]{32})</code></td><td>用 32 位十六进制强约束，减少误匹配</td></tr></tbody></table></div>
+<p>两种用法：</p>
+<ul><li><strong>日志 → 链路</strong>：日志面板每行出现 <code>TraceID</code> 按钮，点开进入 Tempo 瀑布图。</li><li><strong>链路 → 日志</strong>：Tempo 数据源配 <code>tracesToLogsV2</code>，从 Span 反查同 <code>trace_id</code> 的日志。</li></ul>
+<pre><code class="lang-bash"># 验证 trace_id 是否真的写进了日志
+logcli query '{app="checkout-api"} | json | trace_id="9f2c8a1e..."' --since=1h --limit=20</code></pre>
+<blockquote><p><code>trace_id</code> 建议作为 <strong>structured metadata</strong> 随日志上报（OTel Collector 的 Loki exporter 支持），既能查询过滤，又不增加流数量。放正文也能用，但每次查询都要 <code>| json</code>，成本更高。</p></blockquote>
+<h3 id="413-容量规划从日志量到磁盘">4.13 容量规划：从日志量到磁盘</h3>
+<p>容量规划只需要三个输入：<strong>写入速率、压缩比、保留期</strong>，其余都是推导。</p>
+<div class="table-wrap"><table><thead><tr><th>输入</th><th>获取方式</th><th>示例</th></tr></thead><tbody><tr><td>原始写入速率</td><td>采集器读取字节 / 应用侧估算</td><td>8 MB/s</td></tr><tr><td>压缩比</td><td>实测（通常 5~10 倍，JSON 更高）</td><td>8</td></tr><tr><td>保留期</td><td>合规 + 排障需求</td><td>30 天</td></tr><tr><td>副本因子</td><td>生产通常 3</td><td>3</td></tr></tbody></table></div>
+<p>推导：</p>
+<div class="table-wrap"><table><thead><tr><th>容量项</th><th>公式</th><th>示例结果</th></tr></thead><tbody><tr><td>日原始量</td><td>速率 × 86400</td><td>691 GB</td></tr><tr><td>日压缩量</td><td>日原始量 ÷ 压缩比</td><td>86 GB</td></tr><tr><td>对象存储总量</td><td>日压缩量 × 保留天数</td><td>2.6 TB</td></tr><tr><td>索引体积</td><td>压缩量 × 5%~15%</td><td>130~390 GB</td></tr><tr><td>WAL 与本地盘</td><td>峰值写入 × 1 小时 × 副本</td><td>每 Ingester 数十 GB</td></tr><tr><td>Ingester 内存</td><td>活跃流数 × 单流缓冲</td><td>按每流 1~3 MB 估，务必压测</td></tr></tbody></table></div>
+<p>组件级要点：</p>
+<div class="table-wrap"><table><thead><tr><th>组件</th><th>规划要点</th></tr></thead><tbody><tr><td>Distributor</td><td>无状态，按 QPS 水平扩展；<code>ingestion_rate_mb</code> 按租户设配额</td></tr><tr><td>Ingester</td><td>内存是硬约束，按「活跃流数」而非「写入量」扩容，<code>replication_factor</code> 直接乘内存</td></tr><tr><td>Querier</td><td>CPU 密集，按查询并发与时间窗扩容，可独立于写入侧扩缩</td></tr><tr><td>Query Frontend</td><td>与 Querier 同扩；开启结果缓存能显著降低 Querier 压力</td></tr><tr><td>Compactor</td><td>需要本地磁盘合并索引，按索引体积的 2~3 倍预留</td></tr><tr><td>对象存储</td><td>唯一需要按保留期长期规划的部分</td></tr></tbody></table></div>
+<p>三个常被低估的点：</p>
+<ol><li><strong>流数比写入量更容易打爆内存</strong>。1000 条流 × 1MB 缓冲远小于 100 万条流 × 1MB，扩容前先确认标签设计。</li><li><strong>compactor 追不上 retention</strong>：数据量大时单实例可能跟不上删除节奏，表现为 retention 已生效但磁盘持续增长。要监控 compactor 队列延迟并分区/分片。</li><li><strong>查询峰值不是写入峰值</strong>：故障时所有人同时查同一天日志，Querier 会在最不该挂的时候被打满。给查询设 <code>max_query_parallelism</code> 与租户级并发限制；retention 相关的 <code>limits_config</code> 与 <code>compactor</code> 配置见 4.1。</li></ol>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>标签只放低基数的稳定维度（app、env、cluster、level），把高基数信息放进结构化元数据或日志正文，用解析器在查询时提取。</p></div>
@@ -395,7 +529,7 @@ logcli labels app</code></pre>
 </section>
 <section data-anchor="6-常见坑与最佳实践">
 <h2 id="6-常见坑与最佳实践">6. 常见坑与最佳实践<span class="lvl a">避坑</span></h2>
-<ol><li><strong>高基数标签</strong>：把 <code>trace_id</code> / <code>user_id</code> / <code>request_id</code> / 原始 URL 做标签 → 流爆炸、内存打满、丢日志。高基数字段放正文或结构化元数据，标签只放低基数枚举。</li><li><strong>正文当标签</strong>：<code>stage.labels</code> 里提升动态字段，等于把每条日志变成一条新流。采集端要显式白名单。</li><li><strong>拿 Loki 做全文搜索引擎</strong>：<code>{app=~".*"} |= "xxx"</code> 是全量扫描。先用标签把范围缩到单个服务 + 短时间窗。</li><li><strong>查询必带流选择器</strong>：LogQL 要求至少一个标签匹配器；<code>{}</code> 或只写 <code>|=</code> 会报错或被拒。</li><li><strong>时间范围过大 / 无 <code>limit</code></strong>：一次拉 30 天日志会打爆 Querier。拆分时间片、加 <code>limit</code>、用 Query Frontend 的并发与缓存限制。</li><li><strong>保留策略没配</strong>：不设 <code>retention_period</code> + 不开 <code>compactor.retention_enabled</code>，对象存储无限增长。</li><li><strong>本地 filesystem 后端上生产</strong>：单点、无法水平扩展。用 S3 / <a href="../minio/minio-guide.html">MinIO</a> 等对象存储 + 可伸缩部署模式。</li><li><strong>单二进制模式上生产</strong>：<code>replication_factor: 1</code> + <code>inmemory ring</code> 无高可用。生产用微服务模式 + 3 副本 + 外部 KV。</li><li><strong>乱序写入 / 时间戳错误</strong>：采集器时间未同步或解析了错误的时间字段，会触发 <code>entry out of order</code> 丢弃。统一 NTP，多行日志正确设置时间戳。</li><li><strong>多行日志没合并</strong>：异常栈被拆成几十条独立日志，检索与计数全错。在采集端配 <code>stage.multiline</code>。</li><li><strong>单行过大 / 单行超长</strong>：超 <code>max_line_size</code> 会被截断或丢弃；大 payload 应只记 ID 与摘要，别把整个请求体写进日志（参见 <a href="../zap/zap-guide.html">Zap 篇</a>）。</li><li><strong>ingestion rate limit 误配</strong>：<code>ingestion_rate_mb</code> / <code>per_stream_rate_limit</code> 过小会在流量高峰静默丢日志。压测并监控 <code>loki_discarded_samples_total</code>。</li><li><strong>日志不是结构化 JSON</strong>：纯文本导致每次查询都要 <code>regexp</code> 解析，慢且易错。应用侧输出 JSON，字段名与 <a href="../slog/slog-guide.html">slog 篇</a> 的词典统一。</li><li><strong>标签规范与 Prometheus 不一致</strong>：指标叫 <code>service_name</code>、日志叫 <code>app</code>，Grafana 里无法联动。给 OTel 的 <code>service.name</code> 定一条固定映射（如统一映射为 <code>app</code>），并让指标、日志、链路三套系统用同一套 <code>app</code> / <code>env</code> / <code>cluster</code> 值。</li><li><strong>采集器不带 K8s 元数据</strong>：查不到「哪个 Pod / 哪个 namespace」，排障价值大减。用 <code>discovery.kubernetes</code> 自动附加。</li><li><strong>敏感信息进日志</strong>：Loki 长期留存且检索方便，密码/token/身份证必须脱敏（采集端 <code>stage.replace</code> 或应用侧过滤）。</li><li><strong>把 Loki 当指标或链路存储</strong>：趋势与告警用 <a href="../prometheus/prometheus-guide.html">Prometheus</a>，跨服务调用链用 <a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry</a>；Loki 的 metric query 只适合从日志临时算速率。</li></ol>
+<ol><li><strong>高基数标签</strong>：把 <code>trace_id</code> / <code>user_id</code> / <code>request_id</code> / 原始 URL 做标签 → 流爆炸、内存打满、丢日志。高基数字段放正文或结构化元数据，标签只放低基数枚举。</li><li><strong>正文当标签</strong>：<code>stage.labels</code> 里提升动态字段，等于把每条日志变成一条新流。采集端要显式白名单。</li><li><strong>拿 Loki 做全文搜索引擎</strong>：<code>{app=~".*"} |= "xxx"</code> 是全量扫描。先用标签把范围缩到单个服务 + 短时间窗。</li><li><strong>查询必带流选择器</strong>：LogQL 要求至少一个标签匹配器；<code>{}</code> 或只写 <code>|=</code> 会报错或被拒。</li><li><strong>时间范围过大 / 无 <code>limit</code></strong>：一次拉 30 天日志会打爆 Querier。拆分时间片、加 <code>limit</code>、用 Query Frontend 的并发与缓存限制。</li><li><strong>保留策略没配</strong>：不设 <code>retention_period</code> + 不开 <code>compactor.retention_enabled</code>，对象存储无限增长。</li><li><strong>本地 filesystem 后端上生产</strong>：单点、无法水平扩展。用 S3 / <a href="../minio/minio-guide.html">MinIO</a> 等对象存储 + 可伸缩部署模式。</li><li><strong>单二进制模式上生产</strong>：<code>replication_factor: 1</code> + <code>inmemory ring</code> 无高可用。生产用微服务模式 + 3 副本 + 外部 KV。</li><li><strong>乱序写入 / 时间戳错误</strong>：采集器时间未同步或解析了错误的时间字段，会触发 <code>entry out of order</code> 丢弃。统一 NTP，多行日志正确设置时间戳。</li><li><strong>多行日志没合并</strong>：异常栈被拆成几十条独立日志，检索与计数全错。在采集端配 <code>stage.multiline</code>。</li><li><strong>单行过大 / 单行超长</strong>：超 <code>max_line_size</code> 会被截断或丢弃；大 payload 应只记 ID 与摘要，别把整个请求体写进日志（参见 <a href="../zap/zap-guide.html">Zap 篇</a>）。</li><li><strong>ingestion rate limit 误配</strong>：<code>ingestion_rate_mb</code> / <code>per_stream_rate_limit</code> 过小会在流量高峰静默丢日志。压测并监控 <code>loki_discarded_samples_total</code>。</li><li><strong>日志不是结构化 JSON</strong>：纯文本导致每次查询都要 <code>regexp</code> 解析，慢且易错。应用侧输出 JSON，字段名与 <a href="../slog/slog-guide.html">slog 篇</a> 的词典统一。</li><li><strong>标签规范与 Prometheus 不一致</strong>：指标叫 <code>service_name</code>、日志叫 <code>app</code>，Grafana 里无法联动。给 OTel 的 <code>service.name</code> 定一条固定映射（如统一映射为 <code>app</code>），并让指标、日志、链路三套系统用同一套 <code>app</code> / <code>env</code> / <code>cluster</code> 值。</li><li><strong>采集器不带 K8s 元数据</strong>：查不到「哪个 Pod / 哪个 namespace」，排障价值大减。用 <code>discovery.kubernetes</code> 自动附加。</li><li><strong>敏感信息进日志</strong>：Loki 长期留存且检索方便，密码/token/身份证必须脱敏（采集端 <code>stage.replace</code> 或应用侧过滤）。</li><li><strong>把 Loki 当指标或链路存储</strong>：趋势与告警用 <a href="../prometheus/prometheus-guide.html">Prometheus</a>，跨服务调用链用 <a href="../opentelemetry/opentelemetry-guide.html">OpenTelemetry</a>；Loki 的 metric query 只适合从日志临时算速率。</li><li><strong>解析器排在行过滤器之前</strong>：<code>| json</code> / <code>| regexp</code> 写在 <code>|=</code> 前面，等于每行先做解析再过滤，慢几倍。永远先用 <code>|=</code> 粗筛，再解析。</li><li><strong>retention 声明与实际删除不一致</strong>：<code>limits_config.retention_period</code> 只是声明，真正删除靠 compactor；compactor 未覆盖该租户、未启用 <code>retention_enabled</code>，或单实例追不上删除节奏时，表现为「策略已生效、数据没人删」。上线后要核对 compactor 的删除指标，而不是只看配置。</li><li><strong>Alloy 重复采集</strong>：同一路径同时被 <code>loki.source.file</code> 与 <code>loki.source.docker</code> 采集，或 DaemonSet 与 sidecar 各采一遍，日志条数翻倍，告警阈值与计数全错。用 targets 去重，并反向核验单条日志是否重复出现。</li><li><strong>中等基数标签的「温和爆炸」</strong>：不是每条日志都唯一才危险。<code>user_id</code>、<code>request_id</code>、租户 ID、灰度标这类几百到几万基数的字段，乘上 <code>pod</code> 与 <code>path</code> 同样能把流数推到百万级，而这种增长在测试环境根本暴露不出来。</li></ol>
 <hr>
 
 <div class="callout warning"><p><b>生产警示：</b>把 trace_id、user_id、URL 当标签会直接把索引打爆，这是 Loki 的头号事故；标签值里有小数点或空格会破坏查询语法，命名要统一映射。</p></div>

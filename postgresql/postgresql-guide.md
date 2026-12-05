@@ -311,6 +311,320 @@ pg_dump -Fc app > app.dump        # 逻辑备份
 pg_restore -d app app.dump
 ```
 
+### 4.7 连接池打满与 idle in transaction
+
+现象：报 `FATAL: sorry, too many clients already`（53300），`pool.Acquire` 等不到连接；或连接总数不高，请求却全卡在 `idle in transaction`。
+
+```sql
+SELECT datname, application_name, state, wait_event_type, wait_event,
+       count(*), max(now() - state_change) AS longest
+FROM pg_stat_activity WHERE backend_type = 'client backend'
+GROUP BY 1,2,3,4,5 ORDER BY 5 DESC;
+
+SELECT (SELECT setting::int FROM pg_settings WHERE name = 'max_connections') AS max_conn,
+       count(*) FILTER (WHERE backend_type = 'client backend') AS client_conns,
+       count(*) FILTER (WHERE state = 'idle in transaction') AS idle_in_tx,
+       count(*) FILTER (WHERE state = 'active' AND now() - query_start > interval '5 seconds') AS slow_active
+FROM pg_stat_activity;
+-- 泄漏事务看年龄
+SELECT pid, application_name, state, now() - state_change AS in_state,
+       now() - xact_start AS tx_age, left(query, 80) AS last_query
+FROM pg_stat_activity
+WHERE state LIKE 'idle in transaction%'
+ORDER BY tx_age DESC;
+```
+
+| 信号 | 阈值 | 结论 |
+|---|---|---|
+| `client_conns / max_conn` | > 80% | 预算不足，先限流再扩池 |
+| `idle_in_tx` | 持续 > 60s | 事务泄漏，加连接无用 |
+| 53300 但连接数未满 | — | 预留连接或 PgBouncer 侧打满 |
+
+恢复：`pg_terminate_backend` 掉超过 5 分钟的 `idle in transaction` 连接（限 `backend_type = 'client backend'`），再加 `idle_in_transaction_session_timeout` 兜底。根治靠事务模板。
+
+```go
+func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil { return nil, fmt.Errorf("parse dsn: %w", err) }
+	cfg.MaxConns = 12                      // max_connections × 0.8 ÷ 副本数 - 运维预留
+	cfg.MinConns = 4
+	cfg.MaxConnLifetime = 30 * time.Minute // 定期重建，配合主从切换
+	cfg.HealthCheckPeriod = 30 * time.Second
+	cfg.ConnConfig.RuntimeParams["application_name"] = "order-api"
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "5s"
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = "3s"
+	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "60s"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil { return nil, fmt.Errorf("new pool: %w", err) }
+	return pool, nil
+}
+```
+
+> 接 PgBouncer 的 transaction pooling 时，服务端 prepared statement 会跨事务错配：pgx v5 设 `statement_cache_capacity=0` 或 `default_query_exec_mode=simple_protocol`，同时把应用侧 `MaxConns` 调小。
+
+### 4.8 长事务、VACUUM 失效与表膨胀
+
+现象：表只涨不缩、`n_dead_tup` 单调上升、autovacuum 反复跳过；极端时 `age(datfrozenxid)` 逼近 20 亿，写入被拒绝。
+
+xmin horizon 由最老快照决定：
+
+```sql
+SELECT pid, usename, application_name, state, now() - xact_start AS tx_age,
+       backend_xid, backend_xmin, left(query, 60)
+FROM pg_stat_activity
+WHERE backend_xmin IS NOT NULL
+ORDER BY age(backend_xmin) DESC LIMIT 20;
+SELECT datname, age(datfrozenxid) AS xid_age,
+       round(100.0 * age(datfrozenxid) / 2000000000, 2) AS pct_to_wraparound
+FROM pg_database ORDER BY xid_age DESC;
+SELECT slot_name, active, xmin, catalog_xmin, pg_size_pretty(
+         pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal
+FROM pg_replication_slots;
+```
+
+`backend_xid` 是有写事务的会话，`backend_xmin` 是持有快照的会话。只读长事务、备库反馈、复制槽、两阶段事务都会钉住 xmin。
+
+```sql
+SELECT schemaname, relname, n_live_tup, n_dead_tup,
+       round(100.0 * n_dead_tup / GREATEST(n_live_tup + n_dead_tup, 1), 1) AS dead_pct, last_autovacuum
+FROM pg_stat_user_tables WHERE n_dead_tup > 10000
+ORDER BY n_dead_tup DESC LIMIT 20;
+-- 精确膨胀需 pgstattuple 扩展，看 dead_tuple_percent
+SELECT * FROM pgstattuple_approx('public.orders');
+```
+
+| 根因 | 识别 | 处置 |
+|---|---|---|
+| 忘记提交 | `idle in transaction`，`tx_age` 长 | 终止连接 + 事务超时 |
+| 长报表 / 导出 | active 只读事务，xmin 老 | 挪只读副本，分批 + `statement_timeout` |
+| 备库反馈 | `pg_stat_replication.backend_xmin` 老 | 缩短备库查询，评估 `hot_standby_feedback` |
+| 复制槽 / 两阶段事务 | slot `active = false`；`pg_prepared_xacts` 有行 | 恢复订阅或删槽；`ROLLBACK PREPARED` |
+| autovacuum 跟不上 | `n_dead_tup` 持续上升 | 调低表级 `autovacuum_vacuum_scale_factor`，低峰 `VACUUM (VERBOSE)` |
+| 回卷逼近 | `pct_to_wraparound > 80` | 立即 `vacuumdb --freeze`，必要时停写 |
+
+预防：事务内不做 RPC、文件 IO、大循环；批量删除分批；监控 `n_dead_tup` 与 `age(datfrozenxid)` 两条曲线。
+
+### 4.9 锁等待与死锁
+
+现象：接口超时但 CPU 不高，`pg_stat_activity` 大量 `wait_event_type = Lock`；日志出现 `deadlock detected`（40P01）。
+
+```sql
+SELECT blocked.pid, blocked.application_name, now() - blocked.query_start AS wait_for,
+       blocked.wait_event_type, blocked.wait_event,
+       pg_blocking_pids(blocked.pid) AS blockers, left(blocked.query, 80)
+FROM pg_stat_activity blocked
+WHERE cardinality(pg_blocking_pids(blocked.pid)) > 0
+ORDER BY wait_for DESC;
+SELECT pid, locktype, mode, granted, relation::regclass, transactionid FROM pg_locks WHERE pid = ANY('{12345,67890}'::int[]); -- 填上一段的 blockers
+-- 跨会话互斥（定时任务选主）：事务级锁随提交/回滚释放
+SELECT locktype, classid, objid, pid, granted FROM pg_locks WHERE locktype = 'advisory';
+SELECT pg_try_advisory_xact_lock(42);   -- false 表示已被占用
+```
+
+锁强度：`AccessExclusiveLock`（ALTER/DROP/TRUNCATE）> `ShareLock`（普通 CREATE INDEX）> `ShareUpdateExclusiveLock`（VACUUM/CIC）> `RowExclusiveLock`（DML）> `AccessShareLock`（SELECT）。死锁由 `deadlock_timeout`（默认 1s）检测，PG 杀掉一方并报 `40P01`，这是预期错误，整体重试。
+
+```go
+func IsRetryable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "40001" || pgErr.Code == "40P01")
+}
+
+func WithRetry(ctx context.Context, attempts int, fn func(context.Context) error) error {
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = fn(ctx); err == nil { return nil }
+		if !IsRetryable(err) { return err }
+		base := 20 * time.Millisecond << uint(i) // 20ms、40ms、80ms…
+		if base > 2*time.Second { base = 2 * time.Second }
+		jitter := time.Duration(rand.Int63n(int64(base / 2)))
+		select {
+		case <-ctx.Done(): return ctx.Err()
+		case <-time.After(base/2 + jitter):
+		}
+	}
+	return fmt.Errorf("retry exhausted after %d attempts: %w", attempts, err)
+}
+```
+
+边界：只重试整个事务，不在事务内逐条重试；外部副作用（发消息、扣款）必须带幂等键；`57014` 超时与 `23505` 唯一键冲突不重试。DDL 前先 `SET lock_timeout = '3s';`，拿不到锁就失败重排。
+
+### 4.10 复制延迟与 replication slot 堆积
+
+现象：备库 / 订阅端数据落后；`pg_wal` 持续增长直到磁盘打满，主库转只读。
+
+```sql
+SELECT application_name, client_addr, state, sync_state,
+       write_lag, flush_lag, replay_lag,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn)) AS behind
+FROM pg_stat_replication;
+SELECT slot_name, plugin, slot_type, active, active_pid, wal_status,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal
+FROM pg_replication_slots
+ORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;
+SELECT count(*) AS wal_files, pg_size_pretty(sum(size)) AS wal_size FROM pg_ls_waldir();
+SHOW max_slot_wal_keep_size;   -- 默认 -1 不限制，生产必须设
+```
+
+| 指标 | 正常 | 告警 | 处置 |
+|---|---|---|---|
+| `replay_lag` | < 1s | > 10s 持续 1min | 查备库 IO/CPU、网络、长查询 |
+| `behind` | < 64MB | > 1GB | 同上，核对 `max_wal_senders` |
+| `retained_wal` | < 1GB | > 10GB | 恢复消费者或删槽 |
+| `wal_status` | reserved / extended | unreserved / lost | `lost` 表示 WAL 已删，复制需重建 |
+| `active` | true | 长期 false | 确认消费端下线后删槽 |
+
+`max_slot_wal_keep_size` 是硬闸：超过后 slot 失效（`wal_status = lost`），复制中断但磁盘保住。宁可中断，不要把主库写死。
+
+- 物理备库看 `pg_stat_wal_receiver.status` 与 `received_lsn`，排除 `recovery_min_apply_delay` 与备库长查询。
+- 逻辑订阅在订阅端看 `pg_stat_subscription.last_msg_receipt_time`；apply worker 被锁时查订阅端 `pg_stat_activity`。
+- 删槽前确认消费方永久下线：`SELECT pg_drop_replication_slot('sub_orders');`，删后 WAL 才释放。
+
+### 4.11 执行计划退化
+
+现象：同一条 SQL 昨天 20ms、今天 2s；`pg_stat_statements` 里某个 queryid 的 `mean_exec_time` 台阶式上升。
+
+```sql
+SELECT queryid, calls, round(mean_exec_time::numeric, 2) AS mean_ms,
+       rows, left(query, 100) AS query
+FROM pg_stat_statements WHERE query ILIKE '%orders%'
+ORDER BY total_exec_time DESC LIMIT 20;
+EXPLAIN (ANALYZE, BUFFERS, VERBOSE)
+SELECT * FROM orders
+WHERE tenant_id = 42 AND created_at > now() - interval '7 days';
+```
+
+| 现象 | 含义 | 动作 |
+|---|---|---|
+| 预估 `rows=10`、实际 `rows=100000` | 统计信息过期或列相关性差 | `ANALYZE`，必要时 `SET STATISTICS 500` |
+| `Rows Removed by Filter` 很大 | 索引选择性不足 | 换索引或部分索引 |
+| `Sort Method: external merge Disk:` | `work_mem` 不足 | 调会话级 `work_mem` |
+| Index Only Scan 的 `Heap Fetches` 高 | visibility map 未更新 | `VACUUM` 该表 |
+| `Append` 子计划数 = 全部分区 | 分区裁剪失败 | 检查分区键条件与参数类型 |
+
+分区裁剪失败常见原因：条件没直接落在分区键上（`date_trunc('day', created_at)`）、`OR` 跨键、参数类型与分区键不一致、generic plan 下参数未展开。看 `EXPLAIN` 的 `Subplans Removed` 与子计划数量，不要猜。
+
+```sql
+SET plan_cache_mode = force_custom_plan;   -- 默认 auto，会话级验证
+```
+
+服务端 prepared statement 执行 5 次后会尝试复用通用计划（`plan_cache_mode = auto`），数据倾斜时会选错。pgx 侧可传 `pgx.QueryExecModeDescribeExec` 每次重新描述。auto_explain 抓现场：
+
+```conf
+shared_preload_libraries = 'auto_explain'
+auto_explain.log_min_duration = '1s'
+auto_explain.log_analyze = on
+auto_explain.log_buffers = on
+auto_explain.log_nested_statements = on
+```
+
+### 4.12 索引与分区运维
+
+大表建索引不要锁表：
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_tenant_created
+ON orders (tenant_id, created_at DESC);
+```
+
+限制：不能在事务块内执行（迁移框架单独跑）、耗时约为普通建索引的 2 倍、开始与结束各等一次老事务。失败会留下 **invalid 索引**，不报错但每次写入都要维护。
+
+```sql
+SELECT c.relname AS index_name, i.indisvalid FROM pg_index i
+JOIN pg_class c ON c.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND NOT i.indisvalid;
+```
+
+处置：`DROP INDEX CONCURRENTLY IF EXISTS ...` 后重建。长期 `idx_scan = 0` 且非唯一约束的索引（`pg_stat_user_indexes`）可评估删除。
+
+```sql
+CREATE TABLE events_2026_01 PARTITION OF events
+  FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');
+ALTER TABLE events ATTACH PARTITION events_2025_12
+  FOR VALUES FROM ('2025-12-01') TO ('2026-01-01');
+ALTER TABLE events DETACH PARTITION events_2025_11 CONCURRENTLY;
+```
+
+`DETACH ... CONCURRENTLY` 需要 PG 14+，不能放在事务块里；摘除后分区变成独立表，可归档或 `DROP`。
+
+default partition 陷阱：未匹配任何范围的行全进 default；之后建新范围分区必须扫 default 确认无冲突行，持锁时间长。default 有数据时先迁走再建分区，或不建 default，让写入报错暴露漏建。
+
+分区表索引：父表 `CREATE INDEX` 级联到各分区；并发建索引逐个分区执行 `CREATE INDEX CONCURRENTLY`，避免与 `ATTACH` / `DETACH` 同时进行。
+
+### 4.13 pgx 生产写法
+
+| 项 | 做法 |
+|---|---|
+| 池配置与生命周期 | `MaxConns` = `max_connections × 0.8 ÷ 副本数`，配 `MinConns` / `MaxConnLifetime` / `HealthCheckPeriod`；`main` 建一次，不要每请求 `pgxpool.New` |
+| 超时 | 调用传带 deadline 的 `ctx`，服务端再加 `statement_timeout` |
+| 事务 | 统一模板，禁止裸 `Begin` |
+| 批量 | 多条语句用 `Batch`，大批导入用 `CopyFrom` |
+| 重试 | 只重试 `40001` / `40P01`，整个事务重来 |
+
+事务模板（含 panic 回滚）：
+
+```go
+func InTx(ctx context.Context, pool *pgxpool.Pool, opts pgx.TxOptions,
+	fn func(context.Context, pgx.Tx) error) (err error) {
+	tx, err := pool.BeginTx(ctx, opts)
+	if err != nil { return fmt.Errorf("begin: %w", err) }
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(ctx)
+			panic(p)
+		}
+		if err != nil { _ = tx.Rollback(ctx) }
+	}()
+	if err = fn(ctx, tx); err != nil { return err }
+	if err = tx.Commit(ctx); err != nil { return fmt.Errorf("commit: %w", err) }
+	return nil
+}
+```
+
+Batch 一次往返发多条，结果必须按顺序消费完，否则连接被占住：
+
+```go
+batch := &pgx.Batch{}
+for _, id := range ids { batch.Queue(`UPDATE orders SET status = 'archived' WHERE id = $1`, id) }
+br := pool.SendBatch(ctx, batch)
+defer br.Close()
+for range ids {
+	if _, err := br.Exec(); err != nil { return fmt.Errorf("batch exec: %w", err) }
+}
+```
+
+| SQLSTATE | 含义 | 处理 |
+|---|---|---|
+| 23505 | unique_violation | 返回冲突或按幂等成功 |
+| 23503 / 23502 | 外键 / 非空约束 | 前置校验问题，不重试 |
+| 22P02 | 参数类型无法解析 | 修代码 |
+| 40001 / 40P01 | 序列化失败 / 死锁 | 整体重试 + 退避 |
+| 55P03 | `lock_timeout` 拿不到锁 | 可重试或降级 |
+| 57014 | 语句被取消（超时） | 不重试 |
+| 53300 / 08006 | 连接满 / 连接失败 | 限流退避；仅幂等操作可重试 |
+
+`CopyFrom` 只用于确定是新行的导入：唯一键冲突会整批失败且不指出哪一行，先清洗或落临时表，再用 `INSERT ... SELECT ... ON CONFLICT`。
+
+### 4.14 一页 runbook
+
+| 现象 | 先看 | 关键 SQL | 判定 / 处理 |
+|---|---|---|---|
+| 接口全超时，报 53300 | `pg_stat_activity` 状态聚合 | 4.7 | 连接满→限流；idle in tx→杀连接 |
+| 大量 Lock 等待 | `pg_blocking_pids()` | 4.9 | 找头号 blocker，必要时终止 |
+| 日志 40P01 / 40001 | 应用错误码分布 | 4.9 | 预期错误，确认重试生效 |
+| 表只涨不缩 | `pg_stat_user_tables` | 4.8 | 找最老 xmin，处理长事务或槽 |
+| `pg_wal` 暴涨 | `pg_replication_slots` | 4.10 | 消费或删槽，核对硬闸 |
+| 备库延迟 | `pg_stat_replication` | 4.10 | 网络、备库 IO、长查询 |
+| 单条 SQL 变慢 | `pg_stat_statements` + `EXPLAIN` | 4.11 | 统计信息 / 计划 / 裁剪 |
+| DDL 卡住所有查询 | `pg_locks` | 4.9 | 取消排队 DDL，加 `lock_timeout` |
+| 索引无效 | `pg_index.indisvalid` | 4.12 | drop 后 CIC 重建 |
+
+```bash
+# 现场两连：谁在等、等谁
+psql "$DATABASE_URL" -c "SELECT pid, state, wait_event_type, wait_event, now()-query_start AS age, left(query,60) FROM pg_stat_activity WHERE state <> 'idle' ORDER BY age DESC LIMIT 20;"
+psql "$DATABASE_URL" -c "SELECT state, count(*) FROM pg_stat_activity GROUP BY state; SELECT pid, pg_blocking_pids(pid) FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;"
+```
+
 ---
 
 ## 5. 版本演进速览
@@ -354,6 +668,11 @@ pg_restore -d app app.dump
 15. **序列不回滚**：`BIGSERIAL` / `IDENTITY` 的值在事务回滚后不会归还，ID 有空洞属正常，不要依赖连续性。
 16. **不设超时**：慢查询占满连接池。用带 deadline 的 `ctx` + `statement_timeout` 双保险。
 17. **在库代码里建连接池**：`pgxpool` 由应用入口装配并注入，库函数接收接口，便于测试与替换。
+18. **按请求创建连接池**：每个 handler `pgxpool.New` 会新建一组进程连接与后台 goroutine，很快打满 `max_connections` 并泄漏。池在 `main` 初始化一次。
+19. **长事务（含 idle in transaction）阻塞 VACUUM**：xmin horizon 不推进，死元组回收不了；事务内不做 RPC/文件 IO，并设 `idle_in_transaction_session_timeout`。
+20. **盲目加索引**：写放大、CIC 失败留下 invalid 索引、优化器仍不选。先用 `EXPLAIN` 验证，再用 `pg_stat_user_indexes.idx_scan` 清理长期零扫描的索引。
+21. **忽略 slot 失效**：`max_slot_wal_keep_size` 打满后 slot 变 `lost`，WAL 已被删，逻辑复制只能重建。监控 `wal_status` 与 retained WAL，别只盯 `active`。
+22. **在重试里重复非幂等写**：`40001` / `40P01` 重试整个事务时，发消息、扣款等外部副作用会重复执行。用幂等键或 outbox，只把数据库操作放进重试闭包。
 
 ---
 

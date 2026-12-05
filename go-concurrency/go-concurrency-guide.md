@@ -324,6 +324,287 @@ func main() {
 
 检测三件套：`go test -race -count=1 ./...`（CI 常态；需 cgo 工具链、慢 2~20 倍，不要带到生产）、`go vet ./...`（抓 `copylocks` 复制锁与 `lostcancel` 漏调 cancel）、`pprof` 的 `/debug/pprof/goroutine?debug=2`（看全部 goroutine 栈）。
 
+### 4.6 goroutine 泄漏四类
+
+泄漏是「已无业务意义、却仍被 runtime 引用」：栈不回收，还被 GC 扫描，栈上逃逸的对象一起被带住。按「卡在哪一行」分四类，每类都有稳定可辨的栈顶：
+
+| 类型 | 栈顶帧 | 最小复现 | 修法 |
+|---|---|---|---|
+| 阻塞发送 | `chan send` | 无缓冲或满缓冲的 `ch <- v`，接收方已退出 | 发送包一层 `select` + `ctx.Done()` |
+| 永不关闭的接收 | `chan receive` | `for range ch`，上游忘记 `close` | 明确唯一关闭方，`defer close(out)` |
+| context 未取消 | `ctx.Done` / `select` | `WithTimeout` 返回的 `cancel` 被丢弃 | 派生下一行 `defer cancel()` |
+| ticker 未 Stop | `runtime.gopark`（定时器） | 循环退出但 `*time.Ticker` 继续触发 | `defer t.Stop()` |
+
+```go
+func blockedSend() {
+	ch := make(chan int)    // 无缓冲
+	go func() { ch <- 1 }() // 无接收者：永久阻塞在 chan send
+}
+
+func neverClosed(ch <-chan int) {
+	go func() {
+		for range ch { // 上游不 close：永久阻塞在 chan receive
+		}
+	}()
+}
+
+func noCancel(parent context.Context) {
+	_, _ = context.WithTimeout(parent, time.Hour) // cancel 丢失，timer 挂满一小时
+}
+
+func tickerLeak() {
+	t := time.NewTicker(time.Second)
+	go func() {
+		<-t.C // 只等一次，t 从未 Stop，定时器持续触发
+	}()
+}
+```
+
+四段都能编译、都不 panic——泄漏最麻烦的地方是**静默**。压测结束或请求返回后抓快照，`debug=1` 按栈聚合，每组第一行就是「这种栈有多少个」：
+
+```bash
+curl -s 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' | head -30
+```
+
+```text
+8123 @ 0x43e5c6 0x44a1d9 0x4c1f2d
+#	0x4c1f5f	main.(*Worker).run+0x8c	/app/worker.go:57
+#	0x4c1fb2	created by main.(*Worker).Start in goroutine 1
+```
+
+判读顺序：先看**数量最大的栈**（同一栈 8000 个是系统性泄漏，不是偶发）；再看栈顶属于发送、接收、定时器还是 select；最后回源码确认该路径有没有取消出口。`?debug=2` 打出完整栈与 `created by`，用来确认「谁启动了它」。
+
+### 4.7 部分死锁与 select 误用
+
+只有**进程内所有 goroutine 都阻塞**时，runtime 才打印 `fatal error: all goroutines are asleep - deadlock!`。线上多数事故只死一部分 goroutine，没有任何提示，表现是接口超时、队列堆积。
+
+| 形态 | 现象 | runtime 是否检出 |
+|---|---|---|
+| 无缓冲发送 | 发送方永久阻塞 | 仅当全部 G 阻塞才报 |
+| `default` 掩盖 | 忙轮询跑满一核，或发送失败被静默吞掉 | 不报 |
+| close 后再 send | `panic: send on closed channel` | 立即 panic |
+| nil channel | 该分支永不就绪 | 视其余 goroutine 而定 |
+
+```go
+func unbufferedSelfLock() {
+	ch := make(chan int)
+	ch <- 1 // 无接收者，自锁
+}
+
+func spin(ch <-chan int) int {
+	for {
+		select {
+		case v := <-ch:
+			return v
+		default: // 空转：跑满一核，且把「没数据」和「发送失败」混为一谈
+		}
+	}
+}
+
+func sendAfterClose(ch chan int) {
+	close(ch)
+	ch <- 1 // panic: send on closed channel
+}
+
+func nilCase(ch chan int) {
+	var dead chan int // nil：该 case 永不就绪
+	select {
+	case <-dead:
+	case <-ch:
+	}
+}
+```
+
+检测路径：`go test -race -timeout=30s ./...`（死锁表现为超时，失败时 dump 全部 goroutine 栈）、`go vet ./...`、生产上抓 `/debug/pprof/goroutine?debug=2`。`default` 的合法用法只有两种：**try-send / try-recv**，以及**已收集完所有就绪 case 后主动退出**；要「等」就别写 `default`，定期检查用 `time.Ticker`。
+
+### 4.8 context 取消链泄漏
+
+取消是协作式的：`ctx.Done()` 只是一个关闭信号，没人替你杀 goroutine。断链有三种典型写法。
+
+```go
+// 1) WithCancel 未调用：子节点永久挂在父节点 children map 上
+func noCancel(parent context.Context) {
+	_, _ = context.WithCancel(parent) // cancel 丢失
+}
+
+// 2) 值传递丢失：把 ctx 换成 Background，取消链在此断开
+func lostChain(ctx context.Context, key string) {
+	go func() {
+		load(context.Background(), key) // 父请求断开，这个 goroutine 不知道
+	}()
+}
+
+// 3) 父已取消仍起新 goroutine：派生 ctx 已 Done，新 G 白跑一趟
+func spawnAfterCancel(ctx context.Context, items []string) {
+	for _, it := range items {
+		if err := ctx.Err(); err != nil { // 起 goroutine 前先检查
+			return
+		}
+		go func(id string) {
+			select {
+			case <-time.After(50 * time.Millisecond):
+				_ = id
+			case <-ctx.Done(): // 每个阻塞点都要有出口
+			}
+		}(it)
+	}
+}
+```
+
+`go vet` 的 `lostcancel` 能抓同一函数内「派生后丢弃 cancel」，跨函数或存进 struct 的抓不到：
+
+```text
+$ go vet ./...
+./cancel.go:10:2: the cancel function returned by context.WithCancel should be called, not discarded, to avoid a context leak
+```
+
+三条纪律：派生即 `defer cancel()`；跨 goroutine 传**派生后的 ctx**，不要替换成 `Background()`；扇出前与 goroutine 内部各查一次 `ctx.Err()`（两次检查之间仍可能被取消）。要「脱钩但保留 trace_id 等元数据」用 `context.WithoutCancel`，`Background()` 会连日志字段一起丢。
+
+### 4.9 锁竞争与 mutex profile
+
+mutex profile 记录的是**等锁时长**，不是临界区执行时长；默认关闭，按 1/n 采样。`net/http/pprof` 从 Go 1.20 起支持 `seconds`，窗口内临时打开再复原。
+
+```bash
+curl -s 'http://127.0.0.1:6060/debug/pprof/mutex?seconds=10' -o mutex.pprof
+go tool pprof -top -nodecount=15 mutex.pprof
+go test -run='^$' -bench='BenchmarkLocked$' -mutexprofile=mutex.out ./pkg/store
+```
+
+优化顺序：**先缩小临界区，再分片，最后才 atomic**。分片把一把锁拆成 N 把，冲突概率降到 1/N，代价是遍历与聚合变复杂；atomic 只适合单计数器、单标志位。
+
+```go
+type locked struct {
+	mu sync.Mutex
+	n  int64
+}
+
+func (s *locked) Add() {
+	s.mu.Lock()
+	s.n++ // 临界区一条指令，仍抢同一把锁
+	s.mu.Unlock()
+}
+
+type sharded struct {
+	locks [16]sync.Mutex
+	vals  [16]int64
+}
+
+func (s *sharded) Add(k int) {
+	i := k & 15 // 用低位散列，省掉取模
+	s.locks[i].Lock()
+	s.vals[i]++
+	s.locks[i].Unlock()
+}
+
+type counter struct{ n atomic.Int64 }
+
+func (c *counter) Add() { c.n.Add(1) } // 单计数器最快，但组合操作不原子
+```
+
+`b.RunParallel` 制造真实竞争，`-count=6` 后交给 benchstat；分片用每 goroutine 自增的 k，避免散列前再加一个共享原子计数器：
+
+```go
+func BenchmarkLocked(b *testing.B) {
+	s := &locked{}
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			s.Add()
+		}
+	})
+}
+
+func BenchmarkSharded(b *testing.B) {
+	s := &sharded{}
+	b.RunParallel(func(pb *testing.PB) {
+		k := 0
+		for pb.Next() {
+			s.Add(k)
+			k++
+		}
+	})
+}
+```
+
+```text
+name        old time/op  new time/op  delta
+Locked-8    38.2ns ± 6%   4.1ns ± 2%  -89.27% (p=0.002 n=6)
+```
+
+分片改变了语义：全量求和要逐片加锁，从 O(1) 变成 O(N)，只在「读少写多、写冲突严重」时值得换。
+
+### 4.10 容器 CPU 限制与 GOMAXPROCS
+
+Go 1.25 起默认容器感知；更早版本按宿主机核数设 P，2 核 Pod 里跑出 64 个 P，线程数暴涨并触发 CFS throttling。
+
+```bash
+cat /sys/fs/cgroup/cpu.max                 # cgroup v2：200000 100000 = 2 核
+GODEBUG=schedtrace=1000 ./app              # 每秒一行，首行含 gomaxprocs=
+```
+
+进程内打印 `runtime.GOMAXPROCS(0)` 与 `runtime.NumCPU()` 对比，两者不等说明已被 cgroup 修正或手动设置。老版本空导入即可按 quota 修正（读取失败保持默认，不阻塞启动）：
+
+```go
+import _ "go.uber.org/automaxprocs"
+```
+
+证据看 throttling 比例，而不是 CPU 使用率——被限流的容器使用率往往「看起来不高」：`rate(container_cpu_cfs_throttled_periods_total[5m]) / rate(container_cpu_cfs_periods_total[5m])`。
+
+| 现象 | 证据 | 结论 | 处理 |
+|---|---|---|---|
+| P99 周期性尖刺、均值正常 | throttling > 10%，`schedtrace` 的 P 数远大于 quota | P 过多，线程抢配额被节流 | 升级 1.25+ 或 automaxprocs |
+| trace 里 Scheduler latency 长期 > 1ms | `go tool trace` 的 Scheduler latency 面板 | runnable 排队，不是 CPU 不够 | 减少长耗时不让出的 goroutine，核对 P 数 |
+| 空转线程多、RSS 高 | `threadcreate` profile 与 `schedtrace` 的 M 数 | 阻塞 syscall 或 cgo 撑大线程 | 限制 P、改批量接口 |
+
+### 4.11 证据链表
+
+单点证据不下结论。完整定位至少走完这条链，每步排除掉一批假设：
+
+| 步骤 | 看什么 | 入口 | 本例读数 | 排除 |
+|---|---|---|---|---|
+| 1 现象 | 谁在涨：QPS、延迟、goroutine 数、RSS | 监控面板 | goroutine 从 800 涨到 9000 | 排除流量突增 |
+| 2 快照 | 按栈聚合计数 | `goroutine?debug=1` | 8100 个停在同一行 `chan send` | 排除 GC、调度 |
+| 3 轨迹 | 这些 G 何时创建、谁唤醒 | `trace?seconds=5` | 创建点在请求入口，从未被唤醒 | 排除锁竞争 |
+| 4 日志 | 该路径是否提前 return | 结构化日志按 trace_id 聚合 | 客户端断开后 handler 直接返回 | 锁定「发送无出口」 |
+| 5 结论 | 复现 → 修复 → 回归 | 4.12 的泄漏测试 | 修复后稳定在 812 | — |
+
+顺序不要倒：先看数量分布（哪类多），再看时间线（何时开始），最后才读代码。反过来做，容易花半天修一个不是主因的地方。
+
+### 4.12 goroutine 泄漏回归测试
+
+修复后必须有测试兜底，否则下一个人加一行裸 `go func()` 就复发。做法是**基线快照 + 条件等待 + 超时把完整栈打出来**：
+
+```go
+func TestNoGoroutineLeak(t *testing.T) {
+	base := runtime.NumGoroutine()
+	svc := NewService()
+	ctx, cancel := context.WithCancel(context.Background())
+	svc.Start(ctx)
+	cancel()
+	svc.Wait()
+	waitGoroutines(t, base, 3*time.Second)
+}
+
+func waitGoroutines(t *testing.T, want int, timeout time.Duration) {
+	t.Helper()
+	const slack = 2 // runtime 后台 G（GC worker 等）允许小幅波动
+	deadline := time.Now().Add(timeout)
+	for {
+		if runtime.NumGoroutine() <= want+slack {
+			return
+		}
+		if time.Now().After(deadline) {
+			buf := make([]byte, 1<<20)
+			n := runtime.Stack(buf, true)
+			t.Fatalf("goroutine leak: want <= %d, got %d\n%s",
+				want+slack, runtime.NumGoroutine(), buf[:n])
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+```
+
+要点：基线取在 `Start` 之前；条件等待而不是固定 sleep；失败时打印全量栈，CI 日志里直接能看到卡在哪一行。跨测试的残留用 `go.uber.org/goleak` 在 `TestMain` 里 `goleak.VerifyTestMain(m)` 统一断言。`-race` 下 goroutine 数略高，`slack` 取 2~4；不要断言绝对值，它受并行测试影响，只比较**同一测试内的前后差值**。
+
 ---
 
 ## 5. 版本演进

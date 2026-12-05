@@ -376,6 +376,303 @@ require.Len(t, spans, 1)
 require.Equal(t, "CreateOrder", spans[0].Name())
 ```
 
+### 4.10 从告警到 trace 到日志的证据链
+
+排障不是「打开 Jaeger 随便点点」，而是沿一条可复现的路径把范围逐层收窄。以「`/orders` 接口 P99 从 180ms 涨到 2.4s」为例。
+
+第一步永远是指标定位范围：
+
+```promql
+# 哪个 route、哪个实例的 P99 在涨
+histogram_quantile(0.99,
+  sum by (le, http_route, pod) (
+    rate(http_server_request_duration_seconds_bucket{service_name="checkout-api"}[5m])
+  )
+)
+```
+
+指标只回答「哪段时间、哪个路由、哪个实例」。接下来靠 **exemplar** 挑出某一次真实的慢请求——`histogram_quantile` 是聚合函数，exemplar 会被聚合掉，**必须直接看 bucket 原始序列**（Grafana 里在 `..._bucket{http_route="/orders", le="+Inf"}` 上打开 exemplar），点开拿到 `trace_id`。
+
+| 步骤 | 看什么 | 看到什么说明什么 | 看不到说明什么 |
+|---|---|---|---|
+| ① 告警 | SLO burn rate / P99 曲线 | 确认是持续劣化还是单点尖刺 | 曲线正常 → 是阈值配置问题，不是性能问题 |
+| ② 指标下钻 | `http_route` / `pod` / `status_code` | 集中单实例 → 资源/GC/连接池；全实例 → 依赖或流量 | 只有聚合值 → 指标缺维度，先补标签 |
+| ③ exemplar | bucket 上的 `trace_id` | 拿到一个真实慢请求的入口 | 没有 exemplar → SDK/后端没开，退回按时间窗捞 |
+| ④ trace | 瀑布图 self time 最长的 Span | 下游 CLIENT Span 长 = 依赖慢；无子 Span 的空洞 = 本服务内部慢 | 只有一段 → 传播断了，见 4.12 |
+| ⑤ trace 属性 | `db.system`、`http.status_code`、`retry.count` | 定位到具体依赖与失败模式 | 属性缺失 → 埋点规范没落地 |
+| ⑥ 日志 | 用 `trace_id` 检索同一条链路 | 异常、重试、连接池告警等文字证据 | 查不到 → 日志没写 trace_id，或租户/时钟不一致 |
+
+判断规则：**trace 告诉你「慢在哪一段」，日志告诉你「为什么慢」**。Span 显示 `db.query` 占 1.9s 时，日志里通常同时有慢查询或连接池等待；如果日志什么都搜不到，先怀疑 trace_id 没落进日志，而不是「日志系统挂了」。
+
+### 4.11 采样导致的误判
+
+采样是成本手段，但会让数据「看起来变好」。以下四种误判反复出现。
+
+| 现象 | 真实原因 | 验证方法 | 处置 |
+|---|---|---|---|
+| 上线采样后错误率「下降」 | 错误 Trace 也被按比例丢弃 | 对比错误日志条数与错误 Trace 数 | 错误链路强制采样 |
+| 某接口完全没有慢请求样本 | 慢请求占比低于采样率 | 用指标 P99 确认慢请求真实存在 | 尾部采样按延迟补采 |
+| 链路总是缺最后一段 | 各服务独立按 10% 采样，未用 ParentBased | 看同一条 Trace 是否只剩入口 Span | 统一 `ParentBased(TraceIDRatioBased(x))` |
+| 本周错误数比上周少一半 | 采样率 10% → 5%，绝对值不可比 | 查 SDK 配置与发布记录 | 看板改看比率，或换算成采样前估算值 |
+
+尾部采样把「保谁」的决策推迟到 Collector，只有它能看到完整 Trace：
+
+```yaml
+processors:
+  tail_sampling:
+    decision_wait: 10s          # 等整条 Trace 收齐；越大越准、内存越高
+    num_traces: 100000          # 内存中同时跟踪的 Trace 上限
+    policies:
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: slow
+        type: latency
+        latency: {threshold_ms: 800}
+      - name: baseline
+        type: probabilistic
+        probabilistic: {sampling_percentage: 5}
+```
+
+策略之间是**并集**：命中 errors 或 slow 的一律保留，其余按 5% 兜底。三个前提：
+
+1. `decision_wait` 必须大于最慢链路的时长，否则慢链路还没收齐就被判成普通链路；
+2. 尾部采样的成本是「所有 Span 先传上来」，省的是后端存储，不是网络与 Collector 内存；
+3. 采样率变更必须与看板口径同步。**基于 Trace 数量的图表在采样率变化当天一定跳变**，这类指标应改用 Prometheus 计数器，Trace 只作样本。
+
+### 4.12 「没有数据」排查树
+
+链路查不到，九成不是后端的问题。按数据流方向逐层验证，每层都有确定的证据，不要跳步。
+
+```text
+应用进程
+  ├─ ① SDK 初始化了吗？   TracerProvider 全局了吗、Start 过 Span 吗
+  ├─ ② 采样器放行了吗？   trace flags=00 的 Span 不会导出
+  ├─ ③ 队列塞满了吗？     BatchSpanProcessor 队列满 → 静默丢弃
+  ├─ ④ 导出成功了吗？     exporter 超时 / 401 / 403 / DNS
+  ▼
+Collector
+  ├─ ⑤ receiver 收到了吗？ otelcol_receiver_accepted_spans 是否增长
+  ├─ ⑥ processor 丢了吗？ memory_limiter 拒绝 / filter / tail_sampling
+  └─ ⑦ exporter 发了吗？  sent_spans 不涨而 send_failed_spans 上涨
+  ▼
+后端
+  ├─ ⑧ 写进去了吗？       后端 ingestion 指标、索引延迟
+  └─ ⑨ 查得到吗？         时间范围、service.name、tenant 是否匹配
+```
+
+| 层 | 证据 | 命令 / 方法 |
+|---|---|---|
+| ① SDK | 进程内有 Span，但没有任何网络请求 | `Setup` 后打一行 SpanID；确认 `SetTracerProvider` 在业务启动前调用 |
+| ② 采样 | Trace 断在入口，下游全无 | 查 `ParentBased` 与 ratio；临时改 `AlwaysSample` 验证 |
+| ③ 队列 | 应用日志出现队列满/丢弃 | 挂 `otel.SetErrorHandler` 计数，见 4.13 |
+| ④ 导出 | `connection refused` / `401` | `curl -v http://collector:4318/v1/traces -X POST -d '{}'` 看状态码 |
+| ⑤ 接收 | 应用说发了，Collector 计数不动 | 抓 `:8888/metrics` 中的 `otelcol_receiver_accepted_spans` |
+| ⑥ 处理 | receiver 有量、exporter 没量 | 看 `otelcol_processor_dropped_spans` 与 memory_limiter 拒绝数 |
+| ⑦ 导出 | sent 不动、failed 上升 | 查 exporter endpoint、TLS、鉴权头、后端限流 |
+| ⑧ 索引 | 后端有写入但查不到 | 看后端 ingestion 指标；确认 `X-Scope-OrgID` 与数据源一致 |
+| ⑨ 查询 | 一切正常就是搜不出 | 用 `service.name` 精确值（不是 `service_name`）、时间范围换 UTC |
+
+三个高频误判：
+
+- **只看「有没有 Trace」不看计数**：链路少不等于坏，可能是采样率只有 1%。
+- **改了 `service.name` 后按旧名搜**：Resource 在进程启动时固定，改名后历史数据与新数据成了两个服务。
+
+```bash
+# Tempo：确认该租户在该时间段内确实有数据
+curl -s "http://tempo:3200/api/search?tags=service.name%3Dcheckout-api&limit=5" | head
+# 401 多半是租户头与数据源配置不一致
+curl -s -H "X-Scope-OrgID: tenant-a" "http://tempo:3200/api/search" -o /dev/null -w "%{http_code}\n"
+```
+
+### 4.13 生产资源治理：队列、超时与背压
+
+`BatchSpanProcessor` 的参数决定「能扛多大突发」，`SpanLimits` 决定「单个 Span 能有多大」。
+
+| 参数 | 作用 | 调小的后果 | 调大的后果 | 起步值 |
+|---|---|---|---|---|
+| `MaxQueueSize` | 待导出 Span 队列长度 | 高峰直接丢弃 | 内存线性增长 | 4096 |
+| `MaxExportBatchSize` | 单次导出条数 | 请求数变多、开销高 | 单次请求超大、易超时 | 512 |
+| `BatchTimeout` | 攒批最长时间 | 导出过于频繁 | 排障数据延迟 | 5s |
+| `ExportTimeout` | 单次导出超时 | 后端稍慢就丢批 | 慢后端拖住队列 | 10s |
+
+```go
+package telemetry
+
+import (
+    "context"
+    "log/slog"
+    "sync/atomic"
+    "time"
+
+    "go.opentelemetry.io/otel"
+    "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+    "go.opentelemetry.io/otel/sdk/resource"
+    sdktrace "go.opentelemetry.io/otel/sdk/trace"
+)
+
+// 导出失败 / 队列满的统一计数，接到 Prometheus 或定期打日志
+var exportDrop atomic.Int64
+
+func NewProvider(ctx context.Context, res *resource.Resource, endpoint string) (*sdktrace.TracerProvider, error) {
+    exp, err := otlptracehttp.New(ctx,
+        otlptracehttp.WithEndpoint(endpoint),
+    )
+    if err != nil {
+        return nil, err
+    }
+
+    // 单个 Span 的体积上限：防止一条大 Attribute 拖垮整条管线
+    limits := sdktrace.NewSpanLimits()
+    limits.AttributeValueLengthLimit = 1024
+    limits.AttributeCountLimit = 32
+    limits.EventCountLimit = 32
+    limits.LinkCountLimit = 8
+
+    tp := sdktrace.NewTracerProvider(
+        sdktrace.WithResource(res),
+        sdktrace.WithRawSpanLimits(limits),
+        sdktrace.WithBatcher(exp,
+            sdktrace.WithMaxQueueSize(4096),
+            sdktrace.WithMaxExportBatchSize(512),
+            sdktrace.WithBatchTimeout(5*time.Second),
+            sdktrace.WithExportTimeout(10*time.Second),
+        ),
+        sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(0.1))),
+    )
+
+    // 队列满与导出失败不会 panic，只走全局 error handler；不接就等于静默丢数据
+    otel.SetErrorHandler(func(err error) {
+        n := exportDrop.Add(1)
+        if n%1000 == 1 { // 降噪：每 1000 次记一条
+            slog.Warn("otel export error", "err", err, "total", n)
+        }
+    })
+    otel.SetTracerProvider(tp)
+    return tp, nil
+}
+
+func DropCount() int64 { return exportDrop.Load() }
+```
+
+**背压的真相**：队列满时 `BatchSpanProcessor` **丢弃而不是阻塞业务**——这是刻意设计（可观测性不能拖垮业务），代价是数据静默丢失。所以不要指望队列长度保护内存，真正的保护分四层：
+
+| 层次 | 手段 | 目的 |
+|---|---|---|
+| SDK | `SpanLimits` 截断 Attribute / Event 的长度与数量 | 单 Span 体积可控 |
+| SDK | 队列 + 采样率 | 总出口流量可控 |
+| Collector | `memory_limiter` + 有限长度的 `sending_queue` | Collector 自身不 OOM |
+| 后端 | 限流与租户配额 | 单服务不挤占全公司 |
+
+`memory_limiter` 必须放在 pipeline 第一位，放到 batch 之后已经晚了：
+
+```yaml
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 1500
+    spike_limit_mib: 300
+  batch: {timeout: 5s, send_batch_size: 512}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/tempo]
+```
+
+### 4.14 基数与成本：Span 属性、spanmetrics 与尾部采样
+
+Trace 的成本不在「一条 Span 多大」，而在「一条 Trace 乘了多少维度」。
+
+| 错误做法 | 放大机制 | 替代方案 |
+|---|---|---|
+| `http.url` 放原始 URL（含 query 与 ID） | 每个 URL 一个值，索引与分片双涨 | 用 `http.route` 模板，参数单独低基数化 |
+| `user.id` / `session.id` 做 Attribute | 每用户一个值，几乎不可聚合 | 不放，需要时从日志按 trace_id 捞 |
+| `db.statement` 放完整 SQL（含字面量） | 每条 SQL 一个值 | 用 `db.operation` + `db.sql.table` |
+| Span 上挂大 payload | 单 Span 到 MB 级 | 只记 ID 与长度，正文进日志 |
+| spanmetrics 无条件全开 | 每个 Span 一组指标，维度做笛卡尔积 | 只对入口 Span 生成，限制 `dimensions` |
+| 尾部采样不设上限 | 所有 Span 先进 Collector | `decision_wait` + `num_traces` 硬上限 |
+
+序列数可以用一个公式估算：**每个维度基数相乘**。`http_route` 20 × `status_code` 5 × `pod` 200 = 2 万条时间序列，这只是入口 Span；若对每个下游 Span 都生成指标，再乘上下游调用数就是灾难。
+
+Collector 侧做「白名单」比事后治理便宜：
+
+```yaml
+processors:
+  transform/scrub:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "http.url")
+          - delete_key(attributes, "db.statement")
+          - delete_key(attributes, "user.id")
+          - truncate_all(attributes, 512)
+```
+
+> 治理顺序：**先删（`delete_key`）→ 再截断（`truncate_all`）→ 最后才考虑采样**。删掉一个高基数属性，往往比把采样率从 10% 降到 1% 更有效，且不损失链路完整性。
+
+### 4.15 SLO 排障案例：一次 P99 劣化的完整复盘
+
+场景：`checkout-api` 的 `/orders` SLO 是「99% 请求 < 500ms」，14:03 起连续 6 分钟 burn rate 超阈值。
+
+**① 指标：范围收敛到单实例**
+
+```promql
+histogram_quantile(0.99,
+  sum by (le, pod) (
+    rate(http_server_request_duration_seconds_bucket{http_route="/orders"}[5m])
+  )
+)
+```
+
+12 个 Pod 里只有 2 个超过 2s，其余正常 → 排除「下游依赖整体变慢」，优先看实例级因素。
+
+**② exemplar：取一个慢请求**
+
+在 `..._bucket{pod="checkout-api-7d9f-abc", le="+Inf"}` 上打开 exemplar，拿到 `trace_id=9f2c...`。
+
+**③ trace：瀑布图定位**
+
+| Span | 时长 | Kind | 结论 |
+|---|---|---|---|
+| `GET /orders` | 2.31s | SERVER | 入口总时长 |
+| `SELECT orders ...` | 2.10s | CLIENT (db) | 慢在数据库调用 |
+| `redis GET cart` | 40ms | CLIENT | 正常 |
+| `render` | 15ms | INTERNAL | 正常 |
+
+**④ 日志：为什么会慢**
+
+```bash
+# 用 trace_id 捞同一条链路里与连接池相关的日志
+{app="checkout-api"} | json | trace_id="9f2c8a1e..." |= "pool"
+```
+
+打出 `db pool wait 1.9s, in_use=50, max_open=50`。证据链闭合：**连接池被打满 → 请求排队等连接 → SQL 本身并不慢**。
+
+**⑤ 交叉验证：确认不是偶发**
+
+```promql
+db_pool_in_use{service="checkout-api"} / db_pool_max_open{service="checkout-api"}
+```
+
+同一时间窗该比值贴到 1.0，且只在那 2 个 Pod 上出现，与 trace 结论一致。
+
+**⑥ 根因与修复**
+
+根因不在 OTel，也不在数据库：这 2 个 Pod 承接了一批批量导出任务，长事务占住连接。修复是把批量任务拆到独立连接池，而不是调大 `max_open`（调大只会把压力转给数据库）。
+
+| 环节 | 缺了这项证据 | 会得出的错误结论 |
+|---|---|---|
+| 按 pod 拆分的指标 | 只看到整体 P99 上涨 | 「数据库变慢了」，去优化 SQL |
+| exemplar | 只能按时间窗随机捞 Trace | 可能捞到正常请求，白查 |
+| `db.system` / `db.operation` | 不知道慢在 DB 还是网络 | 怀疑网络抖动 |
+| 日志里的 `pool_wait_ms` | 不知道慢在等连接 | 误判为慢查询 |
+| 连接池指标 | 无法确认偶发还是持续 | 按偶发处理，未做隔离，次日复发 |
+
+这条链的价值在于：**任何一层单独看都能给出一个「看起来合理」的错误答案**，只有把指标、Trace、日志对齐到同一个 `trace_id` 与同一个时间窗，结论才唯一。
+
 ---
 
 ## 5. 版本演进速览
@@ -414,6 +711,10 @@ require.Equal(t, "CreateOrder", spans[0].Name())
 14. **异步链路不传播**：Kafka / asynq / 定时任务默认断链，必须手动 Inject/Extract 到消息头或 payload。
 15. **把 Trace 当日志/指标用**：在 Span 里塞长文本、拿 Span 数量算 QPS。明细用[日志](../zap/zap-guide.md)，趋势用[指标](../prometheus/prometheus-guide.md)。
 16. **上来就全量采样**：链路数据量大、后端成本高。从 1%~10% + 错误/慢请求尾部采样起步。
+17. **只配 exporter 不配 sampler**：`WithBatcher` 配好了但没写 `WithSampler`，默认是 `ParentBased(AlwaysSample)`，等于 100% 采样。上线当天数据量与后端账单一起翻十倍，且没有开关可以快速回落。
+18. **trace_id 的十六进制格式对不上**：OTel 的 `TraceID().String()` 是小写 32 位 hex，但日志里可能出现大写、带 `0x`、被截断成 16 位，或跨系统时误用了 Jaeger 的 16 位格式。日志与后端查询必须约定统一格式，否则同一个 trace_id 在两边都查不到。
+19. **异步任务丢 context**：入队时 `Inject` 了，但 worker 里又用 `context.Background()` 起 Span；或在 `go func()` 里直接复用外部变量，等 goroutine 跑起来时父 Span 早已 `End()`。异步链路要在任务入口重新 `Extract` 并显式传递 `ctx`。
+20. **Collector 队列「无限大」**：`sending_queue` 不开或 `queue_size` 设成极大值，后端一慢就在 Collector 内存里堆积，最终 OOM 重启并丢掉全部缓冲。队列必须有上限，且 `memory_limiter` 放在 pipeline 首位。
 
 ---
 

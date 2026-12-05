@@ -109,6 +109,13 @@
   <a class="sub-link" href="#42-采-cpu-与生成火焰图">4.2 采 CPU 与生成火焰图</a>
   <a class="sub-link" href="#43-benchmark-前后对比与-benchstat">4.3 benchmark 前后对比与 benchstat</a>
   <a class="sub-link" href="#44-内存泄漏定位流程">4.4 内存泄漏定位流程</a>
+  <a class="sub-link" href="#45-cpu-突增定位">4.5 CPU 突增定位</a>
+  <a class="sub-link" href="#46-p99-抖动">4.6 P99 抖动</a>
+  <a class="sub-link" href="#47-内存上涨与-gc-尖刺">4.7 内存上涨与 GC 尖刺</a>
+  <a class="sub-link" href="#48-benchstat-与-ci-性能门禁">4.8 benchstat 与 CI 性能门禁</a>
+  <a class="sub-link" href="#49-pgo-工作流">4.9 PGO 工作流</a>
+  <a class="sub-link" href="#410-生产-profiling-开销与安全">4.10 生产 profiling 开销与安全</a>
+  <a class="sub-link" href="#411-一页排障表">4.11 一页排障表</a>
   <a href="#5-版本演进速览">5. 版本演进速览</a>
   <a href="#6-常见坑与最佳实践">6. 常见坑与最佳实践</a>
   <a href="#7-选型对比">7. 选型对比</a>
@@ -364,6 +371,186 @@ inuse_space 涨 + 栈顶 time.NewTicker/time.After → 循环里起了永不停�
 inuse 平 + inuse_objects 暴涨                   → 每请求新建 buffer / logger / regexp
 goroutine 数单调涨 + 栈停在 chan receive        → 消费者已退出，生产者永久阻塞</code></pre>
 <p>最后是<strong>验证</strong>：修复后同样跑 30 分钟，<code>heap_objects</code> 与 RSS 应回到平台期。heap profile 不含 goroutine 栈（每个至少 2KB）、cgo 分配与 mmap，RSS 涨而 heap 平的时候去查 goroutine 数与外部组件。</p>
+<h3 id="45-cpu-突增定位">4.5 CPU 突增定位</h3>
+<p>CPU 突增先分三步：<strong>确认是不是本进程</strong>（<code>top -H</code> 看线程，Go 的线程名带 <code>go</code>）、<strong>确认哪段代码变了</strong>（两个 profile 差分）、<strong>确认是哪次提交</strong>（压测 + bisect）。跳过第一步，很容易在业务代码里找一个其实是邻居容器造成的尖峰。</p>
+<pre><code class="lang-go">package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"sort"
+	"sync"
+	"time"
+)
+
+func main() {
+	url := flag.String("url", "http://127.0.0.1:8080/api", "target URL")
+	conc := flag.Int("c", 16, "concurrency")
+	total := flag.Int("n", 2000, "total requests")
+	timeout := flag.Duration("timeout", 2*time.Second, "per request timeout")
+	flag.Parse()
+
+	client := &amp;http.Client{Timeout: *timeout}
+	jobs := make(chan struct{}, *total)
+	for i := 0; i &lt; *total; i++ {
+		jobs &lt;- struct{}{}
+	}
+	close(jobs)
+
+	var (
+		mu   sync.Mutex
+		lats = make([]time.Duration, 0, *total)
+		errs int
+		wg   sync.WaitGroup
+	)
+	start := time.Now()
+	for i := 0; i &lt; *conc; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range jobs {
+				t0 := time.Now()
+				req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, *url, nil)
+				if err == nil {
+					resp, derr := client.Do(req)
+					if err = derr; err == nil {
+						_, _ = io.Copy(io.Discard, resp.Body)
+						_ = resp.Body.Close()
+					}
+				}
+				mu.Lock()
+				if err != nil {
+					errs++
+				} else {
+					lats = append(lats, time.Since(t0))
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+
+	sort.Slice(lats, func(i, j int) bool { return lats[i] &lt; lats[j] })
+	pct := func(q float64) time.Duration {
+		if len(lats) == 0 {
+			return 0
+		}
+		return lats[int(float64(len(lats)-1)*q)]
+	}
+	fmt.Fprintf(os.Stdout, "ok=%d err=%d wall=%s p50=%s p95=%s p99=%s\n",
+		len(lats), errs, time.Since(start).Round(time.Millisecond), pct(0.5), pct(0.95), pct(0.99))
+}</code></pre>
+<p>固定并发 <code>-c</code>、固定总量 <code>-n</code>，输出带分位数，才能和 profile 对齐：<strong>压测的同时抓 profile</strong>，否则采到的是空闲态。</p>
+<pre><code class="lang-bash">curl -s -o before.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+# 部署可疑版本，按同样参数重压
+curl -s -o after.pprof 'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+go tool pprof -top -base before.pprof after.pprof          # 正数=新增开销
+go tool pprof -http=:8081 -diff_base before.pprof after.pprof</code></pre>
+<p><code>-base</code> 做差后，<code>flat</code> 为正的函数就是新增的 CPU 来源；如果 top 里冒出 <code>encoding/json</code>、<code>regexp</code>、<code>runtime.mallocgc</code>，说明不是算法变慢而是<strong>新增了一条编解码或分配路径</strong>。定位到提交用二分，把压测压成可判定的脚本：</p>
+<pre><code class="lang-bash">git bisect start v1.9.0 v1.8.0
+git bisect run ./scripts/bench-gate.sh   # 脚本内跑压测，超阈值 exit 1</code></pre>
+<p><code>-benchtime=2s</code> 的 benchmark 比 HTTP 压测更稳定，适合进 bisect；HTTP 压测用来确认「用户能感知到」。</p>
+<h3 id="46-p99-抖动">4.6 P99 抖动</h3>
+<p>均值正常、P99 抖，四类原因按出现频率排序：</p>
+<div class="table-wrap"><table><thead><tr><th>原因</th><th>典型证据</th><th>采集方式</th></tr></thead><tbody><tr><td>GC（assist 或标记）</td><td><code>gctrace</code> 的 <code>2%</code> 突增、P99 与 GC 周期对齐</td><td><code>GODEBUG=gctrace=1</code></td></tr><tr><td>调度延迟</td><td>runnable → running &gt; 1ms，P 数不足</td><td><code>go tool trace</code> 的 Scheduler latency</td></tr><tr><td>锁竞争</td><td>mutex profile 中某把锁等待占比高</td><td><code>mutex?seconds=10</code></td></tr><tr><td>下游超时/重试</td><td>自己 CPU 不高，客户端超时集中在下游调用</td><td>依赖的 P99 指标 + trace</td></tr></tbody></table></div>
+<p>trace 里看 <strong>Goroutine analysis</strong>：同一种栈的 goroutine 平均阻塞时间、最大阻塞时间一目了然。若「平均 2ms、最大 2s」，说明长尾来自个别请求占住了资源，而不是整体变慢。</p>
+<pre><code class="lang-bash">go tool trace -http=:8082 trace.out
+# 面板顺序：Goroutine analysis（谁在等）→ Scheduler latency（等多久）→ 时间线（何时发生）</code></pre>
+<p>判据要写死，避免每次凭感觉：GC 占 CPU &gt; 5%、Scheduler latency P99 &gt; 1ms、单次 GC 的 assist 占比 &gt; 20%，三条命中任一条才继续往下查。</p>
+<h3 id="47-内存上涨与-gc-尖刺">4.7 内存上涨与 GC 尖刺</h3>
+<p>先分清三件事：<code>inuse_space</code> 涨（泄漏）、<code>alloc_space</code> 涨而 <code>inuse</code> 平（分配风暴）、两者都平但 RSS 涨（栈、cgo、mmap）。前两者看 heap profile，第三者看 <code>threadcreate</code> 与进程 RSS 明细。</p>
+<pre><code class="lang-go">var cache = make(map[string][]byte) // 1) 全局 map 只增不删
+
+func Put(k string, v []byte) {
+	cache[k] = v // 无 TTL、无淘汰，key 越多越接近 OOM
+}
+
+// 2) goroutine 捕获大对象后长期休眠：big 随闭包留在堆上
+func spawn(big []byte) {
+	go func() {
+		time.Sleep(time.Hour)
+		_ = big
+	}()
+}
+
+// 3) 循环里 time.After：每轮新建定时器（Go 1.23 前未引用的 timer 也不回收）
+func first(chs []&lt;-chan int, d time.Duration) int {
+	for _, ch := range chs {
+		select {
+		case v := &lt;-ch:
+			return v
+		case &lt;-time.After(d):
+			return 0
+		}
+	}
+	return 0
+}</code></pre>
+<p>对应修法：<strong>有界 + TTL</strong> 的缓存（<code>xsync</code> 的 map 或 <code>lru</code>），或至少加长度上限；goroutine 里只捕获必要的小对象，大 buffer 在启动前拷贝或改用 <code>sync.Pool</code>；循环里复用 <code>time.NewTimer</code> 并 <code>Reset</code>（Go 1.23+ 也可以让未引用的 timer 被回收，但复用仍然是零分配写法）。</p>
+<pre><code class="lang-bash">GOGC=200 GOMEMLIMIT=900MiB ./app        # 换 CPU 省内存；limit 要低于容器上限
+go tool pprof -sample_index=inuse_space -base heap-1.pprof -top heap-2.pprof
+go tool pprof -sample_index=alloc_space -base heap-1.pprof -top heap-2.pprof</code></pre>
+<p>GC 尖刺的常见误判：看到 <code>STW</code> 就以为停顿来自标记终止，实际上百毫秒级尖刺多来自 <strong>assist</strong>（分配太快，goroutine 被拉去帮忙扫描）或内存归还 OS。<code>gctrace</code> 里 <code>1.8+0.003 ms clock</code> 的第二段才是并发标记，<code>0.17+0.4/1.2/0.1</code> 里的 assist 比例更能解释长尾。</p>
+<h3 id="48-benchstat-与-ci-性能门禁">4.8 benchstat 与 CI 性能门禁</h3>
+<p>门禁要解决三个问题：样本够不够（<code>-count=10</code>）、差异是否显著（benchstat 的 <code>p</code> 值）、基线存在哪（主分支构建产物，不要每次现跑）。每次现跑两份基线，等于把两次噪声当差异。</p>
+<pre><code class="lang-yaml">name: bench
+on:
+  pull_request:
+    paths: ["**/*.go", "go.mod", "go.sum"]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.4", cache: true }
+      - name: baseline (merge-base)
+        run: |
+          git worktree add /tmp/base origin/main
+          cd /tmp/base
+          go test -run='^$' -bench=. -benchmem -count=10 ./... &gt; /tmp/old.txt
+      - name: candidate
+        run: go test -run='^$' -bench=. -benchmem -count=10 ./... &gt; /tmp/new.txt
+      - name: benchstat
+        run: |
+          go install golang.org/x/perf/cmd/benchstat@latest
+          benchstat -format=csv /tmp/old.txt /tmp/new.txt &gt; /tmp/b.csv
+          benchstat /tmp/old.txt /tmp/new.txt | tee /tmp/report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench-report, path: /tmp/report.txt }</code></pre>
+<p>门禁判定不要用 <code>sec/op</code> 的绝对阈值（机器不同值不同），只卡<strong>相对主分支的退化</strong>：</p>
+<pre><code class="lang-bash"># 只看统计显著且变慢超过 5% 的行；~ 表示差异在噪声内
+grep -E '\+[5-9]\.[0-9]+%|\+[1-9][0-9]+\.[0-9]+%' /tmp/report.txt | grep -v '~' \
+  &amp;&amp; { echo "perf regression"; exit 1; } || echo "perf ok"</code></pre>
+<p>两个工程细节：同一 runner 上跑基线与候选，跨机器比较没有意义；<code>p&lt;0.05</code> 且 <code>n=10</code> 才允许卡门禁，否则先修基准的稳定性。存储基线还有一个更省事的做法——把 <code>old.txt</code> 作为 artifact 挂在主分支最近一次成功构建上，PR 直接下载。</p>
+<h3 id="49-pgo-工作流">4.9 PGO 工作流</h3>
+<p>PGO 是「不改代码的最后一档优化」，前提是 profile 代表生产负载。流程只有四步：采、转、构建、验证。</p>
+<pre><code class="lang-bash"># 1) 从真实实例采 30s（已鉴权、限时，见 4.1）
+curl -s -H "Authorization: Bearer $TOKEN" -o cpu.pprof \
+  'http://127.0.0.1:6060/debug/pprof/profile?seconds=30'
+
+# 2) 转成 pprof proto，放到主包目录的 default.pgo
+go tool pprof -proto -output default.pgo cpu.pprof
+
+# 3) 构建（default.pgo 在主包目录时自动启用）
+go build -pgo=auto -o app ./cmd/app
+go version -m app | grep -- '-pgo'          # 确认构建参数生效
+
+# 4) 同机、同参数对比
+go test -run='^$' -bench=. -benchmem -count=10 ./... &gt; pgo.txt
+benchstat before-pgo.txt pgo.txt</code></pre>
+<p>注意：<code>-pgo=off</code> 是对照组；profile 采到的是<strong>旧版本</strong>代码，大改后必须重采；多实例要合并 profile（<code>go tool pprof -proto old.pgo new.pgo &gt; merged.pgo</code>），否则只优化了一个分片的热点。典型收益 2%~7%，如果 benchstat 显示 <code>~</code>，说明负载不匹配，不要为了「开了 PGO」而保留它。</p>
+<h3 id="410-生产-profiling-开销与安全">4.10 生产 profiling 开销与安全</h3>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>建议时长</th><th>开销</th><th>安全措施</th></tr></thead><tbody><tr><td>CPU profile</td><td>30 s</td><td>约 5% CPU</td><td>鉴权 + 内网 + 单实例串行</td></tr><tr><td>trace</td><td>1~5 s</td><td>高（几十 MB/s）</td><td>FlightRecorder 环形缓冲，出事再落盘</td></tr><tr><td>heap</td><td>瞬时（<code>?gc=1</code>）</td><td>一次 GC + 快照 STW</td><td>只对单 Pod，避免全量并发抓</td></tr><tr><td>mutex / block</td><td>10~30 s</td><td>中~高，取决于采样率</td><td>用完把 fraction 归零</td></tr><tr><td>goroutine</td><td>瞬时</td><td>短暂 STW</td><td><code>debug=1</code> 先看聚合，避免大文件</td></tr></tbody></table></div>
+<p>三条硬约束：<strong>端口不出 Service</strong>（只走 port-forward）；<strong>token 放 Header</strong>，不放 query（会被 access log 留存）；<strong>采集有上限</strong>（并发数、总时长、单次大小），profile 接口本身可被用来打 DoS。长期趋势用 Pyroscope / Parca 的持续剖析，单次细节才开手动 profile。</p>
+<h3 id="411-一页排障表">4.11 一页排障表</h3>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>先看什么</th><th>命令</th><th>判定</th><th>处理</th></tr></thead><tbody><tr><td>CPU 高、QPS 掉</td><td>CPU profile 的 flat</td><td><code>go tool pprof -top cpu.pprof</code></td><td>热点在业务函数</td><td>优化算法或减少调用</td></tr><tr><td>CPU 高但 top 是 <code>mallocgc</code></td><td>alloc profile</td><td><code>-sample_index=alloc_space</code></td><td>分配风暴</td><td>预分配、Pool、减拷贝</td></tr><tr><td>延迟高、CPU 低</td><td>trace 的 Goroutine analysis</td><td><code>go tool trace</code></td><td>阻塞在锁/网络/调度</td><td>分别查 mutex、下游、P 数</td></tr><tr><td>周期性尖刺</td><td><code>gctrace</code> 与 throttling</td><td><code>GODEBUG=gctrace=1</code></td><td>与 GC 或 CFS 同周期</td><td>调 GOGC/GOMEMLIMIT、降 P</td></tr><tr><td>RSS 单调涨</td><td>heap 差分</td><td><code>-base heap-1.pprof</code></td><td><code>inuse_space</code> 涨</td><td>找全局 map / goroutine</td></tr><tr><td>每次发布后变慢</td><td>两版本 profile 差分</td><td><code>-diff_base</code></td><td>新增调用链</td><td>回滚或定点优化</td></tr><tr><td>benchmark 抖动大</td><td><code>-count=10</code> 与 benchstat</td><td><code>benchstat old new</code></td><td><code>p&gt;0.05</code></td><td>先修基准，别改代码</td></tr></tbody></table></div>
+<p>排障顺序固定为「指标定类型 → profile 定函数 → trace 定等待 → 差分定提交」，每一步都留下文件（<code>.pprof</code>、<code>trace.out</code>、<code>report.txt</code>），下次同类问题可以直接复用基线。</p>
 <hr>
 
 <div class="callout info"><p><b>实战要点：</b>生产开 net/http/pprof 必须加鉴权或只监听 localhost；采 30 秒足够，长时间 profile 会拖慢服务且文件巨大。</p></div>
