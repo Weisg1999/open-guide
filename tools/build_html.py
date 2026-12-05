@@ -742,7 +742,8 @@ def build_page(md_path: Path, topic: str, themes: dict) -> tuple[str, dict]:
         "code": len(re.findall(r"^```", raw, re.M)) // 2,
         "tables": len(re.findall(r"^\|[\s:|-]+\|$", raw, re.M)),
         "anchors": [a for _, _, a in headings],
-        "internal_links": re.findall(r"\]\(#([^)]+)\)", raw),
+        # Audit rendered links so code spans and fenced code are ignored.
+        "internal_links": re.findall(r'<a href="#([^"]+)"', body_html),
         "titles": [text for _, text, _ in headings],
         "h2_titles": [text for lv, text, _ in headings if lv == 2],
         "quote": quote,
